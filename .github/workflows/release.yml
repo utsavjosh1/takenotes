@@ -213,7 +213,7 @@ jobs:
         # Pinned to v2.3.2: v3.0.3 fails deterministically on the 144MB exe
         # with "Error creating asset temp dir" (issue #12). Re-upgrade only
         # with a proven large-asset upload.
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
             release/*.exe
