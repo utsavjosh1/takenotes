@@ -50,6 +50,9 @@ export function useOverlay(ref: RefObject<HTMLElement | null>, opts: {
     return () => {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown, true);
+      // What was chosen may have put the focus somewhere already, such as a name field.
+      const now = document.activeElement;
+      if (now && now !== document.body && !el?.contains(now)) return;
       const back = opener.current;
       if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
     };
