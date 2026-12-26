@@ -69,7 +69,7 @@ describe("destructive-copy contract (F-033)", () => {
     const types = rendererSource("components", "types.ts");
     expect(types).toContain("confirmTrash: false");
     const settings = rendererSource("components", "settings.tsx");
-    expect(settings).toContain("Confirm before moving to trash");
+    expect(settings).toContain("Ask before moving to the ${trash}");
   });
 
   it("recovery notice orders safe-first (Restore) with destructive second, no autofocus theft", () => {

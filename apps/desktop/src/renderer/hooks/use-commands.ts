@@ -135,6 +135,8 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "app.zoomIn": () => window.dispatchEvent(new CustomEvent("takenotes:zoom-in")),
       "app.zoomOut": () => window.dispatchEvent(new CustomEvent("takenotes:zoom-out")),
       "app.zoomReset": () => window.dispatchEvent(new CustomEvent("takenotes:zoom-reset")),
+      "view.nextTab": () => docs.cycleTab(true),
+      "view.prevTab": () => docs.cycleTab(false),
       "view.tab1": () => docs.activateTabByIndex(0),
       "view.tab2": () => docs.activateTabByIndex(1),
       "view.tab3": () => docs.activateTabByIndex(2),
@@ -170,6 +172,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
     const whenFor = (id: CommandId): boolean => {
       if (id === "editor.save" || id === "editor.find" || id === "note.close" || id === "tree.rename" || id === "tree.trash") return activeDoc(docs.layout) !== null;
       if (id === "note.reopenClosed") return docs.layout.closedTabs.length > 0;
+      if (id === "view.nextTab" || id === "view.prevTab") return docs.layout.openKeys.length > 1;
       if (id.startsWith("view.tab")) {
         const index = Number(id.replace("view.tab", "")) - 1;
         return docs.layout.openKeys[index] !== undefined;

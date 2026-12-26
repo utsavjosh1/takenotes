@@ -60,6 +60,12 @@ All notable changes to takenotes.
   ten seconds and waits while it is pointed at.
 - "Add to your notes" starts on a task and keeps its text until it is written.
 - An update found at start shows in the status bar instead of opening a dialog.
+- Settings takes the place of the file list, with its sections on the left, and
+  opens where it was left. Every setting is explained in plain words.
+- Every command can be given its own keys, and two commands with the same keys
+  say so by name.
+- The first screen has two buttons, and shows recent workspaces as a list. A new
+  workspace opens on its welcome note.
 
 ### Fixed
 
@@ -72,6 +78,13 @@ All notable changes to takenotes.
   which folders never went to.
 - Deleting a note with unsaved changes always asks first, also with the Delete
   key and from the note's menu.
+- A shortcut that was changed or removed in Settings stops working. Before, the
+  old keys still worked through the app menu, and new keys for renaming,
+  deleting and moving between tabs did nothing.
+- A single letter can no longer become a shortcut, which made it impossible to
+  type.
+- The settings with a text field are readable again: their text was one letter
+  wide.
 - A dialog with a field starts in that field, so the first words are not lost.
 
 - Searching from a tag finds the notes under its nested tags too, as the list

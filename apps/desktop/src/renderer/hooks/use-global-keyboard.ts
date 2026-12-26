@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { DirectoryEntry } from "@takenotes/contracts/ipc";
 import type { CommandId } from "@takenotes/core/commands/registry";
-import { commandForKeyEventWithOverrides, type HotkeyOverrides } from "@takenotes/platform";
+import { commandForKeyEventWithOverrides, isReleasedDefault, type HotkeyOverrides } from "@takenotes/platform";
 import type { PlatformState } from "./use-platform";
 import type { DocumentsApi } from "./use-documents";
 import type { FileTreeApi } from "./use-file-tree";
@@ -37,7 +37,10 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       // Modal owns the keyboard while open (§54): palette capture-handlers
       // deal with Arrows/Enter/Escape; app shortcuts stay out of the way.
       // Save still works so a quick-open detour never blocks persisting.
-      const keyCommand = commandForKeyEventWithOverrides(platform.platform, e, hotkeyOverrides ?? {});
+      const changed = hotkeyOverrides ?? {};
+      const keyCommand = commandForKeyEventWithOverrides(platform.platform, e, changed);
+      // A shortcut that was changed or removed is still in the app menu.
+      if (!keyCommand && isReleasedDefault(platform.platform, e, changed)) { e.preventDefault(); return; }
       if (paletteOpen) {
         if (keyCommand === "editor.save") { e.preventDefault(); executeCommand("editor.save"); }
         return;
@@ -45,7 +48,9 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       // While writing, Ctrl+B is bold and nothing else: the editor has
       // already handled the key.
       if (keyCommand === "view.toggleSidebar" && e.defaultPrevented && (e.target as HTMLElement | null)?.closest?.(".cm-editor")) return;
-      if (keyCommand && (
+      const inFileList = keyCommand === "tree.rename" || keyCommand === "tree.trash";
+      if (keyCommand && !inFileList && (
+        keyCommand in changed ||
         keyCommand === "editor.save" ||
         keyCommand === "palette.open" ||
         keyCommand === "quickOpen.open" ||
@@ -65,7 +70,7 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
         executeCommand(keyCommand);
         return;
       }
-      if (mod && e.key === "Tab") {
+      if (mod && e.key === "Tab" && !((e.shiftKey ? "view.prevTab" : "view.nextTab") in changed)) {
         // Tab cycling stays inside the single editor tab strip.
         e.preventDefault();
         docs.cycleTab(!e.shiftKey);
@@ -79,22 +84,19 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       // Deleting needs the keyboard to be in the file list. Anywhere else the
       // same key means something else, and no note may go because of it.
       const inTree = (e.target as HTMLElement | null)?.closest?.('[role="tree"]') != null;
-      if (!isMacTree && e.key === "F2" && (e.target as HTMLElement | null)?.closest?.(".cm-editor, .note-title-input")) {
+      const renames = keyCommand === "tree.rename";
+      const deletes = keyCommand === "tree.trash" || (isMacTree && e.metaKey && e.key === "Backspace" && !("tree.trash" in changed));
+      if (renames && (e.target as HTMLElement | null)?.closest?.(".cm-editor, .note-title-input")) {
         e.preventDefault();
         renameOpenNote();
         return;
       }
-      if (!isMacTree && e.key === "F2" && sel && !inField(e.target)) {
+      if (renames && sel && !inField(e.target)) {
         e.preventDefault();
         tree.beginRename(sel.relativePath);
         return;
       }
-      if (!isMacTree && e.key === "Delete" && sel && inTree && !inField(e.target)) {
-        e.preventDefault();
-        removeEntry(sel);
-        return;
-      }
-      if (isMacTree && e.metaKey && e.key === "Backspace" && sel && inTree && !inField(e.target)) {
+      if (deletes && sel && inTree && !inField(e.target)) {
         e.preventDefault();
         removeEntry(sel);
       }
