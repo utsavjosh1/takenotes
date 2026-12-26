@@ -238,7 +238,7 @@ a.tn-button { text-decoration: none; }
 .ui-tab-label { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
 .ui-tab-dirty { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 .ui-tab-conflict { color: var(--warn); }
-.ui-tab-close { display: inline-flex; align-items: center; justify-content: center; inline-size: 20px; block-size: 20px; flex: none; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
+.ui-tab-close { display: inline-flex; align-items: center; justify-content: center; inline-size: 24px; block-size: 24px; flex: none; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
 .ui-tab-close:hover { background: var(--hover); color: var(--text); }
 .ui-tab-more { display: inline-flex; align-items: center; gap: 2px; block-size: 28px; padding: 0 8px; margin-block-end: 2px; border: 0; border-radius: var(--r-in); background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
 .ui-tab-more:hover { background: var(--hover); color: var(--text); }

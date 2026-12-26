@@ -19,6 +19,9 @@ what to do.
 - **Missing/large/encoding:** editor region shows calm panel with path + reason
   + [ Close tab ] / [ Reveal ]. `TOO_LARGE` (>10 MiB), `UNSUPPORTED_ENCODING`
   (non-UTF-8) come from main errors verbatim, wrapped in human copy.
+- **Notices about a note** (changed elsewhere, deleted, protected, could not
+  save, unsaved draft) sit under the note, the safest way forward first. They
+  never move the text and never cover it.
 - **WSL failure:** banner "Ubuntu disconnected — your unsaved changes are safe
   locally. [ Reconnect ]" + Show details (distro, helper/protocol version,
   error code, log path).

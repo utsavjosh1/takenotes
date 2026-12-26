@@ -17,7 +17,7 @@ import { FavoritesPane } from "./favorites";
 import { Icon } from "./icons";
 import { SearchPanel } from "./search";
 import { FileTree, NameRow } from "./tree";
-import type { CtxMenu } from "./types";
+import { appZoom, type CtxMenu } from "./types";
 
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 360;
@@ -45,7 +45,7 @@ function ResizeEdge({ width, onWidth }: { width: number; onWidth: (px: number) =
         const el = e.currentTarget;
         const from = e.clientX;
         // The pointer is measured in screen pixels, the sidebar in app pixels.
-        const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+        const zoom = appZoom();
         el.setPointerCapture(e.pointerId);
         setDragging(true);
         const move = (ev: PointerEvent): void => onWidth(fit(width + (ev.clientX - from) / zoom));

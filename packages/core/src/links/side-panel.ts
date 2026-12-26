@@ -13,6 +13,13 @@ export function panelHeadings(content: string, title: string): PanelHeading[] {
   return (dup ? all.slice(1) : all).map((h) => ({ text: h.text, line: h.line, indent: Math.min(Math.max(h.level - 1, 0), 2) }));
 }
 
+/** The heading a line belongs to: the last one at or above it. */
+export function headingAt(headings: PanelHeading[], line: number): PanelHeading | null {
+  let found: PanelHeading | null = null;
+  for (const h of headings) { if (h.line > line) break; found = h; }
+  return found;
+}
+
 export type DetailKind = "text" | "number" | "checkbox" | "date" | "datetime";
 export type DetailField = { name: string; kind: DetailKind; value: string | number | boolean; list: boolean };
 

@@ -17,9 +17,9 @@ import {
 } from "../editor/format";
 import { cmdBold, cmdItalic, cmdStrike } from "../editor/typing-marks";
 import { titleChanged } from "../editor/wysiwyg";
-import { Button, Dialog, TextField } from "@takenotes/ui/dom";
+import { Button, Dialog, Icon, TextField } from "@takenotes/ui/dom";
 import { resolveLinkTarget } from "@takenotes/core/index/edges";
-import { displayPath, fileName } from "./types";
+import { appZoom, displayPath, fileName } from "./types";
 
 type FormatCommand = (view: EditorView) => boolean;
 
@@ -36,9 +36,9 @@ const FORMAT_BUTTONS: { label: ReactNode; title: string; run: FormatCommand | "l
   { label: <b>B</b>, title: `Bold (${mod}+B)`, run: cmdBold },
   { label: <i>I</i>, title: `Italic (${mod}+I)`, run: cmdItalic },
   { label: <s>S</s>, title: `Strikethrough (${mod}+Shift+X)`, run: cmdStrike },
-  { label: <b>H</b>, title: `Heading (${mod}+Shift+H)`, run: cmdHeading },
-  { label: <span aria-hidden>☑</span>, title: `To-do (${mod}+Shift+9)`, run: cmdTask },
-  { label: <span className="fmt-under">Link</span>, title: `Link (${mod}+K)`, run: "link" },
+  { label: <Icon name="heading" size="xs" />, title: `Heading (${mod}+Shift+H)`, run: cmdHeading },
+  { label: <Icon name="tasks" size="xs" />, title: `To-do (${mod}+Shift+9)`, run: cmdTask },
+  { label: <Icon name="link" size="xs" />, title: `Link (${mod}+K)`, run: "link" },
 ];
 
 function noteTitle(relativePath: string): string {
@@ -80,6 +80,7 @@ export function PaneView({
   onHoverLink,
   titleTools,
   meta,
+  plainText,
   validateTitle,
 }: {
   /** `sessionOf(doc)`: stays the same when the note is renamed. */
@@ -111,15 +112,19 @@ export function PaneView({
   onHoverLink?: (target: string | null, x: number, y: number) => void;
   /** Star / more buttons beside the title (shell-owned). */
   titleTools?: ReactNode;
-  /** One quiet line under the title: folder · words · tags. */
+  /** One quiet line under the title: folder · last edit · tags. */
   meta?: ReactNode;
+  /** Says that the note is shown as plain text, with the way back. Takes the place of `meta`. */
+  plainText?: ReactNode;
   /** Live title check (plain-words problem or null); shown under the title. */
   validateTitle?: (title: string) => string | null;
 }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const findRef = useRef<HTMLDivElement>(null);
   const renderedRef = useRef<string>("");
   const syncing = useRef(false);
+  const reportPlace = useRef<() => void>(() => undefined);
   const replacedRef = useRef(replaced);
   const cbRef = useRef({ onEdit, onCursor, reportCursor, onOpenWikilink, onHoverLink, onSelectionActivity: (_v: EditorView) => {} });
   cbRef.current.onEdit = onEdit;
@@ -144,7 +149,7 @@ export function PaneView({
   useEffect(() => {
     if (content === "" && /^Untitled( \d+)?$/.test(noteTitle(relativePath))) {
       const t = window.setTimeout(() => {
-        const input = ref.current?.closest(".editor-col")?.querySelector<HTMLInputElement>(".note-title-input");
+        const input = ref.current?.closest(".editor-col")?.querySelector<HTMLTextAreaElement>(".note-title-input");
         input?.focus();
         input?.select();
       }, 50);
@@ -170,7 +175,8 @@ export function PaneView({
     }).finally(() => { committing.current = null; });
   };
 
-  const sessionKey = `${sessionId}|ln${lineNumbers ? 1 : 0}|ww${wordWrap ? 1 : 0}|lp${livePreview ? 1 : 0}`;
+  const plain = plainText !== undefined;
+  const sessionKey = `${sessionId}|ln${lineNumbers ? 1 : 0}|ww${wordWrap ? 1 : 0}|lp${livePreview ? 1 : 0}|pt${plain ? 1 : 0}`;
 
   // `[[` completion feeds index-backed candidates through editor-owned
   // callbacks: files (folder-path disambiguation) + aliases, headings and
@@ -213,6 +219,8 @@ export function PaneView({
       lineNumbers,
       wordWrap,
       livePreview,
+      plain,
+      ...(findRef.current ? { findHost: findRef.current } : {}),
       onLink: (v) => {
         const sel = v.state.selection.main;
         const link = sel.empty ? linkAt(v.state, sel.head) : null;
@@ -234,6 +242,7 @@ export function PaneView({
       },
       onCursor: (l, c) => {
         if (cbRef.current.reportCursor) cbRef.current.onCursor(l, c);
+        reportPlace.current();
       },
       onSelectionActivity: (v) => cbRef.current.onSelectionActivity(v),
     });
@@ -343,22 +352,52 @@ export function PaneView({
         setBubble(null);
         return;
       }
-      const left = Math.max(130, Math.min(coords.left, window.innerWidth - 130));
-      const below = coords.top < 84;
       if (!sel.empty) {
-        setBubble({ top: below ? coords.bottom + 8 : coords.top - 8, left, below });
+        const zoom = appZoom();
+        const left = Math.max(110, Math.min(coords.left / zoom, window.innerWidth / zoom - 110));
+        const below = coords.top / zoom < 124;
+        setBubble({ top: below ? coords.bottom / zoom + 8 : coords.top / zoom - 8, left, below });
         return;
       }
       setBubble(null);
     };
   }, []);
 
-  // Scrolling repositions text without editor updates — hide the bubble
-  // until the next selection change re-anchors it.
+  // Scrolling and resizing (a panel, focus mode, the window) reposition text
+  // without editor updates — hide the bubble until the next selection change
+  // re-anchors it.
+  const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     window.addEventListener("scroll", hideBubble, true);
-    return () => window.removeEventListener("scroll", hideBubble, true);
+    const resized = new ResizeObserver(hideBubble);
+    if (scrollRef.current) resized.observe(scrollRef.current);
+    return () => { window.removeEventListener("scroll", hideBubble, true); resized.disconnect(); };
   }, [hideBubble]);
+
+  // "On this page" marks the part being read: where the caret is while it is
+  // on screen, otherwise the top of what is showing.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    let frame = 0;
+    const report = (): void => {
+      frame = 0;
+      const view = viewRef.current;
+      if (!view) return;
+      const box = scroller.getBoundingClientRect();
+      const top = (pos: number): number => view.documentTop + view.lineBlockAt(pos).top * view.scaleY;
+      const caret = view.state.selection.main.head;
+      const caretTop = top(caret);
+      const pos = caretTop >= box.top && caretTop <= box.bottom
+        ? caret : view.lineBlockAtHeight((box.top + box.height / 5 - view.documentTop) / view.scaleY).from;
+      window.dispatchEvent(new CustomEvent("takenotes:reading-line", { detail: view.state.doc.lineAt(pos).number }));
+    };
+    const soon = (): void => { frame ||= requestAnimationFrame(report); };
+    reportPlace.current = soon;
+    scroller.addEventListener("scroll", soon, { passive: true });
+    soon();
+    return () => { scroller.removeEventListener("scroll", soon); cancelAnimationFrame(frame); };
+  }, [sessionKey]);
 
   const submitLink = (): void => {
     if (!validWebAddress(linkDraft)) { setLinkError(LINK_ADDRESS_ERROR); return; }
@@ -455,17 +494,26 @@ export function PaneView({
   }, [content, replaced]);
 
   return (
-    <div className="editor-scroll">
+    <>
+    <div className="find-host" ref={findRef} />
+    <div className="editor-scroll" ref={scrollRef}>
       <div className={`editor-col${fullWidth ? " full-width" : ""}`}>
         {inlineTitle && <div className="note-title-row">
-          <input
+          {/* Grows with the name, so a long title wraps instead of hiding its end. */}
+          <textarea
             className="note-title-input"
             aria-label="Note title"
+            dir="auto"
+            rows={1}
+            spellCheck={false}
             value={titleDraft}
             placeholder="Untitled"
-            onChange={(e) => setTitleDraft(e.target.value)}
+            aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? "note-title-error" : undefined}
+            onChange={(e) => setTitleDraft(e.target.value.replace(/\s*[\r\n]+\s*/g, " "))}
             onBlur={commitTitle}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 commitTitle();
@@ -475,9 +523,9 @@ export function PaneView({
           />
           {titleTools && <div className="title-tools">{titleTools}</div>}
         </div>}
-        {inlineTitle && titleError && <p className="note-title-error" role="alert">{titleError}</p>}
-        {inlineTitle && meta && <div className="note-meta">{meta}</div>}
-        <div ref={ref} aria-label={`Editing ${displayPath(relativePath)}`} />
+        {inlineTitle && titleError && <p id="note-title-error" className="note-title-error" role="alert">{titleError}</p>}
+        {plainText ?? (inlineTitle && meta && <div className="note-meta">{meta}</div>)}
+        <div ref={ref} className="editor-host" aria-label={`Editing ${displayPath(relativePath)}`} />
       </div>
       {linkDialog && (
         <Dialog title="Add a link" onClose={() => { setLinkDialog(null); viewRef.current?.focus(); }} initialFocus={linkFieldRef}
@@ -518,5 +566,6 @@ export function PaneView({
         </div>
       )}
     </div>
+    </>
   );
 }
