@@ -27,7 +27,7 @@ export function TitleBar({ workspace, caption, shortcut, onQuickOpen, onNewNote,
     </>
   );
   const center = workspace && onQuickOpen && (
-    <button type="button" className="quickopen-launcher" onClick={onQuickOpen} aria-label="Find a note" title={`Find a note (${shortcut("quickOpen.open")})`}>
+    <button type="button" className="quickopen-launcher" onClick={onQuickOpen} title={`Find a note (${shortcut("quickOpen.open")})`}>
       <SharedIcon name="search" size="sm" />
       <span>Find a note…</span>
       <kbd className="ui-kbd" aria-hidden="true">{shortcut("quickOpen.open")}</kbd>

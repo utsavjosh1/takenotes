@@ -26,9 +26,9 @@ export function SplitPage({ label, rows, current, onPick, foot, children }: {
         <div {...list}>
           {rows.map((r, i) => (
             <button key={r.id} type="button" className={`split-row${r.id === current ? " is-on" : ""}`} aria-current={r.id === current || undefined}
-              title={r.label} aria-label={`${r.label}, ${r.count} ${r.count === 1 ? "note" : "notes"}`}
+              title={r.label}
               style={r.depth ? { paddingInlineStart: 8 + r.depth * 16 } : undefined} {...item(i)} onClick={() => onPick(r.id)}>
-              <span>{r.label}</span><small>{r.count}</small>
+              <span>{r.label}</span><small><i className="ui-visually-hidden">, </i>{r.count}<i className="ui-visually-hidden">{r.count === 1 ? " note" : " notes"}</i></small>
             </button>
           ))}
         </div>

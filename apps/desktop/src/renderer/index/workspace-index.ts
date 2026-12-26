@@ -62,7 +62,7 @@ const EXCLUDED_DIRS = new Set([".git", "node_modules", "dist", "build", "coverag
 
 /** Safety bound on bulk builds. Hitting it reports `truncated: true` — the
  * index never silently omits eligible files (P1-08 precondition). */
-export const MAX_LISTED_FILES = 2000;
+export const MAX_LISTED_FILES = 10_000;
 
 export type IndexBuildSummary = { indexed: number; skipped: number; truncated: boolean };
 

@@ -20,4 +20,23 @@ describe("index scale", () => {
     expect(idx.list("ws")).toHaveLength(2000);
     expect(dt).toBeLessThan(10_000);
   });
+
+  it("links are worked out again after one save without a pause anyone would notice", () => {
+    const idx = new WorkspaceIndex();
+    const note = (i: number) => ({
+      workspaceId: "ws",
+      relativePath: `Work/Area ${i % 40}/Note ${i}.md`,
+      content: `See [[Note ${(i + 1) % 4000}]], [[Area ${(i + 2) % 40}/Note ${(i + 2) % 4000}]] and [[Nothing here ${i}]].\n`,
+      revision: { hash: `h${i}`, size: 100, mtimeMs: 1 },
+    });
+    idx.rebuild("ws", Array.from({ length: 4000 }, (_, i) => note(i)));
+    const saved = note(7);
+    idx.upsert("ws", saved.relativePath, `${saved.content}More.`, { hash: "new", size: 105, mtimeMs: 2 });
+    const t0 = performance.now();
+    const edges = idx.edges("ws");
+    // Comparing every link with every path took more than ten times this.
+    expect(performance.now() - t0).toBeLessThan(1_000);
+    expect(edges.filter((e) => e.to !== null)).toHaveLength(8000);
+    expect(edges.filter((e) => e.to === null)).toHaveLength(4000);
+  });
 });
