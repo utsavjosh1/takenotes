@@ -143,3 +143,15 @@ export function parentDir(relativePath: string): string {
 export function joinRel(dir: string, name: string): string {
   return dir ? `${displayPath(dir)}/${name}` : name;
 }
+
+/** "Edited 5 min ago" for the note meta line (prototype wording). */
+export function editedLabel(mtimeMs: number | undefined): string {
+  if (!mtimeMs) return "Not edited yet";
+  const diff = Date.now() - mtimeMs;
+  const min = 60_000, hour = 60 * min, day = 24 * hour;
+  if (diff < min) return "Edited just now";
+  if (diff < hour) return `Edited ${Math.round(diff / min)} min ago`;
+  if (diff < day) return `Edited ${Math.round(diff / hour)} h ago`;
+  if (diff < 2 * day) return "Edited yesterday";
+  return `Edited ${Math.round(diff / day)} days ago`;
+}

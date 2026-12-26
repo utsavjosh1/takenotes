@@ -94,7 +94,9 @@ describe("single-surface invariant (no Edit/Read mode)", () => {
     expect(read("apps/desktop/src/renderer/hooks/use-commands.ts")).not.toMatch(/toggleReadMode/);
     expect(read("apps/desktop/src/renderer/hooks/use-global-keyboard.ts")).not.toMatch(/toggleReadMode/);
     expect(read("apps/desktop/src/main/platform/menus.ts")).not.toMatch(/toggleReadMode|Reading View/);
-    expect(read("apps/desktop/src/renderer/App.tsx")).not.toMatch(/readMode|onToggleReadMode|onToggleTask/);
+    for (const file of ["App.tsx", "components/note-area.tsx"]) {
+      expect(read(`apps/desktop/src/renderer/${file}`)).not.toMatch(/readMode|onToggleReadMode|onToggleTask/);
+    }
   });
 });
 

@@ -58,7 +58,7 @@ describe("trust layer is wired into the app", () => {
     expect(docs).toMatch(/!d\.conflict && !d\.deleted && !d\.readOnly && !d\.offline/);
   });
   it("shows every banner and dialog", () => {
-    const app = src("App.tsx");
+    const app = src("App.tsx") + src("components/note-area.tsx");
     for (const c of ["ConflictBanner", "DeletedBanner", "ReadOnlyBanner", "DisconnectedBanner", "CompareDialog", "SaveFailedNotice", "RenamePreviewDialog"]) expect(app).toContain(`<${c}`);
     const ui = src("components/trust-ui.tsx");
     for (const w of ["Save as new note", "Restore note", "Copy details", "Reconnect", "Copy to a new note", "Compare"]) expect(ui).toContain(w);
@@ -68,7 +68,7 @@ describe("trust layer is wired into the app", () => {
     const notice = ui.slice(ui.indexOf("export function SaveFailedNotice"), ui.indexOf("export function CompareDialog"));
     expect(notice).toContain("<Notice");
     expect(notice).not.toContain("<Dialog");
-    const app = src("App.tsx");
+    const app = src("components/note-area.tsx");
     expect(app.indexOf("<SaveFailedNotice")).toBeGreaterThan(app.indexOf("<PaneView"));
   });
   it("copies are made with their text, so a full disk cannot leave an empty note", () => {
