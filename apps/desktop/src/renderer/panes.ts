@@ -34,12 +34,30 @@ function pruneDocs(layout: TabLayout): TabLayout {
   return { ...layout, docs };
 }
 
+/** The id of the editor that belongs to this open note. Stable across renames. */
+export function sessionOf(doc: DocState): string {
+  return doc.sessionId ?? doc.key;
+}
+
+export function docBySession(layout: TabLayout, session: string): DocState | null {
+  return Object.values(layout.docs).find((doc) => sessionOf(doc) === session) ?? null;
+}
+
+/** A renamed tab keeps the id of its old name, so a new note at that old name needs another one. */
+function withFreeSession(layout: TabLayout, doc: DocState): DocState {
+  const taken = new Set(Object.values(layout.docs).map(sessionOf));
+  if (!taken.has(sessionOf(doc))) return doc;
+  let n = 2;
+  while (taken.has(`${doc.key}~${n}`)) n++;
+  return { ...doc, sessionId: `${doc.key}~${n}` };
+}
+
 export function createLayout(): TabLayout {
   return { docs: {}, openKeys: [], activeKey: null, closedTabs: [] };
 }
 
 export function openDoc(layout: TabLayout, doc: DocState): TabLayout {
-  const docs = layout.docs[doc.key] ? layout.docs : { ...layout.docs, [doc.key]: doc };
+  const docs = layout.docs[doc.key] ? layout.docs : { ...layout.docs, [doc.key]: withFreeSession(layout, doc) };
   const openKeys = layout.openKeys.includes(doc.key) ? layout.openKeys : [...layout.openKeys, doc.key];
   return {
     ...layout,
@@ -98,28 +116,38 @@ export function markSaving(layout: TabLayout, key: string, saving: boolean): Tab
   return patchDoc(layout, key, { saving });
 }
 
+/** The text stays on screen and dirty; the reason shows at the foot of the note. */
+export function markSaveFailed(layout: TabLayout, key: string, saveError: NonNullable<DocState["saveError"]>): TabLayout {
+  return patchDoc(layout, key, { saving: false, saveError });
+}
+
 export function markSaved(layout: TabLayout, key: string, revisionHash: string, savedAt: string): TabLayout {
-  return patchDoc(layout, key, { dirty: false, conflict: false, deleted: false, readOnly: false, offline: false, saving: false, revisionHash, savedAt });
+  return patchDoc(layout, key, { saveError: undefined, dirty: false, conflict: false, deleted: false, readOnly: false, offline: false, saving: false, revisionHash, savedAt });
 }
 
 export function markConflict(layout: TabLayout, key: string): TabLayout {
-  return patchDoc(layout, key, { conflict: true, saving: false });
+  return patchDoc(layout, key, { conflict: true, saving: false, saveError: undefined });
 }
 
 export function markDeleted(layout: TabLayout, key: string): TabLayout {
-  return patchDoc(layout, key, { deleted: true, conflict: false, saving: false });
+  return patchDoc(layout, key, { deleted: true, conflict: false, saving: false, saveError: undefined });
 }
 
 export function markReadOnly(layout: TabLayout, key: string): TabLayout {
-  return patchDoc(layout, key, { readOnly: true, saving: false });
+  return patchDoc(layout, key, { readOnly: true, saving: false, saveError: undefined });
 }
 
 export function markOffline(layout: TabLayout, key: string, offline: boolean): TabLayout {
   return patchDoc(layout, key, { offline, saving: false });
 }
 
+/** Unsaved text that did not come from the editor, such as a restored draft. */
+export function replaceDocContent(layout: TabLayout, key: string, content: string): TabLayout {
+  return patchDoc(updateDocContent(layout, key, content), key, { replaced: (layout.docs[key]?.replaced ?? 0) + 1 });
+}
+
 export function resolveDoc(layout: TabLayout, key: string, content: string, revisionHash: string): TabLayout {
-  return patchDoc(layout, key, { content, dirty: false, conflict: false, deleted: false, saving: false, revisionHash });
+  return patchDoc(layout, key, { content, replaced: (layout.docs[key]?.replaced ?? 0) + 1, dirty: false, conflict: false, deleted: false, saving: false, saveError: undefined, revisionHash });
 }
 
 export function togglePinned(layout: TabLayout, key: string): TabLayout {
@@ -176,7 +204,7 @@ export function applyRename(layout: TabLayout, workspaceId: string, oldRel: stri
   if (!doc) return layout;
   const docs = { ...layout.docs };
   delete docs[oldKey];
-  docs[newKey] = { ...doc, key: newKey, relativePath: newRel };
+  docs[newKey] = { ...doc, key: newKey, relativePath: newRel, sessionId: sessionOf(doc) };
   return {
     ...layout,
     docs,

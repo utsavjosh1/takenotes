@@ -8,17 +8,14 @@ import { slashCompletionSource, wikilinkCompletionSource, type LinkCompleteDeps 
 import { search, searchKeymap } from "@codemirror/search";
 import { createFindPanel } from "./find-panel";
 import { flashField } from "./flash";
+import { cmdBold, cmdCode, cmdItalic, cmdStrike, typingMarks } from "./typing-marks";
 import { wysiwyg } from "./wysiwyg";
 import {
-  cmdBold,
   cmdBullet,
-  cmdCode,
   cmdHeading,
-  cmdItalic,
   cmdLink,
   cmdOrdered,
   cmdQuote,
-  cmdStrike,
   cmdTask,
 } from "./format";
 import { HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
@@ -38,7 +35,7 @@ export type EditorOptions = {
   /** Whether a `[[target]]` resolves to a note (unresolved links render amber). */
   linkExists?: (target: string) => boolean;
   /** Note title: a first heading repeating it is hidden on the page. */
-  title?: string;
+  title?: () => string;
   /** `[[` file/heading completion (absent = no link completer). */
   linkCompleter?: LinkCompleteDeps;
   onChange: (content: string) => void;
@@ -130,6 +127,9 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
       // CodeMirror default wash leaves dark-mode text near-invisible.
       ".cm-searchMatch": { backgroundColor: "var(--highlight)", color: "var(--text)", outline: "1px solid var(--accent)" },
       ".cm-searchMatch-selected": { backgroundColor: "var(--highlight)", color: "var(--text)", outline: "2px solid var(--accent)" },
+      // The base theme paints panels dark whatever the app theme is, and lays
+      // them over the sidebar when that slides over the note.
+      ".cm-panels": { backgroundColor: "var(--editor)", color: "var(--text)", zIndex: "calc(var(--z-base) + 1)" },
       ".cm-gutters": {
         backgroundColor: "transparent",
         border: "none",
@@ -199,6 +199,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
       view.dispatch({ changes: { from: line.from, to, insert: `${indent}- [ ] ` }, selection: { anchor: line.from + indent.length + 6 } });
       return true;
     }),
+    typingMarks(),
     flashField,
     addBlockButton(),
     closeBrackets(),
@@ -226,7 +227,9 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
       { key: "Mod-Shift-h", run: cmdHeading, preventDefault: true },
       { key: "Mod-Shift-q", run: cmdQuote, preventDefault: true },
       indentWithTab,
-      ...defaultKeymap,
+      // Ctrl+/ belongs to the shortcuts list; here it would also hide the line
+      // in a comment.
+      ...defaultKeymap.filter((b) => b.key !== "Mod-/"),
       ...historyKeymap,
       ...markdownKeymap,
       ...closeBracketsKeymap,

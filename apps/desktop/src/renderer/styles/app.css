@@ -620,6 +620,7 @@ button.tag-row, button.prop-row .prop-main { cursor: pointer; }
 
 /* Prototype banners: one soft strip, no outline. */
 .pane-notice.ui-banner { margin: var(--space-2) var(--space-4) 0; border: 0; border-radius: var(--r-in); }
+.pane-notice-foot.ui-banner { margin: 0 var(--space-4) var(--space-2); }
 
 
 
@@ -807,8 +808,8 @@ button.ws-switch:hover { background: var(--hover); }
 .cm-panels { background: transparent; border: 0; }
 .cm-panels-top { border-bottom: 1px solid var(--line); }
 .find-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; font-size: 13px; }
-.find-bar .find-in { width: 170px; height: 28px; padding: 0 8px; background: var(--editor); border: 1px solid var(--control); border-radius: var(--r-in); color: var(--text); }
-.find-bar .find-count { min-width: 64px; color: var(--muted); font-size: 12px; }
+.find-bar .find-in { flex: 1 1 100px; min-width: 100px; max-width: 220px; height: 28px; padding: 0 8px; background: var(--editor); border: 1px solid var(--control); border-radius: var(--r-in); color: var(--text); }
+.find-bar .find-count { min-width: 56px; color: var(--muted); font-size: 12px; }
 .find-bar .find-btn { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-in); background: var(--editor); color: var(--text); }
 .find-bar .find-btn:hover { background: var(--hover); }
 .find-bar .find-btn.wide { padding: 0 10px; }

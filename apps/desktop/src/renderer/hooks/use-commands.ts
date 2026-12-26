@@ -24,6 +24,8 @@ export type CommandsDeps = {
   refreshAll: () => void;
   checkUpdates: () => void;
   setView: (v: SidebarView) => void;
+  /** Shows Search with the caret in its field. */
+  openSearch: () => void;
   setSidebarOpen: (v: boolean | ((p: boolean) => boolean)) => void;
   setRightOpen: (v: boolean | ((p: boolean) => boolean)) => void;
   /** Opens a main-column page (same as the rail buttons). */
@@ -114,7 +116,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "workspace.close": () => { if (workspace) void deps.closeWorkspace(); },
       "workspace.refresh": () => { if (workspace) { deps.refreshAll(); } },
       "editor.save": () => { void docs.save(); },
-      "search.open": () => { deps.setView("search"); deps.setSidebarOpen(true); },
+      "search.open": () => deps.openSearch(),
       "quickOpen.open": () => deps.openPalette(""),
       "palette.open": () => deps.openPalette(">"),
       "view.toggleSidebar": () => deps.setSidebarOpen((v) => !v),

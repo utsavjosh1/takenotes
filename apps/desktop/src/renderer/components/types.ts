@@ -22,6 +22,14 @@ export type TabState = {
   readOnly?: boolean;
   /** The connection is down; edits queue and write on reconnect. */
   offline?: boolean;
+  /** Why the last save failed. The text stays dirty and is tried again. */
+  saveError?: { cause: string; full: boolean; message: string };
+  /** Names the open editor for as long as the tab lives. Unlike `key` it
+   * survives a rename, so naming a note never replaces the editor under the
+   * caret. Absent means the same as `key`: read it through `sessionOf`. */
+  sessionId?: string;
+  /** Goes up each time the text is replaced from outside the editor (changed on disk, draft restored). */
+  replaced?: number;
   /** Pinned tabs stay visually marked and are future-proof for tab ordering. */
   pinned?: boolean;
 };

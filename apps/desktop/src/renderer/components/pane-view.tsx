@@ -8,16 +8,15 @@ import { workspaceIndex } from "../index/workspace-index";
 import { aliasCandidates, blockCandidates, fileCandidates, type LinkFormat } from "@takenotes/core/links/completion";
 import {
   applyLinkAddress,
-  cmdBold,
   cmdHeading,
-  cmdItalic,
-  cmdStrike,
   cmdTask,
   LINK_ADDRESS_ERROR,
   linkAt,
   validWebAddress,
   wikilinkAt,
 } from "../editor/format";
+import { cmdBold, cmdItalic, cmdStrike } from "../editor/typing-marks";
+import { titleChanged } from "../editor/wysiwyg";
 import { Button, Dialog, TextField } from "@takenotes/ui/dom";
 import { resolveLinkTarget } from "@takenotes/core/index/edges";
 import { displayPath, fileName } from "./types";
@@ -29,9 +28,6 @@ type BubbleState = {
   left: number;
   below: boolean;
 };
-
-/** Set when Enter in the title should land the caret in the page, even if the rename remounts the editor. */
-let focusBodyAfterMount = false;
 
 const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 const mod = isMac ? "\u2318" : "Ctrl";
@@ -50,8 +46,8 @@ function noteTitle(relativePath: string): string {
 }
 
 /** Single-surface WYSIWYG pane (ADR-0015). One CodeMirror instance per open
- * document for the lifetime of the tab: it is mounted on document/settings
- * change and never destroyed for visual mode switching (there is no second
+ * document for the lifetime of the tab (a new title does not replace it): it
+ * is mounted on document/settings change and never destroyed for visual mode switching (there is no second
  * mode). CodeMirror owns document/undo/selection; the shared doc registry
  * owns content truth.
  *
@@ -63,7 +59,8 @@ function noteTitle(relativePath: string): string {
  * mutations (typing, formatting, checkbox widgets, link edits) flow as
  * CodeMirror transactions → onChange → document state → autosave. */
 export function PaneView({
-  docKey,
+  sessionId,
+  replaced,
   content,
   relativePath,
   workspaceId,
@@ -85,7 +82,10 @@ export function PaneView({
   meta,
   validateTitle,
 }: {
-  docKey: string;
+  /** `sessionOf(doc)`: stays the same when the note is renamed. */
+  sessionId: string;
+  /** Goes up when the text was replaced from outside this editor. */
+  replaced: number;
   content: string;
   relativePath: string;
   lineNumbers: boolean;
@@ -100,9 +100,10 @@ export function PaneView({
   inlineTitle?: boolean;
   /** Only the active pane reports cursor position to the status strip. */
   reportCursor: boolean;
-  onEdit: (docKey: string, content: string) => void;
+  onEdit: (sessionId: string, content: string) => void;
   onCursor: (line: number, col: number) => void;
-  onTitleCommit: (title: string) => Promise<void> | void;
+  /** False when the note kept its old name. */
+  onTitleCommit: (title: string) => Promise<boolean>;
   onOpenWikilink: (target: string) => void;
   /** Step 2 hover preview: pane-view reports the hovered [[target]] + coords
    * (400ms debounce); App resolves + renders the card at its root so this
@@ -118,6 +119,8 @@ export function PaneView({
   const ref = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const renderedRef = useRef<string>("");
+  const syncing = useRef(false);
+  const replacedRef = useRef(replaced);
   const cbRef = useRef({ onEdit, onCursor, reportCursor, onOpenWikilink, onHoverLink, onSelectionActivity: (_v: EditorView) => {} });
   cbRef.current.onEdit = onEdit;
   cbRef.current.onCursor = onCursor;
@@ -134,6 +137,7 @@ export function PaneView({
 
   useEffect(() => {
     setTitleDraft(noteTitle(relativePath));
+    viewRef.current?.dispatch({ effects: titleChanged.of(null) });
   }, [relativePath]);
 
   // A brand-new empty note opens with its title selected, so typing names it.
@@ -148,8 +152,9 @@ export function PaneView({
     }
     return undefined;
     // Only on open: later edits must not steal focus back to the title.
-  }, [docKey]);
+  }, [sessionId]);
 
+  const committing = useRef<string | null>(null);
   const commitTitle = (): void => {
     const next = titleDraft.trim();
     if (titleError) return;
@@ -157,10 +162,15 @@ export function PaneView({
       setTitleDraft(noteTitle(relativePath));
       return;
     }
-    void onTitleCommit(next);
+    // Enter commits and then moves the caret, which commits again on blur.
+    if (committing.current === next) return;
+    committing.current = next;
+    void onTitleCommit(next).then((renamed) => {
+      if (!renamed) setTitleDraft((draft) => (draft.trim() === next ? noteTitle(linkCtx.current.relativePath) : draft));
+    }).finally(() => { committing.current = null; });
   };
 
-  const sessionKey = `${docKey}|ln${lineNumbers ? 1 : 0}|ww${wordWrap ? 1 : 0}|lp${livePreview ? 1 : 0}`;
+  const sessionKey = `${sessionId}|ln${lineNumbers ? 1 : 0}|ww${wordWrap ? 1 : 0}|lp${livePreview ? 1 : 0}`;
 
   // `[[` completion feeds index-backed candidates through editor-owned
   // callbacks: files (folder-path disambiguation) + aliases, headings and
@@ -210,7 +220,7 @@ export function PaneView({
         setLinkError(null);
         setLinkDialog({ initial: link?.url ?? "" });
       },
-      title: noteTitle(linkCtx.current.relativePath),
+      title: () => noteTitle(linkCtx.current.relativePath),
       linkExists: (target) => {
         const files = workspaceIndex.list(linkCtx.current.workspaceId).map((e) => e.relativePath);
         return resolveLinkTarget(target, files) !== null || files.some((f) => noteTitle(f).toLowerCase() === target.trim().toLowerCase());
@@ -218,7 +228,9 @@ export function PaneView({
       ...(linkCompleter ? { linkCompleter } : {}),
       onChange: (c) => {
         renderedRef.current = c;
-        cbRef.current.onEdit(docKey, c);
+        // Text that arrived from outside is already the note's text. Sending
+        // it back could undo a newer edit, and the two would chase each other.
+        if (!syncing.current) cbRef.current.onEdit(sessionId, c);
       },
       onCursor: (l, c) => {
         if (cbRef.current.reportCursor) cbRef.current.onCursor(l, c);
@@ -226,7 +238,6 @@ export function PaneView({
       onSelectionActivity: (v) => cbRef.current.onSelectionActivity(v),
     });
     viewRef.current = session.view;
-    if (focusBodyAfterMount) { focusBodyAfterMount = false; session.view.focus(); }
     // Ctrl/Cmd+click on a wikilink label opens the target note. Plain
     // clicks only move the cursor — the editor never navigates away, and
     // external URLs never open from here.
@@ -260,7 +271,6 @@ export function PaneView({
       const view = viewRef.current;
       if (!view) return;
       openSearchPanel(view);
-      view.focus();
     };
     window.addEventListener("takenotes:editor-find", onFind);
     window.addEventListener("takenotes:editor-replace", onFind);
@@ -418,11 +428,15 @@ export function PaneView({
   }, [sessionKey]);
 
   // Sync changes that arrived without this pane (sibling edit, reload,
-  // restore, remote save). Unfocused only — never under an active cursor.
+  // restore, remote save). Under an active cursor only when the text was
+  // really replaced: leaving the old text there would let the next key write
+  // it over the new file. Otherwise `content` is just this editor, one render late.
   useEffect(() => {
     const view = viewRef.current;
+    const fromOutside = replacedRef.current !== replaced;
+    replacedRef.current = replaced;
     if (!view || content === renderedRef.current) return;
-    if (view.hasFocus) return;
+    if (view.hasFocus && !fromOutside) return;
     // Replace only what differs, so the caret, scroll and undo history survive.
     const cur = view.state.doc.toString();
     let start = 0;
@@ -431,9 +445,14 @@ export function PaneView({
     let endCur = cur.length;
     let endNew = content.length;
     while (endCur > start && endNew > start && cur.charCodeAt(endCur - 1) === content.charCodeAt(endNew - 1)) { endCur--; endNew--; }
-    view.dispatch({ changes: { from: start, to: endCur, insert: content.slice(start, endNew) } });
+    syncing.current = true;
+    try {
+      view.dispatch({ changes: { from: start, to: endCur, insert: content.slice(start, endNew) } });
+    } finally {
+      syncing.current = false;
+    }
     renderedRef.current = content;
-  }, [content]);
+  }, [content, replaced]);
 
   return (
     <div className="editor-scroll">
@@ -449,10 +468,8 @@ export function PaneView({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                focusBodyAfterMount = true;
                 commitTitle();
                 viewRef.current?.focus();
-                window.setTimeout(() => { focusBodyAfterMount = false; }, 600);
               }
             }}
           />

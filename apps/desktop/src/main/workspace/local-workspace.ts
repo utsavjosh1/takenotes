@@ -314,10 +314,20 @@ export async function createTextFile(
   const r = await resolveInsideRoot(root, kind, v.relativePath);
   if ("error" in r) return r;
   const bytes = encodeUtf8(content, "lf", false, true);
+  if (bytes.length > MAX_FILE_BYTES) {
+    return { error: appError("TOO_LARGE", "This file is too large to edit safely.") };
+  }
   try {
     await fs.mkdir(pm.dirname(r.absolutePath), { recursive: true });
+  } catch (err) {
+    return { error: mapFsError(err as NodeJS.ErrnoException, "file") };
+  }
+  try {
     await fs.writeFile(r.absolutePath, bytes, { flag: "wx" });
   } catch (err) {
+    // Same rule as the WSL helper: a file that was already there is not ours
+    // to touch; any other failure may have left an empty or partial one.
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") await fs.rm(r.absolutePath, { force: true }).catch(() => undefined);
     return { error: mapFsError(err as NodeJS.ErrnoException, "file") };
   }
   const stat = await fs.stat(r.absolutePath);

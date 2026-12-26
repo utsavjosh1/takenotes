@@ -32,12 +32,24 @@ export function classifySaveFailure(code: string): SaveFailure {
   }
 }
 
-export type SaveState = "saved" | "saving" | "unsaved" | "conflict" | "readonly" | "deleted" | "disconnected";
+export function isDiskFull(error: { detail?: string }): boolean {
+  return error.detail === "ENOSPC" || error.detail === "EDQUOT";
+}
+
+/** Why a save failed, in plain words, for the notice under the note. `full` hides "Copy to a new note": a second file would fail too. */
+export function saveFailureWords(error: { code?: string; message: string; detail?: string }): { cause: string; full: boolean } {
+  if (isDiskFull(error)) return { cause: "The disk is full. Your text is still here. Make some room, then try again.", full: true };
+  if (error.code === "TOO_LARGE") return { cause: "This note is too large. Your text is still here. Move part of it to another note, then try again.", full: false };
+  return { cause: "The file could not be written. Your text is still here.", full: false };
+}
+
+export type SaveState = "saved" | "saving" | "unsaved" | "failed" | "conflict" | "readonly" | "deleted" | "disconnected";
 
 export const SAVE_STATES: Record<SaveState, { label: string; tip: string }> = {
   saved: { label: "Saved", tip: "Everything you wrote is saved to the file." },
   saving: { label: "Saving…", tip: "Saving your changes now." },
   unsaved: { label: "Unsaved changes", tip: "Your changes save by themselves, or press Ctrl+S to save now." },
+  failed: { label: "Could not save", tip: "Your text is still here. takenotes keeps trying." },
   conflict: { label: "Changed elsewhere", tip: "This note was changed somewhere else. Nothing is saved until you choose." },
   readonly: { label: "Read-only", tip: "This note can’t be changed here. Copy it to a new note to keep your edits." },
   deleted: { label: "Deleted", tip: "This note was deleted outside takenotes. Your text is still here." },
@@ -45,11 +57,12 @@ export const SAVE_STATES: Record<SaveState, { label: string; tip: string }> = {
 };
 
 /** One honest state for the status bar. The most serious one wins. */
-export function saveStateOf(d: { dirty: boolean; saving: boolean; conflict: boolean; readOnly?: boolean; deleted?: boolean; offline?: boolean }): SaveState {
+export function saveStateOf(d: { dirty: boolean; saving: boolean; conflict: boolean; readOnly?: boolean; deleted?: boolean; offline?: boolean; failed?: boolean }): SaveState {
   if (d.deleted) return "deleted";
   if (d.conflict) return "conflict";
   if (d.readOnly) return "readonly";
   if (d.offline) return "disconnected";
+  if (d.failed) return "failed";
   if (d.saving) return "saving";
   if (d.dirty) return "unsaved";
   return "saved";
