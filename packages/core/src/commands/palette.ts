@@ -19,17 +19,68 @@ export type QuickOpenResult = QuickOpenItem & {
   recent: boolean;
 };
 
+/** Lower case, and "Café" is found by "cafe". */
+const fold = (text: string): string => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const wordsOf = (text: string): string[] => text.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+
+/** Slips allowed in a typed word. A short word has too many near neighbours to guess. */
+const slipsFor = (length: number): number => (length < 4 ? 0 : length < 8 ? 1 : 2);
+
+/** Whether `typed` is `word`, or the start of it, with at most `max` letters wrong, missing, extra or swapped. */
+function nearlyStarts(word: string, typed: string, max: number): boolean {
+  if (max === 0 || word.length < typed.length - max) return false;
+  if (typed.length < 6 && word[0] !== typed[0]) return false;
+  const hay = word.slice(0, typed.length + max);
+  let before: number[] = [];
+  let last = Array.from({ length: hay.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= typed.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= hay.length; j++) {
+      const same = typed[i - 1] === hay[j - 1];
+      let cost = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + (same ? 0 : 1));
+      if (i > 1 && j > 1 && typed[i - 1] === hay[j - 2] && typed[i - 2] === hay[j - 1]) cost = Math.min(cost, before[j - 2]! + 1);
+      row.push(cost);
+    }
+    if (Math.min(...row) > max) return false;
+    before = last;
+    last = row;
+  }
+  // The rest of the word may still be untyped, so any end within reach counts.
+  return Math.min(...last.slice(Math.max(1, typed.length - max))) <= max;
+}
+
+/** Every typed word somewhere in `hay`, in any order. Up to 260, or -1. */
+function wordScore(hay: string, typed: string[]): number {
+  const words = wordsOf(hay);
+  let points = 0;
+  let slips = 0;
+  for (const t of typed) {
+    if (words.some((w) => w.startsWith(t))) points += 3;
+    else if (hay.includes(t)) points += 2;
+    else if (words.some((w) => nearlyStarts(w, t, slipsFor(t.length)))) slips++;
+    else return -1;
+  }
+  return (slips > 0 ? 100 : 200) + Math.round((60 * points) / (3 * typed.length)) - slips;
+}
+
+/** How well `needle` finds `hay`, or -1. Best first: the same text, its start,
+ * a part of it, the same words in another order, words with a slip in them,
+ * then the letters in order from the start of a word. */
 export function fuzzyScore(hay: string, needle: string): number {
-  const h = hay.toLowerCase();
-  const n = needle.toLowerCase().trim();
+  const h = fold(hay);
+  const n = fold(needle).trim();
   if (!n) return 0;
   if (h === n) return 1000;
   if (h.startsWith(n)) return 500 + n.length;
   if (h.includes(n)) return 300 + n.length;
+  const typed = wordsOf(n);
+  const byWords = typed.length > 0 ? wordScore(h, typed) : -1;
+  if (byWords >= 0) return byWords;
   let hi = 0;
   let score = 0;
   for (const ch of n) {
-    const i = h.indexOf(ch, hi);
+    let i = h.indexOf(ch, hi);
+    if (hi === 0) while (i > 0 && /[\p{L}\p{N}]/u.test(h[i - 1]!)) i = h.indexOf(ch, i + 1);
     if (i < 0) return -1;
     score += i === hi ? 2 : 1;
     hi = i + 1;
@@ -142,18 +193,25 @@ export function searchQuickOpen(
 
 /* ---------- Quick Open + palette extras ---------- */
 
-/** Where each needle letter lands in `hay` (a run when it appears as a substring), or null when it doesn't match. */
+/** Where the typed text lands in `hay`: one run, a run for each word, or its
+ * letters one by one. Empty when a word was found in spite of a slip, null when nothing matches. */
 export function fuzzyPositions(hay: string, needle: string): number[] | null {
   const h = hay.toLowerCase();
   const n = needle.toLowerCase().trim();
   if (!n) return [];
-  const at = h.indexOf(n);
-  if (at >= 0) return Array.from({ length: n.length }, (_, i) => at + i);
+  const run = (part: string): number[] | null => {
+    const at = h.indexOf(part);
+    return at < 0 ? null : Array.from({ length: part.length }, (_, i) => at + i);
+  };
+  const whole = run(n);
+  if (whole) return whole;
+  const words = wordsOf(n).map(run);
+  if (words.length > 1 && words.some(Boolean)) return [...new Set(words.flatMap((w) => w ?? []))].sort((a, b) => a - b);
   const out: number[] = [];
   let from = 0;
   for (const ch of n) {
     const i = h.indexOf(ch, from);
-    if (i < 0) return null;
+    if (i < 0) return fuzzyScore(hay, needle) >= 0 ? [] : null;
     out.push(i);
     from = i + 1;
   }
@@ -184,7 +242,7 @@ export function commandGroup(def: { id: string; category: string }): CommandGrou
   if (/^(settings|app\.(checkForUpdates|closeWindow|quit)|shortcuts)/.test(id)) return "App";
   if (/^agents?\./.test(id)) return "Agents";
   if (/^(editor|tree\.(rename|trash)|favorites)/.test(id)) return "Edit";
-  if (/^view\.|^app\.(zoom|toggleFullscreen)/.test(id)) return "View";
+  if (/^view\.|^tree\.(expandAll|collapseAll)$|^app\.(zoom|toggleFullscreen)/.test(id)) return "View";
   return "File";
 }
 

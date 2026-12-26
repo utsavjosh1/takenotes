@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import {
-  Banner, Button, CommandPalette, ConfirmDialog, ErrorDialog, Icon, IconButton, Menu, Popover, Rail, SaveStatePill,
-  StatusBar, Tabs, TitleBar, ToastProvider, Tooltip, TreeRow, useToast, type MenuItemDef, type PaletteItem,
+  AskProvider, Banner, Button, CommandPalette, ConfirmDialog, ErrorDialog, Icon, IconButton, Menu, Popover, Rail, SaveStatePill,
+  StatusBar, Tabs, TitleBar, ToastProvider, Tooltip, TreeRow, useAsk, useToast, type MenuItemDef, type PaletteItem,
 } from "./index";
 
 const meta: Meta = { title: "Overlays and shell" };
@@ -40,9 +40,9 @@ export const PopoverPanel: Story = { render: () => {
 function ToastButtons() {
   const toast = useToast();
   return <div className="sb-row">
-    <Button onClick={() => toast.show("Note moved to the trash.", { undo: { run: () => toast.show("Restored.") } })}>Delete with undo</Button>
+    <Button onClick={() => toast.show("“Reading list” moved to the Trash.", { undo: { run: () => toast.show("Restored.") } })}>Delete with undo</Button>
     <Button onClick={() => toast.show("Could not save: the folder is read-only.", { kind: "error" })}>Show error</Button>
-    <Button onClick={() => { toast.show("First"); toast.show("Second"); }}>Queue two</Button>
+    <Button onClick={() => { toast.show("Text copied."); toast.show("Path copied."); }}>Two plain messages: the latest stays</Button>
   </div>;
 }
 export const Toasts: Story = { render: () => <ToastProvider><ToastButtons /></ToastProvider> };
@@ -66,6 +66,17 @@ export const Dialogs: Story = { render: () => {
       details={"EACCES: permission denied, open '/mnt/notes/plan.md'"} action={{ label: "Choose another folder", run: () => setOpen(null) }} onClose={() => setOpen(null)} />}
   </>;
 } };
+
+function AskButton() {
+  const ask = useAsk();
+  const [answer, setAnswer] = useState("not asked yet");
+  const run = async (): Promise<void> => {
+    const yes = await ask({ title: "Create today’s note?", body: "There is no note for today yet. It goes in the Daily folder.", confirm: "Create note" });
+    setAnswer(yes ? "yes" : "no");
+  };
+  return <div className="sb-row"><Button onClick={() => void run()}>Ask from code</Button><span>Answer: {answer}</span></div>;
+}
+export const Questions: Story = { render: () => <AskProvider><AskButton /></AskProvider> };
 
 const ITEMS: PaletteItem[] = [
   { id: "plan", label: "Weekly plan", description: "Projects", tag: "recent" },

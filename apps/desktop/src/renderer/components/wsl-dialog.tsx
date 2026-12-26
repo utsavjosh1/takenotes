@@ -24,12 +24,14 @@ export function WslDialog({
   onDistro,
   onConnect,
   onClose,
+  onCopy,
   onPairLink,
 }: {
   dialog: WslDialogState;
   onDistro: (distro: string) => void;
   onConnect: (data: WslConnectInput) => void;
   onClose: () => void;
+  onCopy: (text: string) => void;
   onPairLink?: () => void;
 }): JSX.Element {
   const { register, handleSubmit, setValue, formState: { errors, isValid } } = useForm<WslConnectInput>({
@@ -57,7 +59,7 @@ export function WslDialog({
   const statuses = stepStatuses(phase, failed ? "failed" : submitted ? "working" : "idle");
   const showProgress = submitted && (dialog.connecting || failed);
   return (
-    <Dialog title="Open WSL folder" onClose={onClose} footer={<>
+    <Dialog title="Open a Linux folder" onClose={onClose} dismissible={!dialog.connecting} closeOnBackdrop footer={<>
       {onPairLink && <Button onClick={onPairLink}>I have a pairing link</Button>}
       <Button onClick={onClose}>Cancel</Button>
       {dialog.distros.length > 0 && !failed && <Button form={formId} type="submit" variant="primary"
@@ -71,19 +73,19 @@ export function WslDialog({
           {WIZARD_STEPS.map((st, i) => (
             <li key={st.id} className={`wiz-${statuses[i]}`} aria-current={st.id === phase ? "step" : undefined}>
               <span className="wiz-mark" aria-hidden="true">{statuses[i] === "done" ? "✓" : statuses[i] === "failed" ? "!" : i + 1}</span>
-              {st.label}<span className="sr-only"> — {statuses[i]}</span>
+              {st.label}<span className="sr-only">, {statuses[i]}</span>
             </li>
           ))}
         </ol>
         {failed && dialog.error && (
           <Notice tone="danger" announcement="assertive" title="Setup didn’t finish"
-            actions={<><Button onClick={() => void navigator.clipboard.writeText(dialog.error ?? "")}>Copy details</Button><Button variant="primary" onClick={() => lastRef.current && run(lastRef.current)}>Try again</Button></>}>
-            takenotes could not set up the helper in this distribution. Details: <span className="mono">{dialog.error}</span>
+            actions={<><Button onClick={() => onCopy(dialog.error ?? "")}>Copy details</Button><Button variant="primary" onClick={() => lastRef.current && run(lastRef.current)}>Try again</Button></>}>
+            takenotes could not set up its helper in this Linux system. <details><summary>Details</summary>{dialog.error}</details>
           </Notice>
         )}
-        {!submitted && dialog.error && <Notice tone="danger" announcement="assertive" title="Couldn’t read your Linux distributions">{dialog.error}</Notice>}
+        {!submitted && dialog.error && <Notice tone="danger" announcement="assertive" title="Couldn’t find your Linux systems">{dialog.error}</Notice>}
         {dialog.distros.length > 0 && !showProgress && !failed && <>
-          <SelectField label="Distribution" error={errors.distro?.message} {...distroRegister}
+          <SelectField label="Linux system" error={errors.distro?.message} {...distroRegister}
             onChange={(e) => {
               const v = e.target.value;
               setValue("distro", v, { shouldValidate: true });
@@ -95,15 +97,15 @@ export function WslDialog({
           <SelectField label="Linux user" {...register("linuxUser")}
             disabled={dialog.usersLoading || dialog.users.length === 0}
             error={errors.linuxUser?.message || dialog.usersError || undefined}
-            description={dialog.usersLoading ? "Loading Linux users…" : dialog.users.length === 0 ? "No interactive users found in this distribution." : "File operations run as this Linux user."}>
+            description={dialog.usersLoading ? "Loading Linux users…" : dialog.users.length === 0 ? "This Linux system has no user to sign in as." : "Files are read and saved as this user."}>
             {dialog.users.map((u) => <option key={u.username} value={u.username}>
-              {u.username}{u.isDefault ? " (default)" : ""} — {u.home}
+              {u.username}{u.isDefault ? " (default)" : ""}, {u.home}
             </option>)}
           </SelectField>
-          <TextField label="WSL folder path" {...register("path")} placeholder="~/notes"
-            description="Choose a folder in the selected distribution." error={errors.path?.message} />
+          <TextField label="Folder" {...register("path")} placeholder="~/notes"
+            description="A folder in that Linux system." error={errors.path?.message} />
         </>}
-        {dialog.distros.length === 0 && !dialog.error && <p>No WSL distributions found.</p>}
+        {dialog.distros.length === 0 && !dialog.error && <p>There is no Linux system on this computer yet.</p>}
       </form>
     </Dialog>
   );

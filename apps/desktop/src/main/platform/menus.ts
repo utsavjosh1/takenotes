@@ -33,13 +33,13 @@ export function buildMenuTemplate(
 
   const fileSubmenu: MenuItemConstructorOptions[] = [
     cmd("note.new", mnemonic("&New Note")),
-    cmd("note.openToday", mnemonic("Open Today's &Daily Note")),
+    cmd("note.openToday", mnemonic("Open &Today’s Note")),
     // Save is an editor-scope command but stays discoverable here (§155);
     // the renderer + CodeMirror own dispatch so there is one logical path (§58).
     cmd("editor.save", mnemonic("&Save")),
     { type: "separator" },
-    cmd("quickOpen.open", mnemonic("&Quick Open…")),
-    cmd("search.open", mnemonic("&Search in Workspace…")),
+    cmd("quickOpen.open", mnemonic("&Find a Note…")),
+    cmd("search.open", mnemonic("Search &All Notes…")),
     { type: "separator" },
     cmd("note.close", mnemonic("&Close Tab")),
     cmd("app.closeWindow", mnemonic("Close &Window")),
@@ -65,10 +65,10 @@ export function buildMenuTemplate(
   ];
 
   const viewSubmenu: MenuItemConstructorOptions[] = [
-    cmd("palette.open", mnemonic("&Command Palette…")),
-    cmd("view.toggleSidebar", mnemonic("Toggle &Sidebar")),
-    cmd("view.toggleRightPanel", mnemonic("Toggle Side &Panel")),
-    cmd("view.toggleFocus", mnemonic("Toggle &Focus Mode")),
+    cmd("palette.open", mnemonic("&Commands…")),
+    cmd("view.toggleSidebar", mnemonic("Show or Hide the &Sidebar")),
+    cmd("view.toggleRightPanel", mnemonic("Show or Hide the Side &Panel")),
+    cmd("view.toggleFocus", mnemonic("&Focus Mode")),
     { type: "separator" },
     // Step 9 (slice 6b): zoom rides the shared command channel into the
     // renderer's persisted settings factor — never Chromium native zoom,
@@ -77,7 +77,7 @@ export function buildMenuTemplate(
     cmd("app.zoomOut", mnemonic("Zoom &Out")),
     cmd("app.zoomReset", mnemonic("Actual &Size")),
     { type: "separator" },
-    { label: mnemonic("Toggle &Full Screen"), role: "togglefullscreen" },
+    { label: mnemonic("F&ull Screen"), role: "togglefullscreen" },
   ];
 
   // Window menu with native roles (§65).
@@ -91,7 +91,7 @@ export function buildMenuTemplate(
     cmd("app.checkForUpdates", mnemonic("Check for &Updates…")),
     { type: "separator" },
     {
-      label: mnemonic("&About Desktop Notes"),
+      label: mnemonic("&About takenotes"),
       click: () => dispatch("settings.open"),
     },
   ];
@@ -107,7 +107,7 @@ export function buildMenuTemplate(
   if (platform === "macos") {
     // macOS application menu FIRST (§60). Never `File → Exit` on Mac.
     template.unshift({
-      label: "Desktop Notes",
+      label: "takenotes",
       submenu: [
         { role: "about" },
         { type: "separator" },

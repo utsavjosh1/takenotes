@@ -24,7 +24,7 @@ export function CreateWorkspaceDialog({ existing, onCreate, onClose }: {
     if (err) setServerError(err);
   };
   return (
-    <Dialog title="Create a workspace" onClose={onClose} initialFocus={nameRef}
+    <Dialog title="Create a workspace" onClose={onClose} closeOnBackdrop unsavedInput={name !== ""} initialFocus={nameRef}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={touched && !!problem} pending={busy} pendingLabel="Creating…" onClick={() => void submit()}>Create</Button></>}>
       <form className="dialog-stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <TextField label="Name" ref={nameRef} value={name} placeholder="My notes" error={shown}
@@ -77,7 +77,7 @@ export function ServerSignInDialog({ initialAddress = "", onSignedIn, onClose }:
     setDetails([res.error.code, res.error.detail].filter(Boolean).join("\n") || null);
   };
   return (
-    <Dialog title="Sign in to a server" onClose={onClose} initialFocus={firstRef}
+    <Dialog title="Sign in to a server" onClose={onClose} closeOnBackdrop unsavedInput={address !== initialAddress || token !== ""} initialFocus={firstRef}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={locked} pending={busy} pendingLabel="Checking…" onClick={() => void submit()}>Sign in</Button></>}>
       <form className="dialog-stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <TextField label="Server address" value={address} placeholder="https://notes.example.com" ref={initialAddress ? undefined : firstRef}

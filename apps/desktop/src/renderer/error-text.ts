@@ -8,9 +8,9 @@ export function errorHeadline(code: ErrorCode | string): string {
   return (ERROR_WORDS as Record<string, { title: string }>)[code]?.title ?? ERROR_WORDS.INTERNAL_ERROR.title;
 }
 
-/** `Headline — detail`, e.g. `Permission denied — Permission denied: file.` */
+/** `Headline. Detail`, e.g. `Permission denied. Permission denied: file.` */
 export function friendlyError(code: ErrorCode | string, message: string): string {
-  return `${errorHeadline(code)} — ${message}`;
+  return `${errorHeadline(code)}. ${message}`;
 }
 
 /** Context for WSL path-error hints (7c): which operation failed and as

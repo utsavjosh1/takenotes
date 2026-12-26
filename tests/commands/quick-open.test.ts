@@ -51,4 +51,23 @@ describe("quick open", () => {
     }
     expect(reads).toBe(0);
   });
+
+  describe("forgives how a name is typed", () => {
+    const names = ["Quiet interfaces", "Quite a day", "Interview notes", "Café list", "Reading List", "Team retro"];
+    const pool = names.map((n) => ({ workspaceId: "A", relativePath: `${n}.md`, title: n }));
+    const first = (q: string) => searchQuickOpen(pool, q)[0]?.title;
+    it("finds the words in any order", () => { expect(first("interfaces quiet")).toBe("Quiet interfaces"); });
+    it("finds a name with swapped, missing, extra or wrong letters", () => {
+      for (const q of ["quiet interfcaes", "quiet intrfaces", "quiet interffaces", "quiet interfacas", "interfcae", "raeding list"]) {
+        expect(first(q), q).toBe(q.startsWith("raed") ? "Reading List" : "Quiet interfaces");
+      }
+    });
+    it("finds accents typed without them", () => { expect(first("cafe")).toBe("Café list"); });
+    it("puts what was really typed before a guess", () => { expect(first("quite")).toBe("Quite a day"); });
+    it("does not guess at short words, or match letters scattered inside words", () => {
+      expect(searchQuickOpen(pool, "tex")).toEqual([]);
+      expect(searchQuickOpen(pool, "zebra")).toEqual([]);
+      expect(searchQuickOpen(pool, "eio")).toEqual([]);
+    });
+  });
 });

@@ -55,12 +55,12 @@ export function useSearch(
   const refreshIndex = async (ws: WorkspaceInfo) => {
     setNotice(null);
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't build the search index"); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t get search ready"); return; }
     const res = await buildWorkspaceIndex(bridge, workspaceIndex, ws);
     if (!res.ok) {
       setNotice(null);
       if (isWslKind(ws.type)) reportHealth(res.error.message);
-      else errToast(res.error, "Couldn't build the search index");
+      else errToast(res.error, "Couldn’t get search ready");
       return;
     }
     setNotice(indexStatusMessage(res));

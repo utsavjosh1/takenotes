@@ -17,7 +17,7 @@ describe("TN-DESIGN-002b dirty prompt (Save/Discard/Cancel)", () => {
   it("single dirty close prompts instead of silent close", () => {
     expect(app).toContain("requestCloseTab");
     expect(app).toContain("dirtyPrompt");
-    expect(app).toContain("Unsaved changes");
+    expect(app).toContain("Save before closing?");
     // Three explicit choices, Cancel aborts (onClose dismisses, no close call).
     expect(app).toContain("confirmDirtySave");
     expect(app).toContain("confirmDirtyDiscard");
@@ -33,8 +33,9 @@ describe("TN-DESIGN-002b dirty prompt (Save/Discard/Cancel)", () => {
     expect(app).toContain('variant="primary"');
     expect(app).toContain('variant="destructive"');
     expect(app).toContain("initialFocus={saveRef}");
-    // Backdrop must not dismiss a destructive decision (explicit choice only).
-    expect(app).not.toContain("closeOnBackdrop");
+    // A press outside means the same as Esc and the close button: nothing is
+    // closed, deleted or lost. Only the two buttons decide.
+    expect(app).toContain("onClose={() => setDirtyPrompt(null)}");
   });
 
   it("Save preserves (save then close/delete); Discard drops without flush", () => {

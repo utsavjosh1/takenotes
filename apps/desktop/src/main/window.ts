@@ -385,11 +385,13 @@ export function createMainWindow(
   // Production windows must never open DevTools on launch (§103).
   if (process.argv.includes("--dev")) window.webContents.openDevTools();
 
-  // MVP uses no device/media/notification permissions: deny everything by default.
-  window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
+  // Everything is denied (camera, microphone, notifications, reading the
+  // clipboard) except putting text on the clipboard: every Copy button needs it.
+  const allowed = (permission: string): boolean => permission === "clipboard-sanitized-write";
+  window.webContents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(allowed(permission));
   });
-  window.webContents.session.setPermissionCheckHandler(() => false);
+  window.webContents.session.setPermissionCheckHandler((_webContents, permission) => allowed(permission));
 
   // Block unexpected navigation; open allowed externals in the browser.
   // Same-app fallback origin (`takenotes://bundle/…`) navigates freely like

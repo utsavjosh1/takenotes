@@ -6,6 +6,8 @@ import type { ToastAction } from "../components/types";
 
 export type Notify = {
   toast: (text: string, kind?: "info" | "error", action?: ToastAction) => void;
+  /** Puts text on the clipboard and says so, or says that it didn't work. */
+  copyText: (text: string, done?: string) => Promise<void>;
   errToast: (error: { code: string; message: string; detail?: string }, prefix?: string) => void;
 };
 
@@ -21,9 +23,17 @@ export function useNotify(): Notify {
   const errToast = useCallback(
     (error: { code: string; message: string; detail?: string }, prefix?: string) => {
       const text = isDiskFull(error) ? "The disk is full. Make some room, then try again." : friendlyError(error.code, error.message);
-      show(prefix ? `${prefix} — ${text}` : text, { kind: "error" });
+      show(prefix ? `${prefix}. ${text}` : text, { kind: "error" });
     },
     [show],
   );
-  return { toast, errToast };
+  const copyText = useCallback(async (text: string, done = "Text copied.") => {
+    try {
+      await navigator.clipboard.writeText(text);
+      show(done);
+    } catch {
+      show("Couldn’t copy. Select the text and copy it by hand.", { kind: "error" });
+    }
+  }, [show]);
+  return { toast, errToast, copyText };
 }

@@ -18,13 +18,15 @@ export type MenuItemDef = {
 
 export type MenuItemProps = {
   item: MenuItemDef;
+  /** Keeps the space for an icon, so labels line up with rows that have one. */
+  inset?: boolean;
   onSelect: (id: string) => void;
   tabIndex: number;
   index: number;
 };
 
 /** One row. Disabled rows stay focusable (aria-disabled) so the reason can be read. */
-export function MenuItem({ item, onSelect, tabIndex, index }: MenuItemProps) {
+export function MenuItem({ item, inset = false, onSelect, tabIndex, index }: MenuItemProps) {
   const reasonId = useId();
   const reason = typeof item.disabled === "string" ? item.disabled : undefined;
   const blocked = Boolean(item.disabled);
@@ -32,7 +34,7 @@ export function MenuItem({ item, onSelect, tabIndex, index }: MenuItemProps) {
     className={`ui-mi${item.danger ? " ui-mi--danger" : ""}`} aria-disabled={blocked || undefined}
     aria-describedby={reason ? reasonId : undefined}
     onClick={() => { if (!blocked) onSelect(item.id); }}>
-    {item.icon ? <Icon name={item.icon} size="sm" /> : <span className="ui-mi-icon" aria-hidden="true" />}
+    {item.icon ? <Icon name={item.icon} size="sm" /> : inset && <span className="ui-mi-icon" aria-hidden="true" />}
     <span className="ui-mi-label">
       <span>{item.label}</span>
       {reason && <small id={reasonId}>{reason}</small>}
@@ -60,6 +62,8 @@ export function Menu({ items, anchor, label, onSelect, onClose, trigger }: MenuP
   const firstEnabled = items.findIndex((i) => !i.separator && !i.disabled);
   const { style } = useOverlay(ref, { anchor, onClose, trigger, focusFirst: `[data-index="${Math.max(0, firstEnabled)}"]` });
 
+  const icons = items.some((i) => i.icon);
+
   const focusAt = (i: number) => ref.current?.querySelector<HTMLElement>(`[data-index="${i}"]`)?.focus();
   const current = () => Number((document.activeElement as HTMLElement | null)?.dataset.index ?? -1);
 
@@ -79,6 +83,6 @@ export function Menu({ items, anchor, label, onSelect, onClose, trigger }: MenuP
   return <div ref={ref} role="menu" aria-label={label} tabIndex={-1} className="ui-menu" style={style} onKeyDown={onKeyDown}>
     {items.map((it, i) => it.separator
       ? <hr key={it.id} role="separator" className="ui-menu-sep" />
-      : <MenuItem key={it.id} item={it} index={i} tabIndex={i === Math.max(0, firstEnabled) ? 0 : -1} onSelect={select} />)}
+      : <MenuItem key={it.id} item={it} inset={icons} index={i} tabIndex={i === Math.max(0, firstEnabled) ? 0 : -1} onSelect={select} />)}
   </div>;
 }

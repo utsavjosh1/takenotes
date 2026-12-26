@@ -5,7 +5,9 @@ import { workspaceIndex } from "../index/workspace-index";
 import { useIndexMeta } from "../stores/index-meta";
 import { activeDoc } from "../panes";
 import type { CommandItem } from "../components/palette";
+import { useAsk } from "@takenotes/ui/dom";
 import { getBridge } from "../bridge";
+import { CREATE_TODAY } from "../questions";
 import type { PlatformState } from "./use-platform";
 import type { SidebarView } from "../components/chrome";
 import type { PageView } from "../components/pages";
@@ -37,6 +39,8 @@ export type CommandsDeps = {
   openPalette: (initialQuery: string) => void;
   /** Single-tab close prompts on dirty; bulk paths use silent closeTab. */
   requestCloseTab?: (key: string) => void;
+  renameNote: () => void;
+  deleteNote: () => void;
   /** Step 2 override-aware label (defaults to platform.shortcutLabel). */
   shortcutLabel?: (id: CommandId) => string;
   /** Step 2 Favorites: palette-accessible add of the active note. */
@@ -56,6 +60,7 @@ export type CommandsApi = {
  * hooks, so this layer coordinates but holds no domain state itself. */
 export function useCommands(deps: CommandsDeps): CommandsApi {
   const { workspace, docs, tree, platform } = deps;
+  const ask = useAsk();
   const bumpIndex = useIndexMeta((s) => s.bump);
   const [recentCommands, setRecentCommands] = useState<string[]>([]);
   const [commandDefinitions, setCommandDefinitions] = useState([...COMMAND_DEFINITIONS]);
@@ -90,7 +95,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       await docs.openFile(info.result.relativePath);
       return;
     }
-    if (!window.confirm(`Create today's Daily Note at ${info.result.relativePath}?`)) return;
+    if (!await ask(CREATE_TODAY)) return;
     const created = await getBridge()?.daily.createToday(workspace.workspaceId);
     if (!created) return;
     if (!created.ok) return;
@@ -99,7 +104,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
     void tree.refresh(ws);
     void tree.rebuild(ws);
     await docs.openFile(created.result.relativePath);
-  }, [workspace, deps, docs, tree, bumpIndex]);
+  }, [workspace, deps, docs, tree, bumpIndex, ask]);
 
   /* Single registry table (Step 2): one entry per command holds its
    * runner + enablement predicate. Nothing dispatches outside this
@@ -143,6 +148,8 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "app.checkForUpdates": () => { deps.checkUpdates(); },
       "app.closeWindow": () => window.close(),
       "editor.find": () => window.dispatchEvent(new CustomEvent("takenotes:editor-find")),
+      "tree.rename": () => deps.renameNote(),
+      "tree.trash": () => deps.deleteNote(),
       "tree.expandAll": () => { void tree.expandAll(); },
       "tree.collapseAll": () => tree.collapseAll(),
       "favorites.addActive": () => deps.addActiveToFavorites?.(),
@@ -161,7 +168,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "file.import": () => window.dispatchEvent(new CustomEvent("takenotes:open-import-dialog")),
     };
     const whenFor = (id: CommandId): boolean => {
-      if (id === "editor.save" || id === "editor.find" || id === "note.close") return activeDoc(docs.layout) !== null;
+      if (id === "editor.save" || id === "editor.find" || id === "note.close" || id === "tree.rename" || id === "tree.trash") return activeDoc(docs.layout) !== null;
       if (id === "note.reopenClosed") return docs.layout.closedTabs.length > 0;
       if (id.startsWith("view.tab")) {
         const index = Number(id.replace("view.tab", "")) - 1;
