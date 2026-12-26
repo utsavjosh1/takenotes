@@ -85,7 +85,8 @@ export type TakeNotesApi = {
       newlineStyle: "lf" | "crlf";
       hadBom: boolean;
     }): Promise<IpcResult<FileRevision>>;
-    create(workspaceId: string, relativePath: string): Promise<IpcResult<FileRevision>>;
+    /** Never overwrites. With `content` the note is made with its text; if that fails, no file is left behind. */
+    create(workspaceId: string, relativePath: string, content?: string): Promise<IpcResult<FileRevision>>;
     /** Raw-byte attachment import (base64 over IPC; Step 4). */
     importBinary(args: {
       workspaceId: string;
@@ -210,7 +211,7 @@ const api: TakeNotesApi = {
     rename: (workspaceId, oldPath, newPath, opts) => ipcRenderer.invoke("file:rename", workspaceId, oldPath, newPath, opts),
     trash: (workspaceId, relativePath) => ipcRenderer.invoke("file:trash", workspaceId, relativePath),
     write: (args) => ipcRenderer.invoke("file:write", args),
-    create: (workspaceId, relativePath) => ipcRenderer.invoke("file:create", workspaceId, relativePath),
+    create: (workspaceId, relativePath, content) => ipcRenderer.invoke("file:create", workspaceId, relativePath, content),
     importBinary: (args) => ipcRenderer.invoke("file:importBinary", args),
   },
   shell: {

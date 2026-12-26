@@ -173,7 +173,7 @@ export function StatusBar({
     savedAt,
     fileCount,
   });
-  const badSave = doc === "conflict" || doc === "error" || doc === "deleted" || doc === "disconnected";
+  const badSave = doc === "conflict" || doc === "failed" || doc === "error" || doc === "deleted" || doc === "disconnected";
   const badConn = connection === "disconnected" || connection === "failed";
   return (
     <SharedStatusBar

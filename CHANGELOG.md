@@ -4,6 +4,23 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Words typed right after naming a note are kept. The editor is no longer
+  rebuilt when a note is renamed, and saves and renames of one note take turns.
+- Opening Search (Ctrl+Shift+F or its icon) puts the caret in the search field.
+- A save that fails shows a notice under the note with the reason and keeps
+  trying, instead of a dialog over the writing. A copy that cannot be written no
+  longer leaves an empty file.
+- Ctrl+B while writing is only bold. Bold, italic, strikethrough and code with
+  nothing selected no longer write empty marks into the note.
+- Ctrl+/ no longer turns the current line into a hidden comment.
+- Settings rows no longer overlap. The find bar follows the light theme, and
+  Ctrl+F works wherever the focus is.
+- A note changed on disk while the caret is in it shows the new text, so the
+  next key no longer overwrites that change.
+- Many open tabs no longer crash the window.
+
 ## [0.1.10] - 2026-10-08
 
 ### Fixed

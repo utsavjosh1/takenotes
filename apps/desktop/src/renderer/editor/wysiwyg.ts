@@ -1,4 +1,4 @@
-import { EditorSelection, StateField, type EditorState, type Extension } from "@codemirror/state";
+import { EditorSelection, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
@@ -857,8 +857,8 @@ export type WysiwygOptions = {
   /** Raw source on the cursor line (off: marks stay hidden everywhere, the caret skips them). */
   reveal?: boolean;
   linkExists?: (target: string) => boolean;
-  /** Note title; a first heading that repeats it is hidden (kept in the file). */
-  title?: string;
+  /** Reads the note title; a first heading that repeats it is hidden (kept in the file). */
+  title?: () => string;
 };
 
 export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions): DecorationSet {
@@ -1030,16 +1030,19 @@ export function hiddenBlockRanges(state: EditorState, title: string | undefined)
   return out;
 }
 
-function hiddenBlocksField(enabled: boolean, title: string | undefined): Extension {
+/** Tell an open editor that its note has a new title. */
+export const titleChanged = StateEffect.define<null>();
+
+function hiddenBlocksField(enabled: boolean, title: (() => string) | undefined): Extension {
   const build = (state: EditorState): DecorationSet => {
     if (!enabled) return Decoration.none;
     const b = new RangeSetBuilder<Decoration>();
-    for (const r of hiddenBlockRanges(state, title)) b.add(r.from, r.to, Decoration.replace({ block: true }));
+    for (const r of hiddenBlockRanges(state, title?.())) b.add(r.from, r.to, Decoration.replace({ block: true }));
     return b.finish();
   };
   return StateField.define<DecorationSet>({
     create: build,
-    update: (deco, tr) => (tr.docChanged ? build(tr.state) : deco),
+    update: (deco, tr) => (tr.docChanged || tr.effects.some((e) => e.is(titleChanged)) ? build(tr.state) : deco),
     provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((v) => v.state.field(f))],
   });
 }

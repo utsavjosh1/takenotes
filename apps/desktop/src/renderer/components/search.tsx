@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Checkbox, Input } from "@takenotes/ui/dom";
 import { moveRovingIndex } from "@takenotes/ui";
 import { HITS_PER_PAGE, SEARCH_FILTERS, type NoteHits, type SearchHit } from "@takenotes/core/search/hits";
@@ -19,6 +19,9 @@ export type SearchPanelProps = {
   notice: string | null;
   /** Pins the current search to Favourites. */
   onPin?: (query: string) => void;
+  /** True when Search was just opened: the field takes the caret, then `onFocused` clears it. */
+  focusRequest?: boolean;
+  onFocused?: () => void;
 };
 
 /** Words to emphasise in a hit line: plain words from the query, minus operators and negations. */
@@ -44,6 +47,13 @@ export function SearchPanel(p: SearchPanelProps): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState(HITS_PER_PAGE);
   useEffect(() => setShown(HITS_PER_PAGE), [query, p.matchCase]);
+  const { focusRequest, onFocused } = p;
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+    onFocused?.();
+  }, [focusRequest, onFocused]);
   const re = useMemo(() => termsFrom(query, p.matchCase), [query, p.matchCase]);
   const idle = query.trim() === "";
   // One Tab stop for the whole result list; arrows, Home and End move focus.

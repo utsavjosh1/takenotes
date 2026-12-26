@@ -27,7 +27,7 @@ import {
   resolveAttachmentDir,
 } from "@takenotes/core/attachments/import";
 import { arrayBufferToBase64, closeWorkspaceFlow, followUnresolvedLinkFlow, linkMentionFlow, openWorkspaceFlow, refreshWorkspaceFlow, resolveWikilinkTarget } from "./workspace-flows";
-import { paneDocs } from "./panes";
+import { paneDocs, sessionOf } from "./panes";
 import { indexedEntryToQuickOpenItem } from "@takenotes/core/commands/palette";
 import { FileTree } from "./components/tree";
 import { FavoritesPane } from "./components/favorites";
@@ -61,10 +61,11 @@ import { WslDialog } from "./components/wsl-dialog";
 import { UpdateDialog } from "./components/update-dialog";
 import { HistoryDialog } from "./components/history-dialog";
 import { useRenamePreview } from "./stores/rename-preview";
-import { CompareDialog, RenamePreviewDialog, ConflictBanner, DeletedBanner, DisconnectedBanner, ReadOnlyBanner, SaveFailureDialogView } from "./components/trust-ui";
+import { CompareDialog, RenamePreviewDialog, ConflictBanner, DeletedBanner, DisconnectedBanner, ReadOnlyBanner, SaveFailedNotice } from "./components/trust-ui";
 import { buildFileMenu, buildTabMenu, type MenuOps } from "./components/menus";
 import { Icon } from "./components/icons";
 import { getBridge } from "./bridge";
+import { createNoteWith } from "./note-copy";
 
 /** Note-class files (imported as notes, never as attachments). */
 const NOTE_FILE_RE = /\.(md|markdown|txt)$/i;
@@ -174,6 +175,16 @@ export default function App(): JSX.Element {
   const dirtySaveRef = useRef<HTMLElement | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [rightOpen, setRightOpen] = useState(() => readFlag("takenotes.rightOpen", true));
+  // Opening Search always puts the caret in its field, so the words that
+  // follow are never typed into the note. The panel clears the request.
+  const [searchFocus, setSearchFocus] = useState(false);
+  const openSearch = useCallback(() => {
+    setSettingsOpen(false);
+    setFocusMode(false);
+    setView("search");
+    setSidebarOpen(true);
+    setSearchFocus(true);
+  }, [setView]);
   useEffect(() => {
     try { localStorage.setItem("takenotes.sidebarOpen", String(sidebarOpen)); localStorage.setItem("takenotes.rightOpen", String(rightOpen)); } catch { /* layout memory is a convenience */ }
   }, [sidebarOpen, rightOpen]);
@@ -262,15 +273,18 @@ export default function App(): JSX.Element {
     const p = dirtyPrompt;
     if (!p) return;
     if (p.kind === "tab") {
-      await docsApi.save(p.key);
+      const saved = await docsApi.save(p.key);
       setDirtyPrompt(null);
-      docsApi.closeTab(p.key);
+      // Not saved: keep the note open. The notice under it says why.
+      if (saved) docsApi.closeTab(p.key);
     } else {
-      for (const d of p.dirty) await docsApi.save(d.key);
+      const saved: boolean[] = [];
+      for (const d of p.dirty) saved.push(await docsApi.save(d.key));
       setDirtyPrompt(null);
+      if (saved.includes(false)) { toast("Nothing was deleted, because a note could not be saved.", "error"); return; }
       void treeApi.removeEntry(p.entry);
     }
-  }, [dirtyPrompt, docsApi, treeApi]);
+  }, [dirtyPrompt, docsApi, treeApi, toast]);
   const confirmDirtyDiscard = useCallback(() => {
     const p = dirtyPrompt;
     if (!p) return;
@@ -404,6 +418,7 @@ export default function App(): JSX.Element {
     refreshAll: refreshWorkspace,
     checkUpdates: () => void updatesApi.check(true),
     setView,
+    openSearch,
     setSidebarOpen,
     setRightOpen,
     toggleFocusMode: () => setFocusMode((v) => !v),
@@ -1285,10 +1300,8 @@ export default function App(): JSX.Element {
     let n = 1;
     let target = joinRel(dir, `${base} copy.md`);
     while (taken.has(target.toLowerCase())) target = joinRel(dir, `${base} copy ${++n}.md`);
-    const created = await bridge.file.create(ws.workspaceId, target);
+    const created = await createNoteWith(bridge, ws.workspaceId, target, doc);
     if (!created.ok) { notify.errToast(created.error, "Couldn't make a copy"); return; }
-    const written = await bridge.file.write({ workspaceId: ws.workspaceId, relativePath: target, content: doc.content, expectedHash: created.result.hash, newlineStyle: doc.newlineStyle, hadBom: doc.hadBom });
-    if (!written.ok) { notify.errToast(written.error, "Couldn't make a copy"); return; }
     await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, ws);
     await docsApi.openFile(target);
   }, [workspaceApi.workspace, docsApi, treeApi, searchApi, notify]);
@@ -1298,7 +1311,8 @@ export default function App(): JSX.Element {
     const doc = docsApi.layout.docs[key];
     if (!doc) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const plain = plainDocs.has(key);
+    const session = sessionOf(doc);
+    const plain = plainDocs.has(session);
     const entry = treeApi.allFiles.find((f) => f.relativePath === doc.relativePath);
     const ws = workspaceApi.workspace;
     setMenu({
@@ -1310,7 +1324,7 @@ export default function App(): JSX.Element {
         { label: "Make a copy", run: () => void makeCopy(key) },
         { label: "Insert from a template…", run: () => window.dispatchEvent(new Event("takenotes:open-template-picker")) },
         { label: "Version history…", run: () => void docsApi.openHistory(key) },
-        { label: plain ? "Back to the page view" : "Edit as plain text…", run: () => setPlainDocs((cur) => { const n = new Set(cur); if (n.has(key)) n.delete(key); else n.add(key); return n; }) },
+        { label: plain ? "Back to the page view" : "Edit as plain text…", run: () => setPlainDocs((cur) => { const n = new Set(cur); if (n.has(session)) n.delete(session); else n.add(session); return n; }) },
         { label: "---", run: () => undefined },
         { label: ws && isWslKind(ws.type) ? "Delete permanently…" : "Move to trash", danger: true, disabled: !entry, run: () => entry && void treeApi.removeEntry(entry) },
       ],
@@ -1521,7 +1535,7 @@ export default function App(): JSX.Element {
       )}
       <div className="body">
         {!focusMode && settings.ribbonVisible && (
-          <ActivityRail view={view} page={page} platform={platform} onView={(v) => { setView(v); setSidebarOpen(true); }} onPage={(v) => { setSettingsOpen(false); setPage((cur) => (cur === v ? null : v)); }} onSettings={() => setSettingsOpen(true)} onShortcuts={() => setShortcutsOpen(true)} />
+          <ActivityRail view={view} page={page} platform={platform} onView={(v) => { if (v === "search") openSearch(); else { setView(v); setSidebarOpen(true); } }} onPage={(v) => { setSettingsOpen(false); setPage((cur) => (cur === v ? null : v)); }} onSettings={() => setSettingsOpen(true)} onShortcuts={() => setShortcutsOpen(true)} />
         )}
         {!focusMode && sidebarOpen && (
           <>
@@ -1624,6 +1638,8 @@ export default function App(): JSX.Element {
                   </>
                 ) : view === "search" ? (
                   <SearchPanel
+                    focusRequest={searchFocus}
+                    onFocused={() => setSearchFocus(false)}
                     query={searchApi.query}
                     onQuery={searchApi.setQuery}
                     searching={searchApi.searching}
@@ -1876,12 +1892,13 @@ export default function App(): JSX.Element {
                   />
                 ) : (
                   <PaneView
-                    docKey={doc.key}
+                    sessionId={sessionOf(doc)}
+                    replaced={doc.replaced ?? 0}
                     content={doc.content}
                     relativePath={doc.relativePath}
                     lineNumbers={settings.lineNumbers}
                     wordWrap={settings.wordWrap}
-                    livePreview={settings.livePreview && !plainDocs.has(doc.key)}
+                    livePreview={settings.livePreview && !plainDocs.has(sessionOf(doc))}
                     validateTitle={validateTitle}
                     linkFormat={settings.linkFormat}
                     useWikilinks={settings.useWikilinks}
@@ -1921,11 +1938,12 @@ export default function App(): JSX.Element {
                         </>
                       );
                     })()}
-                    onEdit={docsApi.onEdit}
+                    onEdit={docsApi.onEditorEdit}
                     onCursor={docsApi.handleCursor}
                     onTitleCommit={async (title) => {
                       const changed = await docsApi.renameNoteTitle(doc.key, title);
                       if (changed && workspace) await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, workspace);
+                      return changed;
                     }}
                     onOpenWikilink={(target) => {
                       const rel = resolveWikilinkTarget(target, treeApi.allFiles.map((f) => f.relativePath));
@@ -1939,6 +1957,12 @@ export default function App(): JSX.Element {
                       const found = previewForTarget(target);
                       if (found) setHoverCard({ ...found, x, y });
                     }}                  />
+                )}
+                {doc?.saveError && !settingsOpen && !page && (
+                  <SaveFailedNotice failure={doc.saveError} busy={doc.saving}
+                    onRetry={() => void docsApi.save(doc.key)}
+                    onCopy={() => void docsApi.copyToNewNote(doc.key)}
+                    onCopyText={() => { void navigator.clipboard.writeText(doc.content); toast("Text copied."); }} />
                 )}
               </section>
             );
@@ -1957,7 +1981,7 @@ export default function App(): JSX.Element {
             onCreate={(target) => docsApi.activeTab && void followLink(target, docsApi.activeTab.relativePath)}
             onLinkIt={(from, matched, target) => void linkMention(from, matched, target)}
             onEditContent={(key, content) => docsApi.onEdit(key, content)}
-            onFixAsText={(key) => setPlainDocs((cur) => new Set(cur).add(key))}
+            onFixAsText={(key) => { const d = docsApi.layout.docs[key]; if (d) setPlainDocs((cur) => new Set(cur).add(sessionOf(d))); }}
             onPinHeading={(rel, heading) => { void favoritesApi.addEntry(favoritesApi.doc.groups[0]?.name ?? "default", { type: "heading", target: `${rel}#${heading}` }); toast("Heading added to Favourites."); }}
           />
         )}
@@ -2053,12 +2077,6 @@ export default function App(): JSX.Element {
         />
       )}
       {renamePending && <RenamePreviewDialog from={renamePending.from} to={renamePending.to} summary={renamePending.summary} onGo={() => renamePending.resolve(true)} onCancel={() => renamePending.resolve(false)} />}
-      {docsApi.saveFailure && docsApi.layout.docs[docsApi.saveFailure.docKey] && (
-        <SaveFailureDialogView failure={docsApi.saveFailure} name={fileName(docsApi.layout.docs[docsApi.saveFailure.docKey]!.relativePath)}
-          onCopy={() => void docsApi.copyToNewNote(docsApi.saveFailure!.docKey)}
-          onRetry={() => { const k = docsApi.saveFailure!.docKey; docsApi.dismissSaveFailure(); void docsApi.save(k); }}
-          onClose={docsApi.dismissSaveFailure} />
-      )}
       {docsApi.compare && docsApi.layout.docs[docsApi.compare.docKey] && (
         <CompareDialog compare={docsApi.compare} name={fileName(docsApi.layout.docs[docsApi.compare.docKey]!.relativePath)}
           onKeepMine={() => { const k = docsApi.compare!.docKey; docsApi.closeCompare(); void docsApi.keepMyVersion(k); }}

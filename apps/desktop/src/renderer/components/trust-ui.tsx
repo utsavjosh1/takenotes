@@ -1,7 +1,8 @@
 import { useMemo, type JSX } from "react";
 import { Button, Dialog, Notice } from "@takenotes/ui/dom";
 import { sideBySide } from "@takenotes/core/save/decisions";
-import type { CompareState, SaveFailureDialog } from "../hooks/use-documents";
+import type { CompareState } from "../hooks/use-documents";
+import type { TabState } from "./types";
 
 /** Banners and dialogs for the trust layer. The decisions live in core/save/decisions; these only show them. */
 
@@ -57,18 +58,15 @@ export function RenamePreviewDialog({ from, to, summary, onGo, onCancel }: { fro
   </Dialog>;
 }
 
-export function SaveFailureDialogView({ failure, name, onCopy, onRetry, onClose }: { failure: SaveFailureDialog; name: string; onCopy: () => void; onRetry: () => void; onClose: () => void }): JSX.Element {
-  return <Dialog title="Could not save" onClose={onClose}
-    footer={<>
-      <Button onClick={onClose}>Close</Button>
-      <Button onClick={onRetry}>Try again</Button>
-      <Button variant="primary" onClick={onCopy}>Copy to a new note</Button>
+/** Under the note, not above it and not a dialog: the text never moves and writing goes on. */
+export function SaveFailedNotice({ failure, busy, onRetry, onCopy, onCopyText }: { failure: NonNullable<TabState["saveError"]>; busy: boolean; onRetry: () => void; onCopy: () => void; onCopyText: () => void }): JSX.Element {
+  return <Notice className="pane-notice pane-notice-foot" tone="danger" announcement="assertive" title="Could not save."
+    actions={<>
+      {failure.full ? <Button onClick={onCopyText}>Copy text</Button> : <Button onClick={onCopy}>Copy to a new note</Button>}
+      <Button variant="primary" aria-disabled={busy || undefined} onClick={() => { if (!busy) onRetry(); }}>Try again</Button>
     </>}>
-    <div className="dialog-stack">
-      <p>{name} couldn’t be saved. Your text is still here and nothing was lost.</p>
-      <details><summary>Details</summary><p className="supporting-copy">{failure.message}</p></details>
-    </div>
-  </Dialog>;
+    {failure.cause} <details><summary>Details</summary>{failure.message}</details>
+  </Notice>;
 }
 
 export function CompareDialog({ compare, name, onKeepMine, onUseOther, onClose }: { compare: CompareState; name: string; onKeepMine: () => void; onUseOther: () => void; onClose: () => void }): JSX.Element {

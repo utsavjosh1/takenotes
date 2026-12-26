@@ -1,5 +1,5 @@
 /* DOM adapter styles. Import tokens.css first. No app reset, fonts, or layout. */
-.tn-button, .tn-field, .tn-setting-row, .tn-button {
+.tn-button {
   appearance: none; display: inline-flex; justify-content: center; align-items: center;
   gap: 6px; block-size: var(--control-h); max-inline-size: 100%; padding: 0 12px;
   border: 1px solid var(--control); border-radius: var(--r-in); background: var(--editor); color: var(--text);
@@ -80,7 +80,8 @@ a.tn-button { text-decoration: none; }
   }
 @media (prefers-reduced-motion: reduce) { .tn-button { transition: none; transform: none; } }
 @media (forced-colors: active) {
-  .tn-button, .tn-field-control,   .tn-button:disabled { color: GrayText; border-color: GrayText; }
+  .tn-button, .tn-field-control { border-color: ButtonText; }
+  .tn-button:disabled { color: GrayText; border-color: GrayText; }
   .tn-button:focus-visible, .tn-field-control:focus-visible, .tn-setting-row :focus-visible, .tn-dialog :focus-visible { outline-color: Highlight; }
 }
 

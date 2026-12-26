@@ -22,7 +22,9 @@ function mainSel(state: EditorState): SelectionRange {
   return state.selection.main;
 }
 
-/** Wrap/unwrap `mark` (`**`, `*`, `~~`, `` ` ``) around the main selection. */
+/** Wrap/unwrap `mark` (`**`, `*`, `~~`, `` ` ``) around the main selection.
+ * With nothing selected it only removes an empty pair, and never writes one
+ * (see typing-marks.ts). */
 export function toggleWrap(state: EditorState, mark: string): FormatResult {
   const { from, to } = mainSel(state);
   const m = mark.length;
@@ -38,7 +40,7 @@ export function toggleWrap(state: EditorState, mark: string): FormatResult {
         selection: { anchor: from - m, head: to - m },
       };
     }
-    return { changes: [{ from, insert: mark + mark }], selection: { anchor: from + m, head: from + m } };
+    return { changes: [] };
   }
   const text = state.sliceDoc(from, to);
   if (text.length >= 2 * m && text.startsWith(mark) && text.endsWith(mark)) {
@@ -240,10 +242,6 @@ function runFormat(view: EditorView, fn: (state: EditorState) => FormatResult | 
   return true;
 }
 
-export const cmdBold = (view: EditorView): boolean => runFormat(view, (s) => toggleWrap(s, "**"));
-export const cmdItalic = (view: EditorView): boolean => runFormat(view, (s) => toggleWrap(s, "*"));
-export const cmdStrike = (view: EditorView): boolean => runFormat(view, (s) => toggleWrap(s, "~~"));
-export const cmdCode = (view: EditorView): boolean => runFormat(view, (s) => toggleWrap(s, "`"));
 export const cmdLink = (view: EditorView): boolean => runFormat(view, fmtLink);
 export const cmdBullet = (view: EditorView): boolean => runFormat(view, (s) => mapBlockLines(s, toggleBulletLine));
 export const cmdOrdered = (view: EditorView): boolean => runFormat(view, (s) => mapBlockLines(s, toggleOrderedLine));
