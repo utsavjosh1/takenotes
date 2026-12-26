@@ -5,8 +5,10 @@
 Sentence case. Short, direct, human. Every error: what happened, is work safe,
 what to do.
 
-- **First run:** "takenotes / Open your notes / [ Open Windows folder ]
-  [ Open WSL folder ] / Your notes stay where they are…" + Recent workspaces.
+- **First run:** "Welcome to takenotes / Your notes stay plain text files you
+  own." + [ Create a workspace ] [ Open a folder I already have ] and what a
+  workspace is. Later: [ Open a folder ] first, then Recent. A new workspace
+  opens on its welcome note.
 - **Empty workspace:** "No notes yet. Notes you add show up here."
 - **Empty editor:** "No note open" + `Ctrl+P Find a note` · `Ctrl+N New note`.
 - **Loading:** workspace open → still grey lines in the sidebar; WSL connect →

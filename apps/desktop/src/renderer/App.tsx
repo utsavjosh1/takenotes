@@ -38,7 +38,7 @@ import { loadPropertyRegistry } from "./index/property-registry";
 import { renamePropertyKey } from "@takenotes/core/properties/summary";
 import { dailyNotePath } from "@takenotes/core/productivity/daily";
 import { templateDate } from "@takenotes/core/productivity/templates";
-import { SettingsDialog, type SettingsTab } from "./components/settings";
+import { SettingsNav, SettingsPage, type SettingsTab } from "./components/settings";
 import { WslDialog } from "./components/wsl-dialog";
 import { UpdateDialog } from "./components/update-dialog";
 import { HistoryDialog } from "./components/history-dialog";
@@ -294,8 +294,15 @@ export default function App(): JSX.Element {
   const wslFeature = platform.capabilities.wsl && settings.wslEnabled;
   const wslApi = useWslConnect(notify, (ws) => workspaceApi.openWorkspace(ws));
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("General");
-  const openSettings = useCallback(() => { setSettingsTab("General"); shell.showSettings(); }, [shell.showSettings]);
+  const openSettings = shell.showSettings;
   const [wsDialog, setWsDialog] = useState<null | { kind: "create" } | { kind: "server"; address: string } | { kind: "pair" }>(null);
+  // A workspace made here opens on its first note, ready to write in.
+  const [firstNote, setFirstNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!firstNote || !workspaceApi.workspace) return;
+    setFirstNote(null);
+    void docsApi.openFile(firstNote).then(() => window.setTimeout(focusNote, 60));
+  }, [firstNote, workspaceApi.workspace, docsApi]);
   const [servers, setServers] = useState<RecentServer[]>(() => readRecentServers());
   const workspaceDialogs = (
     <>
@@ -307,7 +314,7 @@ export default function App(): JSX.Element {
       {wsDialog?.kind === "create" && (
         <CreateWorkspaceDialog existing={recents.recentWorkspaces.map((r) => ("displayName" in r ? r.displayName : r.name))}
           onClose={() => setWsDialog(null)}
-          onCreate={async (name) => { const err = await workspaceApi.createWorkspace(name); if (!err) setWsDialog(null); return err; }} />
+          onCreate={async (name) => { const err = await workspaceApi.createWorkspace(name); if (!err) { setWsDialog(null); setFirstNote("Welcome.md"); } return err; }} />
       )}
       {wsDialog?.kind === "server" && (
         <ServerSignInDialog initialAddress={wsDialog.address} onClose={() => setWsDialog(null)}
@@ -906,7 +913,8 @@ export default function App(): JSX.Element {
             onSettings={openSettings}
           />
         )}
-        {!focusMode && shell.sidebarOpen && (
+        {settingsOpen && shell.width !== "narrow" && <SettingsNav tab={settingsTab} onTab={setSettingsTab} width={sidebarWidth} />}
+        {!focusMode && !settingsOpen && shell.sidebarOpen && (
           <Sidebar
             view={view}
             sliding={shell.width === "narrow"}
@@ -950,7 +958,9 @@ export default function App(): JSX.Element {
           focusMode={focusMode}
           plainDocs={plainDocs}
           cover={settingsOpen
-            ? <SettingsDialog key={settingsTab} asPage startTab={settingsTab} settings={settings} onChange={setSettings} version={version} platform={platform} hotkeys={hotkeys} updatesEnabled={platform.capabilities.updates} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp} onClose={shell.closeSettings} />
+            ? <SettingsPage tab={settingsTab} onTab={setSettingsTab} compact={shell.width === "narrow"} settings={settings} onChange={setSettings} version={version}
+                platform={platform} hotkeys={hotkeys} updateReady={updatesApi.ready} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp}
+                onCopy={(text) => void notify.copyText(text, "Command copied.")} onClose={shell.closeSettings} />
             : page ? pageBody(page) : null}
           shortcut={sc}
           onActivateTab={(k) => { shell.showNote(); docsApi.activateDocKey(k); }}

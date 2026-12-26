@@ -85,7 +85,6 @@ export function useWorkspace(notify: Notify, hooks: WorkspaceOpenedHooks): Works
     if (!res.ok) return res.error.message;
     setOpening(true);
     try { await openWorkspace(res.result); } finally { setOpening(false); }
-    toast(`Created “${name}”`, "info");
     return null;
   }, [openWorkspace, toast]);
 

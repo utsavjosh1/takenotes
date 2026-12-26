@@ -64,7 +64,7 @@ describe("keyboard wiring", () => {
     expect(source).toContain('role="tablist"');
     expect(source).toContain('aria-orientation="vertical"');
     expect(source).toContain('role="tab"');
-    expect(source).toContain('role="tabpanel"');
+    expect(source).toContain('role: "tabpanel"');
     expect(source).toContain("moveRovingIndex");
   });
 
@@ -112,8 +112,9 @@ describe("keyboard wiring", () => {
 
   it("Delete needs the keyboard to be in the file list", () => {
     const source = rendererSource(join("hooks", "use-global-keyboard.ts"));
-    expect(source).toMatch(/e\.key === "Delete" && sel && inTree/);
-    expect(source).toMatch(/e\.key === "Backspace" && sel && inTree/);
+    expect(source).toContain('keyCommand === "tree.trash"');
+    expect(source.match(/removeEntry\(sel\)/g)).toHaveLength(1);
+    expect(source).toMatch(/if \(deletes && sel && inTree && !inField/);
   });
 
   it("Tags, Collections and Details are one Tab stop per list", () => {

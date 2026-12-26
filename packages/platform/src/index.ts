@@ -27,6 +27,8 @@ export {
   primaryAccelerator,
   commandForKeyEventWithOverrides,
   findOverrideCollisions,
+  isReleasedDefault,
+  shortcutProblem,
 } from "./hotkey-overrides.js";
 export type { HotkeyOverrides, OverrideCollision, KeyEventLike } from "./hotkey-overrides.js";
 export {
