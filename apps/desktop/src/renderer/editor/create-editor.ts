@@ -246,7 +246,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
       ...(opts.linkCompleter ? completionKeymap : []),
       ...searchKeymap,
     ]),
-    EditorView.contentAttributes.of({ spellcheck: "true" }),
+    EditorView.contentAttributes.of({ spellcheck: "true", "aria-label": "Note text" }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) opts.onChange(update.state.doc.toString());
       if (update.selectionSet && opts.onCursor) {

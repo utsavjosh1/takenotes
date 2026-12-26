@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { SidebarView } from "../components/chrome";
 import type { PageView } from "../components/pages";
 import { shellPanels, shellWidth, type ShellWidth, type SlidingPanel } from "../shell-layout";
@@ -52,8 +53,12 @@ export function useShell(zoom: number): ShellApi {
   const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    const measure = (): void => setWidth(shellWidth(window.innerWidth, zoom));
-    measure();
+    const read = (): void => setWidth(shellWidth(window.innerWidth, zoom));
+    // At once, before the window is drawn at its new size. A frame later the note
+    // would be measured squeezed between both sidebars, and a long note would
+    // keep that wrong height.
+    const measure = (): void => flushSync(read);
+    read();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [zoom]);

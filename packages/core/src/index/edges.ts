@@ -68,29 +68,53 @@ export type Edge = {
 
 const NOTE_EXT = /\.(md|markdown|txt)$/i;
 
-/** Resolve one raw link target against indexed note paths. Single rule —
- * ambiguous (duplicate bare names) or missing targets yield `null`. */
-export function resolveLinkTarget(target: string, candidates: string[]): string | null {
-  const raw = target.split("#")[0] ?? "";
-  const base = raw.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
-  if (!base) return null;
-  const notes = candidates.filter((f) => NOTE_EXT.test(f));
-  if (notes.length === 0) return null;
-  if (!base.includes("/")) {
-    const stem = base.replace(NOTE_EXT, "").toLowerCase();
-    const exact = notes.filter((f) => f.split("/").pop()!.replace(NOTE_EXT, "") === base.replace(NOTE_EXT, ""));
-    if (exact.length === 1) return exact[0]!;
-    const folded = notes.filter((f) => f.split("/").pop()!.replace(NOTE_EXT, "").toLowerCase() === stem);
-    return folded.length === 1 ? folded[0]! : null;
+/** Marks a name or path that more than one note answers to. */
+const AMBIGUOUS = Symbol("ambiguous");
+type Found = string | typeof AMBIGUOUS;
+
+/** Prepares one set of note paths so that many links can be resolved against
+ * it. The rule is applied to lookups made once, because comparing every link
+ * with every path froze large workspaces on each save. */
+export function linkResolver(candidates: string[]): (target: string) => string | null {
+  const exact = new Map<string, Found>();
+  const folded = new Map<string, Found>();
+  const paths = new Map<string, Found>();
+  const add = (map: Map<string, Found>, key: string, path: string): void => {
+    map.set(key, map.has(key) ? AMBIGUOUS : path);
+  };
+  for (const path of candidates) {
+    if (!NOTE_EXT.test(path)) continue;
+    const name = path.split("/").pop()!.replace(NOTE_EXT, "");
+    add(exact, name, path);
+    add(folded, name.toLowerCase(), path);
+    // The whole path, and what is left after each folder.
+    const lower = path.toLowerCase();
+    for (let at = 0; ; ) {
+      const key = lower.slice(at);
+      if (paths.get(key) !== path) add(paths, key, path);
+      const slash = lower.indexOf("/", at);
+      if (slash < 0) break;
+      at = slash + 1;
+    }
   }
-  const withExt = NOTE_EXT.test(base) ? base : `${base}.md`;
-  const norm = withExt.toLowerCase();
-  const hits = notes.filter((f) => {
-    const l = f.toLowerCase();
-    return l === norm || l.endsWith(`/${norm}`);
-  });
-  const uniq = [...new Set(hits)];
-  return uniq.length === 1 ? uniq[0]! : null;
+  const only = (found: Found | undefined): string | null => (typeof found === "string" ? found : null);
+  return (target) => {
+    const raw = target.split("#")[0] ?? "";
+    const base = raw.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+    if (!base) return null;
+    if (!base.includes("/")) {
+      const name = base.replace(NOTE_EXT, "");
+      return only(exact.get(name)) ?? only(folded.get(name.toLowerCase()));
+    }
+    return only(paths.get((NOTE_EXT.test(base) ? base : `${base}.md`).toLowerCase()));
+  };
+}
+
+/** Resolve one raw link target against indexed note paths. Single rule —
+ * ambiguous (duplicate bare names) or missing targets yield `null`.
+ * For many targets, make one `linkResolver` and reuse it. */
+export function resolveLinkTarget(target: string, candidates: string[]): string | null {
+  return linkResolver(candidates)(target);
 }
 
 const KIND_RANK: Record<EdgeKind, number> = { link: 0, embed: 1, "property-ref": 2, tag: 3, task: 4 };
@@ -98,13 +122,13 @@ const KIND_RANK: Record<EdgeKind, number> = { link: 0, embed: 1, "property-ref":
 /** Build the typed edge table for one workspace's entries. */
 export function buildEdges(entries: DocumentIndexEntry[]): Edge[] {
   const sorted = entries.slice().sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
-  const paths = sorted.map((e) => e.relativePath);
+  const resolve = linkResolver(sorted.map((e) => e.relativePath));
   const edges: Edge[] = [];
   for (const e of sorted) {
     for (const l of e.links) {
       edges.push({
         from: e.relativePath,
-        to: resolveLinkTarget(l.target, paths),
+        to: resolve(l.target),
         kind: l.embed ? "embed" : "link",
         detail: {
           target: l.target,
@@ -124,7 +148,7 @@ export function buildEdges(entries: DocumentIndexEntry[]): Edge[] {
         const folded = trimmed.toLowerCase();
         if (!trimmed || seen.has(folded)) continue;
         seen.add(folded);
-        const to = resolveLinkTarget(trimmed, paths);
+        const to = resolve(trimmed);
         if (to) edges.push({ from: e.relativePath, to, kind: "property-ref", detail: { prop, target: trimmed } });
       }
     }

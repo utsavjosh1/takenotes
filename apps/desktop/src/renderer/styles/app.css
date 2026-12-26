@@ -156,12 +156,6 @@ input, select, textarea { font: inherit; color: inherit; }
 /* Step 2 shared row/pane primitives: buttons that behave like labels,
  * hover-revealed row actions (same pattern as .row-more), sidebar
  * placeholders, header sort control, and the hover preview card. */
-.tree-row button.row-label {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  text-align: left; background: transparent; border: none; padding: 0;
-  font: inherit; color: inherit; cursor: pointer;
-}
-.tree-row button.row-label.unresolved { color: var(--muted); }
 
 .hover-preview {
   position: fixed; width: 320px; max-height: 220px; overflow: hidden; z-index: var(--z-palette); pointer-events: none;
@@ -378,10 +372,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .kbd-table td { padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--line); }
 kbd.k { font-family: var(--font); font-size: 12px; background: var(--app); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-ctl); padding: 2px 7px; white-space: nowrap; color: var(--text2); }
 
-/* toasts */
-
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-
 /* brand */
 .app-mark { width: 22px; height: 22px; flex: none; -webkit-app-region: no-drag; }
 [data-theme="dark"] .only-light { display: none; }
@@ -412,7 +402,7 @@ kbd.k { font-family: var(--font); font-size: 12px; background: var(--app); borde
 
 /* ---------- Prototype parity: note page, right panel, welcome, palette ---------- */
 .note-title-row { align-items: flex-start; }
-.title-tools { display: flex; gap: 2px; padding-top: 4px; flex: none; }
+.title-tools { display: flex; gap: 2px; padding-top: 4px; flex: none; order: 1; }
 .title-tools .tn-icon-button.on { color: var(--accent); }
 .title-tools .tn-icon-button.on svg { fill: currentColor; }
 .note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 24px; color: var(--muted); font-size: 13px; margin: -6px 0 22px; }
@@ -448,7 +438,6 @@ kbd.k { font-family: var(--font); font-size: 12px; background: var(--app); borde
 .tn-button.is-on { background: var(--selected); color: var(--text); }
 .linklike { min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: start; cursor: pointer; }
 .linklike:hover { text-decoration: underline; text-underline-offset: 2px; }
-.pane-hint { padding: 4px 12px; color: var(--text2); font-size: 12px; }
 .hint { margin: 8px 0; color: var(--muted); font-size: 13px; }
 .more-rows { margin-block: 12px; }
 
@@ -564,7 +553,6 @@ kbd.k { font-family: var(--font); font-size: 12px; background: var(--app); borde
 .graph-area { position: relative; flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--line); cursor: grab; touch-action: none; }
 .graph-area:active { cursor: grabbing; }
 .graph-area > svg { display: block; width: 100%; height: 100%; }
-.graph-area > .ui-empty { position: absolute; inset: 0; }
 .graph-filter { width: 200px; }
 .graph-options { display: grid; gap: 8px; width: 260px; font-size: 13px; }
 .graph-depth { display: grid; grid-template-columns: 1fr auto; gap: 4px; }

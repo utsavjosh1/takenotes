@@ -80,12 +80,12 @@ export function HourGrid({ days, today, onOpenDay, onOpen, onPlan }: {
       {onOpenDay && (
         <div className="hours-row hours-names">
           <span />
-          {days.map((d) => (
+          {days.map((d) => { const short = new Date(`${d.date}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }); return (
             <button key={d.date} type="button" className={`hours-name${d.date === today ? " is-today" : ""}`} aria-current={d.date === today ? "date" : undefined}
-              aria-label={`Open ${longDay(d.date)}`} title="Open this day" onClick={() => onOpenDay(d.date)}>
-              {new Date(`${d.date}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}
+              aria-label={`${short}. Open ${longDay(d.date)}`} title="Open this day" onClick={() => onOpenDay(d.date)}>
+              {short}
             </button>
-          ))}
+          ); })}
         </div>
       )}
       <div className="hours-row hours-any">

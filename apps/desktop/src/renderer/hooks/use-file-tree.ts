@@ -440,6 +440,8 @@ export function useFileTree(
             workspaceIndex.upsert(ws.workspaceId, entry.relativePath, saved.content, written.result);
             bumpIndex();
             await reloadDir(ws, parentDir(entry.relativePath));
+            setTree((p) => ({ ...p, selected: entry.relativePath }));
+            focusRow(entry.relativePath);
             await rebuild(ws);
           })();
         },

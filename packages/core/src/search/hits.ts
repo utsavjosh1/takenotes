@@ -130,8 +130,8 @@ export async function searchNotes(entries: readonly DocumentIndexEntry[], raw: s
     } else if (taskLines) {
       hits = entry.tasks.map((t) => ({ line: t.line, text: bodyLinePreview(entry, t.line, 200) ?? t.description, before: [], after: [] }));
     }
-    const fileStem = entry.relativePath.replace(/^.*\//, "").replace(/\.md$/i, "");
-    const title = entry.title ?? fileStem;
+    // The name on the file, as in the file list, the tabs and everywhere else.
+    const title = entry.relativePath.replace(/^.*\//, "").replace(/\.md$/i, "");
     // The result already shows the note's name, so its heading is not a line of its own.
     hits = hits.filter((h) => !/^#\s/.test(h.text) || plainLine(h.text) !== title);
     if (opts.context > 0) {
@@ -143,7 +143,7 @@ export async function searchNotes(entries: readonly DocumentIndexEntry[], raw: s
       }
     }
     const note: NoteHits = { relativePath: entry.relativePath, title, hits, total: hits.length };
-    const name = `${note.title}\n${fileStem}`.toLowerCase();
+    const name = `${title}\n${entry.title ?? ""}`.toLowerCase();
     rank.set(note, { named: texts.length > 0 && texts.every((t) => name.includes(t)), changed: entry.revision.mtimeMs });
     notes.push(note);
   }

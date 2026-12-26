@@ -49,7 +49,8 @@ All notable changes to takenotes.
 - The file list is sorted by name or by last change. "Created" is gone, because
   it sorted by last change too.
 - Find a note and the command list forgive small typos and take words in any
-  order. With no match they offer to create the note or look inside the notes.
+  order. With no match, Enter looks inside the notes. Creating the note is the
+  line below, or Shift+Enter, so a typing mistake never makes a file.
   Commands that can't run now are left out until their name is typed, and then
   say why.
 - Commands, menus and dialogs use the same plain words everywhere. The app menu
@@ -64,11 +65,24 @@ All notable changes to takenotes.
   opens where it was left. Every setting is explained in plain words.
 - Every command can be given its own keys, and two commands with the same keys
   say so by name.
+- Tab and the down arrow go from the name of a note straight to its text.
+- "On this page" follows a long note as it is read.
+- Search results show the name of the file, as the file list does.
+- Buttons no longer shrink when pressed, and cards no longer rise into place.
 - The first screen has two buttons, and shows recent workspaces as a list. A new
   workspace opens on its welcome note.
 
 ### Fixed
 
+- With thousands of notes the window no longer freezes after each save, delete,
+  move or rename. It stopped for about five seconds with 2,000 notes on a slow
+  computer.
+- Notes can be found by name at once in a large workspace. Before, Find a note
+  said there was no such note until all of them had been read.
+- In a short window, or at 200% zoom, Settings is no longer cut off.
+- Undo after deleting a note puts the keyboard back on that note.
+- Screen readers hear a name for the text of a note, and the names of buttons
+  match the words on them. Hints in empty fields are easier to read.
 - Copy text, Copy path and Copy details did nothing and said "copied". They now
   copy, and say so when they can't.
 - "Insert a template" finds the templates, and "Create a workspace…" in the
@@ -86,7 +100,6 @@ All notable changes to takenotes.
 - The settings with a text field are readable again: their text was one letter
   wide.
 - A dialog with a field starts in that field, so the first words are not lost.
-
 - Searching from a tag finds the notes under its nested tags too, as the list
   does.
 - A web address on a canvas is checked before it is added.

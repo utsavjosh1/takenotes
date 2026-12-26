@@ -501,6 +501,8 @@ export function PaneView({
     <div className="editor-scroll" ref={scrollRef}>
       <div className={`editor-col${fullWidth ? " full-width" : ""}`}>
         {inlineTitle && <div className="note-title-row">
+          {/* Before the title in the code, after it on screen: Tab goes from the title straight to the text. */}
+          {titleTools && <div className="title-tools">{titleTools}</div>}
           {/* Grows with the name, so a long title wraps instead of hiding its end. */}
           <textarea
             className="note-title-input"
@@ -520,10 +522,15 @@ export function PaneView({
                 e.preventDefault();
                 commitTitle();
                 viewRef.current?.focus();
+              } else if (e.key === "ArrowDown" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                const box = e.currentTarget;
+                const oneLine = box.clientHeight < 2 * parseFloat(getComputedStyle(box).lineHeight);
+                if (!oneLine && box.selectionEnd < box.value.length) return;
+                e.preventDefault();
+                viewRef.current?.focus();
               }
             }}
           />
-          {titleTools && <div className="title-tools">{titleTools}</div>}
         </div>}
         {inlineTitle && titleError && <p id="note-title-error" className="note-title-error" role="alert">{titleError}</p>}
         {plainText ?? (inlineTitle && meta && <div className="note-meta">{meta}</div>)}
