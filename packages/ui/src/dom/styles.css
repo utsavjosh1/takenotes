@@ -59,7 +59,7 @@ a.tn-button { text-decoration: none; }
   box-shadow: var(--shadow); overflow: hidden;
 }
 .tn-dialog[open] { display: flex; flex-direction: column; }
-.tn-dialog::backdrop { background: color-mix(in srgb, var(--text) 40%, transparent); }
+.tn-dialog::backdrop { background: var(--scrim); }
 .tn-dialog--wide { inline-size: 720px; }
 .tn-dialog-header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-block-end: 1px solid var(--line); flex: none; }
 .tn-dialog-header h2 { flex: 1; min-inline-size: 0; margin: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -209,7 +209,7 @@ a.tn-button { text-decoration: none; }
 .tn-button.ui-solid-danger { background: var(--bad); border-color: var(--bad); color: var(--editor); }
 .tn-button.ui-solid-danger:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--bad); filter: brightness(1.1); }
 
-.ui-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: flex; justify-content: center; background: color-mix(in srgb, var(--text) 32%, transparent); animation: ui-fade-in var(--dur-1) var(--ease-out); }
+.ui-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: flex; justify-content: center; background: var(--scrim); animation: ui-fade-in var(--dur-1) var(--ease-out); }
 .ui-scrim--top { align-items: flex-start; padding-block-start: calc(10vh / var(--app-zoom, 1)); }
 @keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .ui-palette { inline-size: min(620px, calc(100vw / var(--app-zoom, 1) - 24px)); max-block-size: calc(80vh / var(--app-zoom, 1)); display: flex; flex-direction: column; background: var(--overlay); border: 1px solid var(--line); border-radius: var(--r-dlg); box-shadow: var(--shadow); overflow: hidden; }

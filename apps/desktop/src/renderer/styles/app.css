@@ -105,7 +105,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .sidebar.right.is-sliding { inset-inline: auto 0; animation-name: slide-from-end; }
 .shell-scrim {
   position: absolute; inset: 0; z-index: calc(var(--z-overlay) - 1);
-  background: color-mix(in srgb, var(--text) 32%, transparent); animation: shell-scrim-in var(--dur-3) var(--ease-out);
+  background: var(--scrim); animation: shell-scrim-in var(--dur-3) var(--ease-out);
 }
 .body > .ui-rail { position: relative; z-index: calc(var(--z-overlay) + 1); }
 @keyframes slide-from-start { from { transform: translateX(-100%); } }
@@ -388,7 +388,7 @@ button.link-row:hover, .link-row.clickable:hover { background: var(--hover); col
 .pane-hint { font-size: 12px; color: var(--muted); padding: var(--space-1) var(--space-2); }
 
 /* overlays */
-.scrim { position: fixed; inset: 0; z-index: var(--z-palette); background: color-mix(in srgb, var(--text) 32%, transparent); }
+.scrim { position: fixed; inset: 0; z-index: var(--z-palette); background: var(--scrim); }
 
 
 

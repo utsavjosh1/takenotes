@@ -31,6 +31,7 @@ export const colors = {
     "danger-surface": "#fcebed",
     selection: "#e3dcff",
     "shadow-overlay": "0 12px 40px rgba(40,30,10,.18)",
+    "scrim-overlay": "rgba(20,16,8,.32)",
     "code-surface": "#f3ecdd",
     "highlight-surface": "#ffdf8e",
     // 6e: darkened to hold 3:1 (non-text) on every surface incl. hover.
@@ -71,6 +72,7 @@ export const colors = {
     "danger-surface": "#3b2025",
     selection: "#493968",
     "shadow-overlay": "0 12px 40px rgba(0,0,0,.5)",
+    "scrim-overlay": "rgba(0,0,0,.5)",
     "code-surface": "#26211a",
     "highlight-surface": "#59451b",
     // 6e: lightened to hold 3:1 (non-text) on every surface incl. hover.
@@ -111,7 +113,7 @@ export const publicColors = {
   accent: "accent", "accent-soft": "accent-soft", "accent-hover": "accent-hover", "on-accent": "on-accent",
   btn: "action-fill", "btn-text": "action-text",
   ok: "success-text", "ok-bg": "success-surface", warn: "warning-text", "warn-bg": "warning-surface",
-  bad: "danger-text", "bad-bg": "danger-surface", shadow: "shadow-overlay",
+  bad: "danger-text", "bad-bg": "danger-surface", shadow: "shadow-overlay", scrim: "scrim-overlay",
   selection: "selection", scrollbar: "scrollbar",
   "graph-1": "graph-1", "graph-2": "graph-2", "graph-3": "graph-3", "graph-4": "graph-4", "graph-5": "graph-5", "graph-6": "graph-6",
 } as const satisfies Record<string, ColorToken>;

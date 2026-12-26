@@ -34,6 +34,7 @@ All notable changes to takenotes.
 - Many open tabs no longer crash the window.
 - The bottom of the window is no longer cut off when the app is zoomed in, and
   menus open beside their button at any zoom.
+- Behind dialogs the dark theme dims the page instead of making it lighter.
 - Menus take the keyboard focus when they open, and a second press on the
   button closes them.
 - Choosing the open note in the file list leaves a page and shows the note.
