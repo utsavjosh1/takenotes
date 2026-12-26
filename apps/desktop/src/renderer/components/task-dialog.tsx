@@ -1,79 +1,73 @@
 import { useState, type JSX } from "react";
-import { Button, Dialog, Input } from "@takenotes/ui/dom";
+import { Button, Dialog, Input, Segment, TextField } from "@takenotes/ui/dom";
 import { formatTaskLine } from "@takenotes/core/productivity/tasks";
 import type { TaskCaptureTarget } from "@takenotes/core/productivity/tasks";
 
 export type CaptureKind = "task" | "bullet" | "note";
 export type NewTaskInput = { text: string; due?: string; /** `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, written as @scheduled(...). */ scheduled?: string; target?: TaskCaptureTarget; kind?: CaptureKind };
-type Dest = "inbox" | "daily" | "task" | "note";
+type Dest = "task" | "inbox" | "daily" | "note";
 
-/** New-task dialog (productivity step 2): text plus an optional explicit
- * `YYYY-MM-DD` due date. No natural-language parsing — an invalid date is
- * an inline error, never a guess. */
+const DESTS = [{ id: "task", label: "Task" }, { id: "inbox", label: "Inbox" }, { id: "daily", label: "Today’s note" }, { id: "note", label: "New note" }] satisfies { id: Dest; label: string }[];
+
+/** Adds a line somewhere without leaving the note. It stays open, with what
+ * was typed, until the line is in its file. */
 export function TaskDialog({ target, onSubmit, onClose }: {
   target: TaskCaptureTarget;
-  onSubmit: (input: NewTaskInput) => void;
+  /** False when nothing was added. */
+  onSubmit: (input: NewTaskInput) => Promise<boolean>;
   onClose: () => void;
 }): JSX.Element {
-  const [dest, setDest] = useState<Dest>(target);
+  const [dest, setDest] = useState<Dest>("task");
   const [text, setText] = useState("");
   const [due, setDue] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const submit = (): void => {
-    if (!text.trim()) { setError("Nothing to save yet."); return; }
+  const [busy, setBusy] = useState(false);
+  const submit = async (): Promise<void> => {
+    if (busy) return;
+    const line = text.trim();
+    if (!line) { setError("Write something first."); return; }
+    let input: NewTaskInput;
     if (dest === "task") {
       try {
-        formatTaskLine(text, due.trim() ? due : undefined);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Invalid task.");
+        formatTaskLine(text, due || undefined);
+      } catch {
+        setError("That due date isn’t a day. Pick another one.");
         return;
       }
-      onSubmit({ text: text.trim(), due: due.trim() ? due.trim() : undefined, target, kind: "task" });
-    } else if (dest === "note") {
-      onSubmit({ text: text.trim(), kind: "note" });
-    } else {
-      onSubmit({ text: text.trim(), target: dest, kind: "bullet" });
-    }
+      input = { text: line, ...(due ? { due } : {}), target, kind: "task" };
+    } else input = dest === "note" ? { text: line, kind: "note" } : { text: line, target: dest, kind: "bullet" };
+    setBusy(true);
+    const added = await onSubmit(input);
+    setBusy(false);
+    if (added) onClose();
+  };
+  const onEnter = (e: React.KeyboardEvent): void => {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); }
   };
   return (
     <Dialog
-      title="Quick capture"
+      title="Add to your notes"
       onClose={onClose}
       closeOnBackdrop
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit}>Save</Button></>}
+      unsavedInput={text.trim() !== ""}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" pending={busy} onClick={() => void submit()}>Add</Button></>}
     >
-      <div className="task-dialog">
-        <div className="dest" role="group" aria-label="Capture destination">
-          {([["inbox", "Inbox"], ["daily", "Daily"], ["task", "Task"], ["note", "New note"]] as const).map(([k, label]) => (
-            <button key={k} type="button" className={dest === k ? "on" : ""} aria-pressed={dest === k} onClick={() => setDest(k)}>{label}</button>
-          ))}
-        </div>
-        <Input
-          className="cmd-input"
-          autoFocus
-          aria-label="Capture text"
-          placeholder="Capture something…"
-          value={text}
-          onChange={(e) => { setText(e.target.value); setError(null); }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
-        />
+      <div className="dialog-stack">
+        <Segment label="Where it goes" value={dest} options={DESTS} onChange={(d) => { setDest(d); setError(null); }} />
+        <TextField label={dest === "task" ? "Task" : "Text"} value={text} error={error ?? undefined}
+          onChange={(e) => { setText(e.target.value); setError(null); }} onKeyDown={onEnter} />
         {dest === "task" && (
-          <Input
-            className="cmd-input"
-            aria-label="Due date (optional)"
-            placeholder="Due YYYY-MM-DD (optional)"
-            value={due}
-            onChange={(e) => { setDue(e.target.value); setError(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
-          />
+          <label className="tn-field">
+            <span className="tn-field-label">Due <span className="supporting-copy">Optional</span></span>
+            <Input type="date" value={due} onChange={(e) => { setDue(e.target.value); setError(null); }} onKeyDown={onEnter} />
+          </label>
         )}
-        <div className="list-section">
-          {dest === "daily" ? "Adds a bullet to today's Daily Note (never created silently)."
-            : dest === "task" ? (target === "daily" ? "Adds a task to today's Daily Note." : "Adds a task to Inbox.md.")
-            : dest === "note" ? "Creates a new note from this text."
-            : "Adds a bullet to Inbox.md."}
-        </div>
-        {error && <p className="inline-error" role="alert">{error}</p>}
+        <p className="supporting-copy">
+          {dest === "daily" ? "Goes at the end of today’s note."
+            : dest === "task" ? (target === "daily" ? "Goes at the end of today’s note, as a task." : "Goes at the end of your Inbox note, as a task.")
+            : dest === "note" ? "Makes a new note with this text."
+            : "Goes at the end of your Inbox note."}
+        </p>
       </div>
     </Dialog>
   );

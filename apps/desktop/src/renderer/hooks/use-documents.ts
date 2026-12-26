@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RecoverySnapshotMeta, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import { syncFileIndex, workspaceIndex } from "../index/workspace-index";
-import { fileName, joinRel, parentDir } from "../components/types";
+import { useAsk } from "@takenotes/ui/dom";
+import { fileName, joinRel, noteName, parentDir } from "../components/types";
 import {
   activateDoc,
   activateTabByIndex as activateTabByIndexInLayout,
@@ -161,7 +162,8 @@ export function useDocuments(
   notify: Notify,
   recents: RecentsApi,
 ): DocumentsApi {
-  const { toast, errToast } = notify;
+  const ask = useAsk();
+  const { toast, errToast, copyText } = notify;
   const bumpIndex = useIndexMeta((s) => s.bump);
   // Single tab layout. Dirty, revision baselines, conflict, and save
   // progress live per DOCUMENT — saving one tab never alters another's
@@ -199,7 +201,7 @@ export function useDocuments(
     // Recovery draft check runs alongside the read (paths only, never contents, in logs).
     // safeDraftGet degrades to null against a stale main/preload without draft support.
     const bridge = getBridge();
-    if (!bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     const [res, draft] = await Promise.all([
       bridge.file.read(workspace.workspaceId, relativePath),
       safeDraftGet(workspace.workspaceId, relativePath),
@@ -220,12 +222,12 @@ export function useDocuments(
         setLayout((l) => openDocInPane(l, "main", { key, relativePath, content: draft.content, dirty: true, revisionHash: "", newlineStyle: "lf", hadBom: false, conflict: false, loadError: null, saving: false, savedAt: "" }));
         setCursor({ line: 1, col: 1 });
         setRecovery((p) => ({ ...p, [key]: { content: draft.content, updatedAt: draft.updatedAt, stale: draft.stale, diskChanged: true } }));
-        toast("The original file is gone. Your unsaved draft was retained — save it to keep it.", "error");
+        toast("The file is gone, but your last text is still here. Save it to keep it.", "error");
         return;
       }
       if (res.error.code === "TOO_LARGE" || res.error.code === "UNSUPPORTED_ENCODING") {
         setLayout((l) => openDocInPane(l, "main", { key, relativePath, content: "", dirty: false, revisionHash: "", newlineStyle: "lf", hadBom: false, conflict: false, loadError: res.error.message, saving: false, savedAt: "" }));
-      } else errToast(res.error, `Couldn't open ${fileName(relativePath)}`);
+      } else errToast(res.error, `Couldn’t open “${noteName(relativePath)}”`);
       return;
     }
     const file = res.result;
@@ -288,7 +290,7 @@ export function useDocuments(
       recoveryLastEditCapture.current[target.key] = Date.now();
       onDoc((l, key) => markSaving(l, key, true));
       const bridge = getBridge();
-      if (!bridge) { onDoc((l, key) => markSaving(l, key, false)); toast("Desktop bridge unavailable — open via the Electron app.", "error"); return false; }
+      if (!bridge) { onDoc((l, key) => markSaving(l, key, false)); toast("Files can only be opened in the takenotes app.", "error"); return false; }
       const res = await bridge.file.write({
         workspaceId: workspace.workspaceId,
         relativePath: rel,
@@ -370,7 +372,7 @@ export function useDocuments(
       relativePath: target.relativePath,
     });
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't reload from disk"); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t read the file again"); return; }
     const res = await bridge.file.read(workspace.workspaceId, target.relativePath);
     if (!res.ok) {
       console.error("[file-read] reload failed", {
@@ -380,7 +382,7 @@ export function useDocuments(
         code: res.error.code,
         message: res.error.message,
       });
-      errToast(res.error, "Couldn't reload from disk"); return; }
+      errToast(res.error, "Couldn’t read the file again"); return; }
     if (target.dirty) await safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath: target.relativePath, content: target.content, reason: "before-reload" });
     setLayout((l) => resolveDoc(l, target.key, res.result.content, res.result.revision.hash));
     syncFileIndex(workspaceIndex, workspace.workspaceId, target.relativePath, res.result.content, res.result.revision);
@@ -418,7 +420,7 @@ export function useDocuments(
       if (action === "conflict") setLayout((l) => markConflict(l, key));
       else if (action === "reload-quietly") {
         setLayout((l) => resolveDoc(l, key, res.result.content, res.result.revision.hash));
-        toast("Updated from disk.");
+        toast("This note was changed somewhere else and is up to date now.");
       }
     };
     const open = layoutRef.current.docs[key];
@@ -431,7 +433,7 @@ export function useDocuments(
     const target = docKey ? layout.docs[docKey] : activeDoc(layout);
     if (!target) return;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     const res = await bridge.file.read(workspace.workspaceId, target.relativePath);
     if (!res.ok) { errToast(res.error); return; }
     const diskHash = res.result.revision.hash;
@@ -466,7 +468,7 @@ export function useDocuments(
       rel = joinRel(dir, `${stem} (copy ${i}).md`);
       created = await createNoteWith(bridge, workspace.workspaceId, rel, copy);
     }
-    if (!created.ok) { errToast(created.error, "Couldn't make a new note"); return; }
+    if (!created.ok) { errToast(created.error, "Couldn’t make a new note"); return; }
     syncFileIndex(workspaceIndex, workspace.workspaceId, rel, copy.content, created.result);
     bumpIndex();
     await openFile(rel);
@@ -492,7 +494,7 @@ export function useDocuments(
     const bridge = getBridge();
     if (!doc || !bridge) return;
     const res = await bridge.file.read(workspace.workspaceId, doc.relativePath);
-    if (!res.ok) { errToast(res.error, "Couldn't read the other version"); return; }
+    if (!res.ok) { errToast(res.error, "Couldn’t read the other version"); return; }
     setCompare({ docKey, mine: doc.content, theirs: res.result.content });
   }, [workspace, layout, errToast]);
 
@@ -509,11 +511,11 @@ export function useDocuments(
       toast("Note restored.");
       return;
     }
-    if (created.error.code !== "ALREADY_EXISTS") { errToast(created.error, "Couldn't restore the note"); return; }
+    if (created.error.code !== "ALREADY_EXISTS") { errToast(created.error, "Couldn’t restore the note"); return; }
     const fresh = await bridge.file.read(workspace.workspaceId, doc.relativePath);
-    if (!fresh.ok) { errToast(fresh.error, "Couldn't restore the note"); return; }
+    if (!fresh.ok) { errToast(fresh.error, "Couldn’t restore the note"); return; }
     const wrote = await bridge.file.write({ workspaceId: workspace.workspaceId, relativePath: doc.relativePath, content: doc.content, expectedHash: fresh.result.revision.hash, newlineStyle: doc.newlineStyle, hadBom: doc.hadBom });
-    if (!wrote.ok) { errToast(wrote.error, "Couldn't restore the note"); return; }
+    if (!wrote.ok) { errToast(wrote.error, "Couldn’t restore the note"); return; }
     setLayout((l) => markSaved(l, docKey, wrote.result.hash, new Date().toLocaleTimeString()));
     syncFileIndex(workspaceIndex, workspace.workspaceId, doc.relativePath, doc.content, wrote.result);
     bumpIndex();
@@ -540,7 +542,7 @@ export function useDocuments(
     const newRel = joinRel(oldDir, newName);
     if (newRel === target.relativePath) return true;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't rename note"); return false; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t rename the note"); return false; }
     const autoUpdateLinks = useSettingsStore.getState().settings.autoUpdateLinks;
     if (!(await askRename(workspace.workspaceId, target.relativePath, newRel, false, autoUpdateLinks))) return false;
     // Waits for a save of this note that is already running, then uses the
@@ -551,7 +553,7 @@ export function useDocuments(
       if (!cur) return false;
       if (cur.relativePath === newRel) return true;
       const res = await bridge.file.rename(workspace.workspaceId, cur.relativePath, newRel, { autoUpdateLinks });
-      if (!res.ok) { errToast(res.error, "Couldn't rename note"); return false; }
+      if (!res.ok) { errToast(res.error, "Couldn’t rename the note"); return false; }
       setLayout((l) => applyRename(l, workspace.workspaceId, cur.relativePath, newRel));
       workspaceIndex.move(workspace.workspaceId, cur.relativePath, newRel);
       bumpIndex();
@@ -696,12 +698,11 @@ export function useDocuments(
   const copyRecoverySnapshot = useCallback(async (snapshotId: string) => {
     if (!workspace) return;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't copy recovery snapshot"); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t copy this version"); return; }
     const res = await bridge.recovery.read(workspace.workspaceId, snapshotId);
-    if (!res.ok) { errToast(res.error, "Couldn't copy recovery snapshot"); return; }
-    await navigator.clipboard.writeText(res.result.content);
-    toast("Copied recovery snapshot contents.");
-  }, [workspace, errToast, toast]);
+    if (!res.ok) { errToast(res.error, "Couldn’t copy this version"); return; }
+    await copyText(res.result.content);
+  }, [workspace, errToast, copyText]);
 
   const readSnapshot = useCallback(async (snapshotId: string): Promise<string | null> => {
     if (!workspace) return null;
@@ -721,9 +722,13 @@ export function useDocuments(
     if (!workspace || !historyDialog) return;
     const doc = layout.docs[historyDialog.docKey];
     if (!doc || doc.loadError) return;
-    if (!window.confirm(`Restore this version of ${fileName(doc.relativePath)}? What’s there now goes to history first (Before restore).`)) return;
+    const made = historyDialog.snapshots.find((s) => s.snapshotId === snapshotId)?.createdAt;
+    if (!await ask({
+      title: "Restore this version?", confirm: "Restore this version",
+      body: `${made ? `The version from ${new Date(made).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : "This version"} replaces what is in “${noteName(doc.relativePath)}” now. The text you have now goes to history first.`,
+    })) return;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't restore recovery snapshot"); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t restore this version"); return; }
     const res = await bridge.recovery.restore({
       workspaceId: workspace.workspaceId,
       relativePath: doc.relativePath,
@@ -735,7 +740,7 @@ export function useDocuments(
     });
     if (!res.ok) {
       if (res.error.code === "CONFLICT") setLayout((l) => markConflict(l, doc.key));
-      errToast(res.error, "Couldn't restore recovery snapshot");
+      errToast(res.error, "Couldn’t restore this version");
       return;
     }
     setLayout((l) => resolveDoc(l, doc.key, res.result.content, res.result.revision.hash));
@@ -748,9 +753,9 @@ export function useDocuments(
       delete next[doc.key];
       return next;
     });
-    await openHistory(doc.key);
-    toast("Restored recovery snapshot. The previous current content was snapshotted first.");
-  }, [workspace, historyDialog, layout, errToast, toast, openHistory, bumpIndex]);
+    setHistoryDialog(null);
+    toast("Version restored. The text from before is in the history.");
+  }, [workspace, historyDialog, layout, errToast, toast, ask, bumpIndex]);
 
   const activateDocKey = useCallback((key: string) => {
     setLayout((l) => activateDoc(l, key));

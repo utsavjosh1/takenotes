@@ -22,17 +22,19 @@ export type ConfirmDialogProps = {
   onCancel: () => void;
 };
 
-/** Cancel on the left, the decision on the right. A destructive decision
- * starts with focus on Cancel and ignores the backdrop. */
+/** Cancel on the left, the decision on the right. Esc, the close button and a
+ * press outside all mean Cancel. Focus starts on the decision, or on Cancel
+ * when it can't be undone. */
 export function ConfirmDialog({ title, children, count, confirmLabel, cancelLabel = "Cancel", destructive = false,
   pending = false, onConfirm, onCancel }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
-  return <Dialog title={title} onClose={onCancel} dismissible={!pending} initialFocus={destructive ? cancel : undefined}
+  const confirm = useRef<HTMLButtonElement>(null);
+  return <Dialog title={title} onClose={onCancel} dismissible={!pending} closeOnBackdrop initialFocus={destructive ? cancel : confirm}
     footer={<>
       <Button ref={cancel} onClick={onCancel} disabled={pending}>{cancelLabel}</Button>
-      <Button variant={destructive ? "danger" : "primary"} className={destructive ? "ui-solid-danger" : ""} pending={pending} onClick={onConfirm}>{confirmLabel}</Button>
+      <Button ref={confirm} variant={destructive ? "danger" : "primary"} className={destructive ? "ui-solid-danger" : ""} pending={pending} onClick={onConfirm}>{confirmLabel}</Button>
     </>}>
-    <p className="ui-dialog-text">{children}</p>
+    <div className="ui-dialog-text">{children}</div>
     {count && <p className="ui-dialog-count">{describeCount(count.n, count.singular, count.plural)} will be affected.</p>}
   </Dialog>;
 }
@@ -50,7 +52,7 @@ export type ErrorDialogProps = {
 };
 
 export function ErrorDialog({ title, cause, details, action, onClose }: ErrorDialogProps) {
-  return <Dialog title={title} onClose={onClose}
+  return <Dialog title={title} onClose={onClose} closeOnBackdrop
     footer={<Button variant="primary" onClick={action.run}>{action.label}</Button>}>
     <p className="ui-dialog-text" role="alert">{cause}</p>
     {details && <details className="ui-details">

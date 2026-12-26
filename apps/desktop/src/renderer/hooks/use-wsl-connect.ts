@@ -53,7 +53,7 @@ export function useWslConnect(
   const open = useCallback(async () => {
     const bridge = getBridge();
     if (!bridge) {
-      setDialog({ distros: [], initialDistro: "", users: [], usersLoading: false, usersError: null, error: "Desktop bridge unavailable — open via the Electron app.", connecting: false });
+      setDialog({ distros: [], initialDistro: "", users: [], usersLoading: false, usersError: null, error: "Files can only be opened in the takenotes app.", connecting: false });
       return;
     }
     const res = await bridge.workspace.listWslDistributions();
@@ -86,7 +86,7 @@ export function useWslConnect(
     setDialog((cur) => (cur ? { ...cur, connecting: false, error } : cur));
     if (res.ok) {
       setDialog(null);
-      toast(`Connecting to ${data.distro} as ${data.linuxUser}…`);
+      toast(`Opening ${data.path} in ${data.distro}…`);
       await onConnected(res.result);
     }
   }, [onConnected, toast]);

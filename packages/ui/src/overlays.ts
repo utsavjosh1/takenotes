@@ -77,37 +77,33 @@ export function typeaheadFind(items: MenuEntry[], current: number, buffer: strin
 
 // ---- toasts --------------------------------------------------------------
 
+/** A plain message is read at a glance. One that offers Undo, or says what
+ * went wrong, stays long enough to act on. */
 export const TOAST_MS = 4000;
-export const TOAST_QUEUE_MAX = 5;
+export const TOAST_LONG_MS = 10_000;
+export const TOAST_MAX = 3;
 export type ToastKind = "info" | "error";
 export type ToastItem = { id: number; text: string; kind: ToastKind; undoLabel?: string };
-export type ToastState = { current: ToastItem | null; queue: ToastItem[]; nextId: number };
+/** Oldest first. All of them are on screen. */
+export type ToastState = { items: ToastItem[]; nextId: number };
 export type ToastAction =
   | { type: "push"; text: string; kind?: ToastKind; undoLabel?: string }
   | { type: "end"; id: number };
 
-export const emptyToasts: ToastState = { current: null, queue: [], nextId: 1 };
+export const emptyToasts: ToastState = { items: [], nextId: 1 };
 
-/** One toast at a time. Later ones wait. An error is never stuck behind
- * information: it takes the screen unless the current toast offers Undo
- * (that choice must not vanish), in which case it goes first in the queue.
- * `end` covers expiry, dismissal and Undo alike. */
+const passing = (t: ToastItem): boolean => t.kind === "info" && !t.undoLabel;
+export const toastDuration = (t: ToastItem): number => (passing(t) ? TOAST_MS : TOAST_LONG_MS);
+
+/** A message shows at once and never waits for an older one. It takes the
+ * place of the last plain message and of one with the same words. Undo offers
+ * and errors stay until their own time is up; past TOAST_MAX the oldest goes.
+ * `end` covers expiry and Undo alike. */
 export function toastReducer(state: ToastState, action: ToastAction): ToastState {
-  if (action.type === "end") {
-    if (state.current?.id === action.id) {
-      const [next, ...rest] = state.queue;
-      return { ...state, current: next ?? null, queue: rest };
-    }
-    return { ...state, queue: state.queue.filter((t) => t.id !== action.id) };
-  }
+  if (action.type === "end") return { ...state, items: state.items.filter((t) => t.id !== action.id) };
   const item: ToastItem = { id: state.nextId, text: action.text, kind: action.kind ?? "info", ...(action.undoLabel ? { undoLabel: action.undoLabel } : {}) };
-  const nextId = state.nextId + 1;
-  if (!state.current) return { ...state, current: item, nextId };
-  if (item.kind === "error") {
-    if (!state.current.undoLabel && state.current.kind !== "error") return { ...state, current: item, nextId };
-    return { ...state, queue: [item, ...state.queue].slice(0, TOAST_QUEUE_MAX), nextId };
-  }
-  return { ...state, queue: [...state.queue, item].slice(0, TOAST_QUEUE_MAX), nextId };
+  const kept = state.items.filter((t) => !passing(t) && (t.text !== item.text || t.undoLabel !== undefined));
+  return { items: [...kept, item].slice(-TOAST_MAX), nextId: state.nextId + 1 };
 }
 
 // ---- tabs ----------------------------------------------------------------

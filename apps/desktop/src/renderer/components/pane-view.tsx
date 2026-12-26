@@ -295,7 +295,8 @@ export function PaneView({
   useEffect(() => {
     const onInsertLink = (e: Event): void => {
       const view = viewRef.current;
-      if (!view || (!view.hasFocus && document.activeElement?.closest(".pane.active") === null)) return;
+      // The focus may be anywhere by now: a dialog gave it back to what opened it.
+      if (!view || !view.dom.closest(".pane.active")) return;
       const rel = (e as CustomEvent<string>).detail;
       if (!rel || typeof rel !== "string") return;
       const head = view.state.selection.main.head;
@@ -311,7 +312,8 @@ export function PaneView({
   useEffect(() => {
     const onInsertText = (e: Event): void => {
       const view = viewRef.current;
-      if (!view || (!view.hasFocus && document.activeElement?.closest(".pane.active") === null)) return;
+      // The focus may be anywhere by now: a dialog gave it back to what opened it.
+      if (!view || !view.dom.closest(".pane.active")) return;
       const text = (e as CustomEvent<string>).detail;
       if (!text || typeof text !== "string") return;
       const head = view.state.selection.main.head;

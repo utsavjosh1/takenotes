@@ -1,4 +1,4 @@
-import { useMemo, type JSX } from "react";
+import { useMemo, useRef, type JSX } from "react";
 import { Button, Dialog, Notice } from "@takenotes/ui/dom";
 import { sideBySide } from "@takenotes/core/save/decisions";
 import type { CompareState } from "../hooks/use-documents";
@@ -47,10 +47,11 @@ export function DisconnectedBanner({ detail, onCopyDetails, onReconnect }: { det
 }
 
 export function RenamePreviewDialog({ from, to, summary, onGo, onCancel }: { from: string; to: string; summary: string; onGo: () => void; onCancel: () => void }): JSX.Element {
-  return <Dialog title="Rename this note?" onClose={onCancel}
+  const goRef = useRef<HTMLButtonElement>(null);
+  return <Dialog title="Rename this note?" onClose={onCancel} closeOnBackdrop initialFocus={goRef}
     footer={<>
       <Button onClick={onCancel}>Cancel</Button>
-      <Button variant="primary" onClick={onGo}>Rename</Button>
+      <Button ref={goRef} variant="primary" onClick={onGo}>Rename</Button>
     </>}>
     <div className="dialog-stack">
       <p><strong>{from}</strong> becomes <strong>{to}</strong>.</p>
@@ -72,7 +73,7 @@ export function SaveFailedNotice({ failure, busy, onRetry, onCopy, onCopyText }:
 
 export function CompareDialog({ compare, name, onKeepMine, onUseOther, onClose }: { compare: CompareState; name: string; onKeepMine: () => void; onUseOther: () => void; onClose: () => void }): JSX.Element {
   const rows = useMemo(() => sideBySide(compare.mine, compare.theirs), [compare.mine, compare.theirs]);
-  return <Dialog title={`Compare ${name}`} size="wide" onClose={onClose}
+  return <Dialog title={`Compare ${name}`} size="wide" onClose={onClose} closeOnBackdrop
     footer={<>
       <Button onClick={onClose}>Close</Button>
       <Button onClick={onKeepMine}>Keep mine</Button>

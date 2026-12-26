@@ -74,7 +74,7 @@ describe("describeWslError", () => {
   });
 
   it("equals friendlyError when no hint applies", () => {
-    expect(describeWslError("CONFLICT", "The file changed on disk.")).toBe("Changed on disk — The file changed on disk.");
+    expect(describeWslError("CONFLICT", "The file changed on disk.")).toBe("Changed on disk. The file changed on disk.");
     expect(describeWslError("DISCONNECTED", "Gone.", {})).toContain("Reconnect the workspace");
   });
 });

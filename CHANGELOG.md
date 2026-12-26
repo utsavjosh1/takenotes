@@ -48,8 +48,31 @@ All notable changes to takenotes.
   picked from a list. Its file is written as before.
 - The file list is sorted by name or by last change. "Created" is gone, because
   it sorted by last change too.
+- Find a note and the command list forgive small typos and take words in any
+  order. With no match they offer to create the note or look inside the notes.
+  Commands that can't run now are left out until their name is typed, and then
+  say why.
+- Commands, menus and dialogs use the same plain words everywhere. The app menu
+  says takenotes.
+- Questions are asked in the app's own dialogs, and the button says what will
+  happen. Every dialog closes by its button, by a click outside and by Esc.
+- Short messages stand at the foot of the page, one at a time. Undo stays for
+  ten seconds and waits while it is pointed at.
+- "Add to your notes" starts on a task and keeps its text until it is written.
+- An update found at start shows in the status bar instead of opening a dialog.
 
 ### Fixed
+
+- Copy text, Copy path and Copy details did nothing and said "copied". They now
+  copy, and say so when they can't.
+- "Insert a template" finds the templates, and "Create a workspace…" in the
+  workspace menu opens its dialog. "Rename" and "Delete" work from the command
+  list.
+- Deleting a folder says that it is permanent. Before, it spoke of the trash,
+  which folders never went to.
+- Deleting a note with unsaved changes always asks first, also with the Delete
+  key and from the note's menu.
+- A dialog with a field starts in that field, so the first words are not lost.
 
 - Searching from a tag finds the notes under its nested tags too, as the list
   does.

@@ -10,9 +10,10 @@ import lockupLightUrl from "../assets/brand/takenotes-lockup-light.svg";
 import type { PlatformState } from "../hooks/use-platform";
 import type { CommandId } from "@takenotes/core/commands/registry";
 
+export type SettingsTab = (typeof TABS)[number];
 const TABS = ["General", "Editor", "Appearance", "Hotkeys", "Files & links", "Daily notes & templates", "Agents (MCP)", "Updates", "About"] as const;
 
-export function SettingsDialog({ settings, onChange, version, platform, hotkeys, updatesEnabled, onCheckUpdates, mcp, onClose, asPage = false }: {
+export function SettingsDialog({ settings, onChange, version, platform, hotkeys, updatesEnabled, onCheckUpdates, mcp, onClose, asPage = false, startTab = "General" }: {
   settings: Settings;
   onChange: (s: Settings) => void;
   version: string;
@@ -24,8 +25,9 @@ export function SettingsDialog({ settings, onChange, version, platform, hotkeys,
   onClose: () => void;
   /** Render as a full page in the main column (prototype) instead of a dialog. */
   asPage?: boolean;
+  startTab?: SettingsTab;
 }): JSX.Element {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("General");
+  const [tab, setTab] = useState<SettingsTab>(startTab);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]): void => onChange({ ...settings, [k]: v });
   const layout = (
       <div className="settings-layout">

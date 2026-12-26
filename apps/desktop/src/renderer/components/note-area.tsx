@@ -27,7 +27,7 @@ type HoverCard = { html: string; fullPath: string; x: number; y: number };
 export function NoteArea({
   workspace, healthError, docs: docsApi, tree: treeApi, favorites: favoritesApi, settings, focusMode, plainDocs, cover,
   shortcut: sc, onActivateTab, onRefresh, onNewNote, requestCloseTab, showTabMenu, showNoteMenu, validateTitle,
-  importEditorFiles, followLink, previewForTarget, setHoverCard, clearHover, toast, onOpenTag, onPageView, onLeaveFocus,
+  importEditorFiles, followLink, previewForTarget, setHoverCard, clearHover, copyText, onOpenTag, onPageView, onLeaveFocus,
 }: {
   workspace: WorkspaceInfo;
   healthError: string | null;
@@ -53,7 +53,7 @@ export function NoteArea({
   previewForTarget: (target: string) => { html: string; fullPath: string } | null;
   setHoverCard: (card: HoverCard) => void;
   clearHover: () => void;
-  toast: Notify["toast"];
+  copyText: Notify["copyText"];
   onOpenTag: (tag: string) => void;
   /** Shows a plain-text note as a page again. */
   onPageView: (session: string) => void;
@@ -223,14 +223,14 @@ export function NoteArea({
               <SaveFailedNotice failure={doc.saveError} busy={doc.saving}
                 onRetry={() => void docsApi.save(doc.key)}
                 onCopy={() => void docsApi.copyToNewNote(doc.key)}
-                onCopyText={() => { void navigator.clipboard.writeText(doc.content); toast("Text copied."); }} />
+                onCopyText={() => void copyText(doc.content)} />
             )}
           </div>
         )}
       </section>
       {healthError && (
         <DisconnectedBanner detail={healthError}
-          onCopyDetails={() => { void navigator.clipboard.writeText(healthError); toast("Details copied."); }}
+          onCopyDetails={() => void copyText(healthError, "Details copied.")}
           onReconnect={() => void onRefresh()} />
       )}
       {focusMode && <div className="focus-foot"><Button size="sm" variant="ghost" onClick={onLeaveFocus}>Esc to leave focus mode</Button></div>}

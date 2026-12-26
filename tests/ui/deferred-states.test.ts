@@ -19,8 +19,7 @@ describe("deferred-surface states", () => {
 
   it("import preview with zero notes disables confirm", () => {
     const source = rendererSource("components", "import-dialog.tsx");
-    expect(source).toContain("preview.notes.length === 0");
-    expect(source).toContain("disabled={busy || preview.notes.length === 0}");
-    expect(source).toContain("Nothing to import");
+    expect(source).toContain("disabled={total === 0}");
+    expect(source).toContain("There is nothing to import here.");
   });
 });

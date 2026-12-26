@@ -16,7 +16,7 @@ import {
   type QuickOpenItem,
   paletteKindOf,
 } from "@takenotes/core/commands/palette";
-import { displayPath, fileName } from "./types";
+import { displayPath, noteName } from "./types";
 
 export { fuzzyScore };
 export type CommandItem = CommandSearchItem & { run: () => void };
@@ -35,8 +35,8 @@ type Row = {
 const PILLS: Array<{ kind: PaletteKind; label: string; key: string }> = [
   { kind: "commands", label: "Commands", key: ">" },
   { kind: "tags", label: "Tags", key: "#" },
-  { kind: "schedule", label: "Schedule", key: "@" },
-  { kind: "search", label: "Search", key: "?" },
+  { kind: "schedule", label: "New task", key: "@" },
+  { kind: "search", label: "In the text", key: "?" },
 ];
 
 /** Letters the person typed, emphasised inside the name. */
@@ -46,7 +46,12 @@ function Emph({ text, needle }: { text: string; needle: string }): JSX.Element {
   return <>{[...text].map((ch, i) => (pos.has(i) ? <b key={i} className="em">{ch}</b> : ch))}</>;
 }
 
-/** Quick Open (Ctrl+P) and the command palette (Ctrl+Shift+P): one overlay, five modes picked by the first character. */
+/** These can't work on this computer, or in this place, whatever the person does next. */
+const NEVER_HERE = /^(workspace\.(switch|openWsl)|app\.checkForUpdates)$/;
+/** Doing nothing here (this is the list), or the same as "Find a note". */
+const NOT_LISTED = /^(palette\.open|note\.open)$/;
+
+/** Find a note (Ctrl+P) and the command list (Ctrl+Shift+P): one overlay, five modes picked by the first character. */
 export function CommandMenu({
   initialQuery = "",
   files,
@@ -89,17 +94,23 @@ export function CommandMenu({
     const out: Row[] = [];
     if (kind === "files") {
       for (const it of searchQuickOpen(files, text, recents)) {
-        const name = it.title || fileName(it.relativePath).replace(/\.md$/i, "");
+        const name = noteName(it.relativePath);
         const folder = displayPath(it.relativePath).split("/").slice(0, -1).join("/");
         out.push({
-          id: it.relativePath, label: <Emph text={name} needle={text} />, sub: folder || undefined, tag: !text && it.recent ? "recent" : undefined,
+          id: it.relativePath, label: <Emph text={name} needle={text} />, sub: text && it.title && it.title !== name && fuzzyScore(name, text) < 0 ? it.title : folder || undefined,
           run: (o) => { onOpenFile(it.relativePath, { newTab: o.ctrl }); },
         });
       }
-      if (text) out.push({ id: "__create", label: <>Create “{text}”</>, tag: "new", run: () => { onCreateFile(text); } });
+      if (text) {
+        const none = out.length === 0;
+        out.push({ id: "__create", label: <>Create a note named “{text}”</>, ...(none ? { group: "No note by that name" } : {}), run: () => { onCreateFile(text); } });
+        out.push({ id: "__inside", label: <>Look for “{text}” inside the notes</>, run: () => { onSearch(text); } });
+      }
     } else if (kind === "commands") {
-      const list = searchCommands(commands, text, recentCommands, text ? 50 : 200);
-      const ranked = text ? list : list;
+      // Only what can run now. A typed name also finds the ones that can't, last, and says why.
+      const usable = commands.filter((c) => !NOT_LISTED.test(c.id) && (c.enabled !== false || (text !== "" && !NEVER_HERE.test(c.id))) && (text !== "" || !/^view\.tab\d$/.test(c.id)));
+      const found = searchCommands(usable, text, recentCommands, text ? 50 : 200);
+      const ranked = [...found.filter((c) => c.enabled !== false), ...found.filter((c) => c.enabled === false)];
       const byGroup = text ? null : COMMAND_GROUPS.map((g) => ({ g, items: ranked.filter((c) => commandGroup(c) === g) })).filter((x) => x.items.length > 0);
       const push = (c: CommandItem, group?: string): void => {
         out.push({
@@ -116,12 +127,12 @@ export function CommandMenu({
         out.push({ id: t.tag, label: <>#<Emph text={t.tag} needle={text} /></>, sub: `${t.count} ${t.count === 1 ? "note" : "notes"}`, run: () => { onOpenTag(t.tag); } });
       }
     } else if (kind === "search") {
-      if (text) out.push({ id: "__search", label: <>Search notes for “{text}”</>, run: () => { onSearch(text); } });
+      if (text) out.push({ id: "__search", label: <>Look for “{text}” inside the notes</>, run: () => { onSearch(text); } });
     } else if (kind === "schedule") {
       const t = parseQuickTask(text, new Date());
       if (t) {
         out.push({
-          id: "__task", label: <>Task · {t.label}</>, sub: t.text, tag: "concept",
+          id: "__task", label: <>Add “{t.text}”, {t.label === "No date" ? "no date" : t.label}</>, sub: "goes in your Inbox",
           run: () => { void onAddTask(t.text, t.date ? `${t.date}${t.time ? ` ${t.time}` : ""}` : ""); },
         });
       }
@@ -130,10 +141,10 @@ export function CommandMenu({
   }, [kind, text, files, recents, commands, recentCommands, tags, onOpenFile, onCreateFile, onAddTask, onSearch, onOpenTag]);
 
   const close = onClose;
-  const label = isPalette ? "Command palette" : "Quick open";
-  const placeholder = kind === "commands" ? "Type a command…" : kind === "tags" ? "Find a tag…" : kind === "schedule" ? "call Ron tomorrow 3pm" : kind === "search" ? "Search all notes…" : isPalette ? "Type a command, or # @ ?" : "Find a note…";
+  const label = isPalette ? "Commands" : "Find a note";
+  const placeholder = kind === "commands" ? "Type a command…" : kind === "tags" ? "Find a tag…" : kind === "schedule" ? "Call Ron tomorrow 3pm" : kind === "search" ? "Look inside the notes…" : isPalette ? "Type a command…" : "Find a note…";
 
-  const emptyText = kind === "files" ? "No recent notes yet. Type to find a note." : kind === "commands" ? "No matching commands." : kind === "tags" ? "No tags yet." : kind === "search" ? "Type what to look for." : "Type a task, for example: call Ron tomorrow 3pm.";
+  const emptyText = kind === "files" ? "No recent notes yet. Type to find a note." : kind === "commands" ? "No command by that name." : kind === "tags" ? (text ? "No tag by that name." : "No tags yet. Type # and a word in a note to make one.") : kind === "search" ? "Type what to look for." : "Type a task, and a day if it has one.";
   const groups: PaletteGroup<PaletteItem>[] = [];
   for (const r of rows) {
     const item: PaletteItem = {
@@ -162,14 +173,13 @@ export function CommandMenu({
         close();
       }}
       {...(isPalette ? {
-        modes: PILLS.map((p) => ({ id: p.kind, label: p.kind === "schedule" ? "Schedule (concept)" : p.label, key: p.key, active: kind === p.kind })),
+        modes: PILLS.map((p) => ({ id: p.kind, label: p.label, key: p.key, active: kind === p.kind })),
         onModeSelect: (id: string) => {
           const p = PILLS.find((x) => x.kind === id)!;
           setQuery(kind === p.kind && !(palette && p.kind === "commands") ? "" : p.kind === "commands" ? (palette ? "" : ">") : p.key);
         },
       } : {})}
       hints={[
-        { keys: ["↑", "↓"], text: "move" },
         { keys: ["Enter"], text: kind === "commands" ? "run" : kind === "schedule" ? "add" : "open" },
         ...(kind === "files" ? [{ keys: ["Ctrl", "Enter"], text: "new tab" }, { keys: ["Shift", "Enter"], text: "create" }] : []),
         { keys: ["Esc"], text: "close" },

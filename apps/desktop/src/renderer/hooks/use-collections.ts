@@ -6,6 +6,7 @@
  * A missing directory means no collections yet, not an error.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useAsk } from "@takenotes/ui/dom";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
 import {
   COLLECTIONS_DIR,
@@ -49,6 +50,7 @@ function stemOf(file: string): string {
 }
 
 export function useCollections(workspace: WorkspaceInfo | null, notify: Notify): CollectionsApi {
+  const ask = useAsk();
   const { toast, errToast } = notify;
   const [files, setFiles] = useState<CollectionFile[]>([]);
   const [hashes, setHashes] = useState<Record<string, string | null>>({});
@@ -109,7 +111,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
     async (file: string, doc: CollectionDoc, expectedHash: string | null, exists: boolean) => {
       const bridge = getBridge();
       if (!workspace || !bridge) {
-        errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." });
+        errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." });
         return;
       }
       setSaving(true);
@@ -119,7 +121,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
           const created = await bridge.file.create(workspace.workspaceId, file);
           if (!created.ok) {
             if (created.error.code === "ALREADY_EXISTS") {
-              toast("Collection changed elsewhere — reloading.");
+              toast("The collection was changed somewhere else. Reading it again.");
               await reload();
               return;
             }
@@ -167,7 +169,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       if (!workspace) return;
       const stem = collectionFileName(name);
       if (!stem) {
-        toast("Invalid collection name.");
+        toast("That name can’t be used for a collection.");
         return;
       }
       const file = `${COLLECTIONS_DIR}/${stem}`;
@@ -186,10 +188,13 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       if (!workspace) return;
       const bridge = getBridge();
       if (!bridge) {
-        errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." });
+        errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." });
         return;
       }
-      if (!window.confirm(`Delete collection ${stemOf(file)}? The notes stay untouched.`)) return;
+      if (!await ask({
+        title: "Delete this collection?", confirm: "Delete collection", destructive: true,
+        body: `“${stemOf(file)}” goes away. The notes in it stay where they are.`,
+      })) return;
       const res = await bridge.file.trash(workspace.workspaceId, file);
       if (!res.ok) {
         errToast(res.error);
@@ -197,7 +202,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       }
       setFiles((fs) => fs.filter((f) => f.file !== file));
     },
-    [workspace, errToast],
+    [workspace, errToast, ask],
   );
 
   const saveDoc = useCallback(
