@@ -10,7 +10,9 @@ describe("native palette", () => {
   it("resolves every public colour in both themes", () => {
     for (const t of themes) {
       const p = palette(t);
-      for (const name of Object.keys(publicColors).filter((n) => n !== "shadow")) expect(p[name as keyof typeof p], `${t}/${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+      // `scrim` is see-through, so it is written as rgba (which native reads too).
+      expect(p.scrim).toMatch(/^rgba\(/);
+      for (const name of Object.keys(publicColors).filter((n) => n !== "shadow" && n !== "scrim")) expect(p[name as keyof typeof p], `${t}/${name}`).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
   it("matches the web tokens exactly", () => {

@@ -1,33 +1,44 @@
-# Layout — takenotes
+# Layout
 
-> Earlier desktop layout reference. For the proposed cross-platform redesign, use the [UI/UX guide](ui-ux/README.md) and its [desktop layout specification](ui-ux/desktop.md). Target dimensions become authoritative as each migration slice lands.
+How the desktop window is put together. Every size below is a token in
+`packages/ui/src/theme.ts`; change it there, not here.
 
 ```
-┌─────────────────────────────────────────────────┐
-│ TitleBar 40px: workspace · Search… Ctrl P · win │
-├────┬──────────────┬─────────────────────────────┤
-│rail│ sidebar 240  │ tab strip 35px              │
-│44px│              ├─────────────────────────────┤
-│    │ file tree /  │ conflict bar (when needed)  │
-│    │ search panel │ editor (readable width 760) │
-│    │              │                             │
-├────┴──────────────┴─────────────────────────────┤
-│ StatusBar 24px: connection · words Ln Col save  │
-└─────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ Title bar 40: workspace      Find a note…    panel · New │
+├────┬───────────┬──────────────────────────┬──────────────┤
+│rail│ sidebar   │ tabs 36                  │ side panel   │
+│ 48 │ 248       ├──────────────────────────┤ 300          │
+│    │ (200–360) │ note, 760 wide           │              │
+├────┴───────────┴──────────────────────────┴──────────────┤
+│ Status bar 26: save state, problems     History · words  │
+└──────────────────────────────────────────────────────────┘
 ```
 
-- Title bar uses hidden Electron chrome + native Window Controls Overlay;
-  empty space drags (`-webkit-app-region: drag`), controls are `no-drag`.
-  Never place click targets under the native caption-button safe area (~138px right).
-- Activity rail 44px: Files, Search top; Settings bottom. 17px outline icons,
-  34px hit target, accent tick for active.
-- Sidebar 240px default (180 min, 360 max), drag-resize, persisted, `Ctrl+\`
-  collapses (rail stays). Quieter surface than editor, filesystem rows 28px.
-- Editor: no card/border/shadow. Centered readable column (default 760px,
-  full-width toggle for tables/code). Padding top 32px, sides ≥28px.
-- Status bar 24px, same surface as app. Left: connection. Right: words, Ln/Col,
-  save state. Only real data.
-- Focus mode (`Ctrl+.`): rail + sidebar + tab strip + status hide; editor
-  expands, cursor/scroll preserved.
-- Minimum window 800×520; baseline 1280×800. Editor keeps priority on shrink;
-  sidebar clamps to min then collapses; tabs scroll horizontally (100–220px each).
+- **Title bar.** The workspace name opens the list of workspaces. A badge shows
+  only for a Linux (WSL) folder. "Find a note…" is at most 380 wide and gives
+  way first. The side panel button shows only while a note is showing. 138 stays
+  clear on the right for the Windows buttons, 78 on the left for macOS.
+- **Rail.** Files, Search, Favourites / Today, Tasks, Calendar / Tags,
+  Collections, Graph. Settings at the foot. One place looks active. One Tab
+  stop, arrow keys inside.
+- **Sidebar.** Files, Search or Favourites. Recent notes sit under Favourites.
+  Everything else is a page in the note column.
+- **Status bar.** Says how the writing is, then only what is wrong. Nothing that
+  is fine and nothing said elsewhere.
+- **Focus mode** (`Ctrl+.`) leaves only the page.
+
+## Window widths
+
+Widths are CSS px after the zoom inside the app (`shell-layout.ts`), so a 1280
+window at 200% behaves like a 640 one. The smallest window is 800×520.
+
+| Room | Sidebar | Side panel |
+| --- | --- | --- |
+| 1200 and up | beside the note | beside the note |
+| 900 to 1199 | beside the note | slides over from the right |
+| under 900 | slides over from the rail | slides over from the right |
+
+A sliding panel starts closed and only one is open at a time. It closes when a
+note opens, on Esc, on a press outside, and when Tab moves on to the note. Focus
+goes back to whatever opened it. What is remembered for wide windows is left alone.

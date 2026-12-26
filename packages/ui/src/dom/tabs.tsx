@@ -24,6 +24,7 @@ const MORE = 56;
 export function Tabs({ tabs, activeId, onActivate, onClose, onContext, onReorder, label = "Open notes" }: TabsProps) {
   const dragId = useRef<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   const widths = useRef(new Map<string, number>());
   const [available, setAvailable] = useState(Infinity);
   const [menu, setMenu] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -96,11 +97,11 @@ export function Tabs({ tabs, activeId, onActivate, onClose, onContext, onReorder
         </div>;
       })}
     </div>
-    {hidden.length > 0 && <button type="button" className="ui-tab-more" aria-haspopup="menu" aria-label={`${hidden.length} more tabs`}
-      onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}>
+    {hidden.length > 0 && <button ref={more} type="button" className="ui-tab-more" aria-haspopup="menu" aria-expanded={menu !== null} aria-label={`${hidden.length} more tabs`}
+      onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
       <Icon name="chevD" size="sm" />{hidden.length}
     </button>}
-    {menu && <Menu label="More tabs" anchor={menu} onClose={() => setMenu(null)} onSelect={onActivate}
+    {menu && <Menu label="More tabs" trigger={more} anchor={menu} onClose={() => setMenu(null)} onSelect={onActivate}
       items={hidden.map((i) => ({ id: tabs[i]!.id, label: tabs[i]!.dirty ? `${tabs[i]!.label} (unsaved)` : tabs[i]!.label }))} />}
   </div>;
 }
