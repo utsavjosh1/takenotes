@@ -4,6 +4,7 @@ import {
   addGroup,
   deleteGroup,
   emptyFavoritesDoc,
+  insertEntry,
   moveEntry,
   parseFavoritesDoc,
   removeEntry,
@@ -75,5 +76,13 @@ groups:
     expect(splitAnchorTarget("Note.md#Intro")).toEqual({ rel: "Note.md", frag: "Intro" });
     expect(splitAnchorTarget("Note.md#^a1")).toEqual({ rel: "Note.md", frag: "^a1" });
     expect(splitAnchorTarget("plain.md")).toBeNull();
+  });
+
+  it("puts a removed entry back where it was", () => {
+    let doc = emptyFavoritesDoc();
+    for (const target of ["a.md", "b.md", "c.md"]) doc = addEntry(doc, "default", { type: "file", target });
+    const back = insertEntry(removeEntry(doc, "default", 1), "default", 1, { type: "file", target: "b.md" });
+    expect(back).toEqual(doc);
+    expect(insertEntry(doc, "default", 0, { type: "file", target: "c.md" })).toBe(doc);
   });
 });

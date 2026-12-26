@@ -4,7 +4,7 @@
  * `.takenotes/favorites.yaml`; writes carry expectedRevision (CONFLICT keeps
  * both versions safe — local doc retained, error surfaced).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
 import {
   FAVORITES_REL,
@@ -12,6 +12,7 @@ import {
   addGroup as addGroupPure,
   deleteGroup as deleteGroupPure,
   emptyFavoritesDoc,
+  insertEntry as insertEntryPure,
   moveEntry as moveEntryPure,
   parseFavoritesDoc,
   removeEntry as removeEntryPure,
@@ -32,6 +33,8 @@ export type FavoritesApi = {
   reload: () => Promise<void>;
   addEntry: (group: string, entry: FavoriteEntry) => Promise<void>;
   removeEntry: (group: string, index: number) => Promise<void>;
+  /** Takes an entry out and offers Undo. `name` is how the list shows it. */
+  removeWithUndo: (group: string, index: number, name: string) => void;
   moveEntry: (group: string, from: number, to: number) => Promise<void>;
   setAlias: (group: string, index: number, alias: string | null) => Promise<void>;
   addGroup: (name: string) => Promise<void>;
@@ -85,7 +88,7 @@ export function useFavorites(workspace: WorkspaceInfo | null, notify: Notify): F
     setExists(true);
     setLoadError(null);
     setDirty(false);
-    if (errors.length > 0) toast(`Favorites: ${errors[0]}`);
+    if (errors.length > 0) toast(`Favourites: ${errors[0]}`);
   }, [workspace, toast]);
 
   useEffect(() => {
@@ -130,7 +133,7 @@ export function useFavorites(workspace: WorkspaceInfo | null, notify: Notify): F
         }
         // Created elsewhere since we loaded: adopt it instead of
         // overwriting blindly.
-        toast("Favorites changed elsewhere — reloading to merge.");
+        toast("Your favourites changed somewhere else. Reading them again.");
         await reload();
         return;
       }
@@ -149,7 +152,7 @@ export function useFavorites(workspace: WorkspaceInfo | null, notify: Notify): F
         // CONFLICT: keep the local doc and the old baseline (both versions
         // safe) — the next save re-conflicts instead of overwriting.
         if (written.error.code === "CONFLICT") {
-          toast("Favorites changed elsewhere — your list is kept; reload to merge.");
+          toast("Your favourites changed somewhere else. Your list here is kept.");
         } else errToast(written.error);
         return;
       }
@@ -160,8 +163,22 @@ export function useFavorites(workspace: WorkspaceInfo | null, notify: Notify): F
     [workspace, exists, revisionHash, errToast, toast, reload],
   );
 
+  // Undo runs seconds later, so it works on the list as it is then.
+  const latest = useRef({ doc, persist });
+  latest.current = { doc, persist };
+  const removeWithUndo = useCallback((group: string, index: number, name: string) => {
+    const entry = latest.current.doc.groups.find((g) => g.name === group)?.entries[index];
+    if (!entry) return;
+    void latest.current.persist(removeEntryPure(latest.current.doc, group, index));
+    toast(`“${name}” removed from Favourites.`, "info", {
+      label: "Undo",
+      run: () => { void latest.current.persist(insertEntryPure(latest.current.doc, group, index, entry)); },
+    });
+  }, [toast]);
+
   return {
     doc,
+    removeWithUndo,
     loading,
     loadError,
     dirty,

@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
-import { Checkbox, Input } from "@takenotes/ui/dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { Button, Checkbox, IconButton, Input, Select } from "@takenotes/ui/dom";
 import { moveRovingIndex } from "@takenotes/ui";
-import { HITS_PER_PAGE, SEARCH_FILTERS, type NoteHits, type SearchHit } from "@takenotes/core/search/hits";
-import { displayPath } from "./types";
+import { HITS_PER_NOTE, matchSnippet, NOTES_PER_PAGE, SEARCH_FILTERS, type NoteHits } from "@takenotes/core/search/hits";
+import { Icon } from "./icons";
+import { displayPath, parentDir } from "./types";
 
 export type SearchPanelProps = {
   query: string;
@@ -17,8 +18,6 @@ export type SearchPanelProps = {
   onOpen: (rel: string, line?: number) => void;
   /** Workspace-index completeness notice: shown when safety bounds may have omitted notes. */
   notice: string | null;
-  /** Pins the current search to Favourites. */
-  onPin?: (query: string) => void;
   /** True when Search was just opened: the field takes the caret, then `onFocused` clears it. */
   focusRequest?: boolean;
   onFocused?: () => void;
@@ -42,11 +41,19 @@ function Marked({ text, re }: { text: string; re: RegExp | null }): JSX.Element 
   return <>{text.split(re).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
+const plural = (n: number, one: string, many: string): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
 export function SearchPanel(p: SearchPanelProps): JSX.Element {
   const { query, searching, searchError, notes } = p;
   const inputRef = useRef<HTMLInputElement>(null);
-  const [shown, setShown] = useState(HITS_PER_PAGE);
-  useEffect(() => setShown(HITS_PER_PAGE), [query, p.matchCase]);
+  const [filters, setFilters] = useState(false);
+  const [shown, setShown] = useState(NOTES_PER_PAGE);
+  /** Notes whose matching lines are all shown. */
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  // One Tab stop for the whole result list; arrows, Home and End move focus.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(0);
+  useEffect(() => { setShown(NOTES_PER_PAGE); setWhole(new Set()); setFocused(0); }, [query, p.matchCase]);
   const { focusRequest, onFocused } = p;
   useLayoutEffect(() => {
     if (!focusRequest) return;
@@ -56,65 +63,77 @@ export function SearchPanel(p: SearchPanelProps): JSX.Element {
   }, [focusRequest, onFocused]);
   const re = useMemo(() => termsFrom(query, p.matchCase), [query, p.matchCase]);
   const idle = query.trim() === "";
-  // One Tab stop for the whole result list; arrows, Home and End move focus.
-  const listRef = useRef<HTMLDivElement>(null);
-  const [focused, setFocused] = useState(0);
-
-  // Show hits until the page budget runs out; a note with no matching line still gets its row.
-  const rows = useMemo(() => {
-    let left = shown;
-    const out: Array<{ note: NoteHits; hits: SearchHit[] }> = [];
-    for (const note of notes) {
-      if (left <= 0) break;
-      const hits = note.hits.slice(0, left);
-      left -= Math.max(hits.length, 1);
-      out.push({ note, hits });
-    }
-    return out;
-  }, [notes, shown]);
   const totalHits = useMemo(() => notes.reduce((n, x) => n + Math.max(x.total, 1), 0), [notes]);
-  const shownHits = rows.reduce((n, r) => n + Math.max(r.hits.length, 1), 0);
+  const narrowed = p.matchCase || p.context > 0;
 
-  const addChip = (chip: string): void => {
+  const addFilter = (insert: string): void => {
     const sep = query === "" || query.endsWith(" ") ? "" : " ";
-    p.onQuery(`${query}${sep}${chip}`);
+    p.onQuery(`${query}${sep}${insert}`);
     inputRef.current?.focus();
+  };
+  const focusResult = (i: number): void => {
+    setFocused(i);
+    listRef.current?.querySelector<HTMLElement>(`[data-search-idx="${i}"]`)?.focus();
+  };
+  const onListKey = (e: KeyboardEvent): void => {
+    if (e.key === "ArrowUp" && focused === 0) { e.preventDefault(); inputRef.current?.focus(); return; }
+    const count = listRef.current?.querySelectorAll("[data-search-idx]").length ?? 0;
+    const next = moveRovingIndex(Math.min(focused, count - 1), count, e.key, "vertical");
+    if (next === null) return;
+    e.preventDefault();
+    focusResult(next);
+  };
+  let idx = -1;
+  /** What every row of the list needs to be one stop for the keyboard. */
+  const stop = (): { "data-search-idx": number; tabIndex: number; onFocus: () => void } => {
+    const i = ++idx;
+    return { "data-search-idx": i, tabIndex: i === focused ? 0 : -1, onFocus: () => setFocused(i) };
   };
 
   return (
     <div className="search-panel">
       <div className="search-box">
-        <label className="search-label" htmlFor="search-input">Search notes</label>
-        <Input id="search-input" ref={inputRef} className="search-input" type="search" value={query} placeholder="Search notes…"
-          aria-invalid={searchError ? true : undefined} aria-describedby={searchError ? "search-err" : undefined}
-          onChange={(e) => p.onQuery(e.target.value)} />
+        <div className="search-line">
+          <div className="search-field">
+            <Icon name="search" />
+            <Input id="search-input" ref={inputRef} className="search-input" type="text" role="searchbox" value={query}
+              aria-label="Search inside notes" placeholder="Search inside notes" dir="auto" spellCheck={false}
+              aria-invalid={searchError ? true : undefined} aria-describedby={searchError ? "search-err" : undefined}
+              onChange={(e) => p.onQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || searching || notes.length === 0) return;
+                if (e.key === "ArrowDown") { e.preventDefault(); focusResult(0); }
+                else if (e.key === "Enter") { e.preventDefault(); p.onOpen(notes[0]!.relativePath, notes[0]!.hits[0]?.line); }
+              }} />
+            {query && <IconButton label="Clear" title="Clear" onClick={() => { p.onQuery(""); inputRef.current?.focus(); }}><Icon name="x" /></IconButton>}
+          </div>
+          <IconButton label="Filters" title="Filters" className={filters || narrowed ? "is-on" : ""} aria-expanded={filters} aria-controls="search-filters"
+            onClick={() => setFilters((v) => !v)}><Icon name="sliders" /></IconButton>
+        </div>
         {searchError && <p id="search-err" className="search-err" role="alert">{searchError}</p>}
-        <div className="search-chips" role="group" aria-label="Add a filter">
-          {SEARCH_FILTERS.map((c) => (
-            <button key={c} type="button" className="search-chip" onClick={() => addChip(c)}>{c}</button>
-          ))}
-        </div>
-        {!idle && !searchError && p.onPin && (
-          <button type="button" className="search-pin" onClick={() => p.onPin?.(query.trim())}>☆ Save this search to Favourites</button>
+        {filters && (
+          <div id="search-filters" className="search-filters">
+            <div className="search-chips" role="group" aria-label="Add a filter">
+              {SEARCH_FILTERS.map((f) => (
+                <button key={f.label} type="button" className="search-chip" title={f.insert} onClick={() => addFilter(f.insert)}>{f.label}</button>
+              ))}
+            </div>
+            <p className="search-tip">Put words in <code>&quot;quotes&quot;</code> to find them exactly, or a <code>-</code> before a word to leave it out.</p>
+            <Checkbox label="Match case" checked={p.matchCase} onChange={(e) => p.onMatchCase(e.target.checked)} />
+            <label className="search-context">Nearby lines to show
+              <Select value={String(p.context)} onChange={(e) => p.onContext(Number(e.target.value))}>
+                {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </label>
+          </div>
         )}
-        <div className="search-opts">
-          <Checkbox label="Match case" checked={p.matchCase} onChange={(e) => p.onMatchCase(e.target.checked)} />
-          <label className="search-range">Context lines <b>{p.context}</b>
-            <input type="range" min={0} max={3} step={1} value={p.context} aria-label="Context lines" onChange={(e) => p.onContext(Number(e.target.value))} />
-          </label>
-        </div>
       </div>
 
       {!searching && !searchError && p.notice && <p className="search-note" role="note">{p.notice}</p>}
 
-      {idle && (
-        <div className="search-empty">
-          <b>Find anything in your notes</b>
-          <p>Type a word or phrase. Add filters like <code>tag:project</code> or <code>task:open</code> to narrow it down.</p>
-        </div>
-      )}
+      {idle && <p className="search-empty">Type a word, or open Filters to look in one folder, tag or kind of task.</p>}
 
-      {searching && !idle && (
+      {searching && !idle && notes.length === 0 && (
         <div className="search-skeleton" role="status" aria-label="Searching">
           {[0, 1, 2, 3].map((i) => <div key={i} className="sk-row"><span className="sk" /><span className="sk short" /></div>)}
         </div>
@@ -122,41 +141,43 @@ export function SearchPanel(p: SearchPanelProps): JSX.Element {
 
       {!searching && !idle && !searchError && notes.length === 0 && (
         <div className="search-empty" role="status">
-          <b>No notes match</b>
-          <p>Nothing found for “{query.trim()}”. Try fewer words, or turn off Match case.</p>
+          <b>No matches</b>
+          <p>Try fewer words{p.matchCase ? ", or turn off Match case" : ""}.</p>
         </div>
       )}
 
-      {!searching && notes.length > 0 && (
+      {!idle && notes.length > 0 && (
         <>
-          <p className="search-count" role="status">{notes.length} {notes.length === 1 ? "note" : "notes"}, {totalHits} {totalHits === 1 ? "match" : "matches"}</p>
-          <div className="search-results" ref={listRef} onKeyDown={(e) => {
-            const count = listRef.current?.querySelectorAll("[data-search-idx]").length ?? 0;
-            const next = moveRovingIndex(Math.min(focused, count - 1), count, e.key, "vertical");
-            if (next === null) return;
-            e.preventDefault();
-            setFocused(next);
-            listRef.current?.querySelector<HTMLElement>(`[data-search-idx="${next}"]`)?.focus();
-          }}>
-            {(() => { let n = -1; return rows.map(({ note, hits }) => { const headIdx = ++n; const hitIdx = hits.map(() => ++n); return (
-              <section key={note.relativePath} className="sres-note" aria-label={note.title}>
-                <button className="sres-head" data-search-idx={headIdx} tabIndex={headIdx === Math.min(focused, 1e9) ? 0 : -1} onFocus={() => setFocused(headIdx)} onClick={() => p.onOpen(note.relativePath)} title={displayPath(note.relativePath)}>
-                  <b>{note.title}</b>
-                  <span className="sres-count">{note.total > 0 ? note.total : "match"}</span>
-                </button>
-                {hits.map((h, hi) => (
-                  <button key={h.line} className="sres-hit" data-search-idx={hitIdx[hi]} tabIndex={hitIdx[hi] === focused ? 0 : -1} onFocus={() => setFocused(hitIdx[hi]!)} onClick={() => p.onOpen(note.relativePath, h.line)}>
-                    {h.before.map((t, i) => <span key={`b${i}`} className="sres-ctx"><i>{h.line - h.before.length + i}</i>{t}</span>)}
-                    <span className="sres-line"><i>{h.line}</i><span><Marked text={h.text.trim()} re={re} /></span></span>
-                    {h.after.map((t, i) => <span key={`a${i}`} className="sres-ctx"><i>{h.line + 1 + i}</i>{t}</span>)}
+          <p className="search-count" role="status">{plural(totalHits, "match", "matches")} in {plural(notes.length, "note", "notes")}{notes.length > 1 ? ", best first" : ""}</p>
+          <div className="search-results" ref={listRef} onKeyDown={onListKey}>
+            {notes.slice(0, shown).map((note) => {
+              const folder = parentDir(note.relativePath);
+              const hits = whole.has(note.relativePath) ? note.hits : note.hits.slice(0, HITS_PER_NOTE);
+              const more = note.hits.length - hits.length;
+              return (
+                <section key={note.relativePath} className="sres-note" aria-label={note.title}>
+                  <button type="button" className="sres-head" {...stop()} onClick={() => p.onOpen(note.relativePath)} title={displayPath(note.relativePath)}>
+                    <b dir="auto"><Marked text={note.title} re={re} /></b>
+                    {folder && <span className="sres-folder">{folder}</span>}
+                    {note.total > 0 && <span className="sres-count" aria-label={plural(note.total, "match", "matches")}>{note.total}</span>}
                   </button>
-                ))}
-              </section>
-            ); }); })()}
+                  {hits.map((h) => (
+                    <button type="button" key={h.line} className="sres-hit" {...stop()} onClick={() => p.onOpen(note.relativePath, h.line)}>
+                      {h.before.map((t, i) => t.trim() && <span key={`b${i}`} className="sres-ctx" dir="auto">{matchSnippet(t, null)}</span>)}
+                      <span className="sres-line" dir="auto"><Marked text={matchSnippet(h.text, re)} re={re} /></span>
+                      {h.after.map((t, i) => t.trim() && <span key={`a${i}`} className="sres-ctx" dir="auto">{matchSnippet(t, null)}</span>)}
+                    </button>
+                  ))}
+                  {more > 0 && (
+                    <button type="button" className="sres-more" {...stop()} onClick={() => setWhole((s) => new Set(s).add(note.relativePath))}>{more.toLocaleString()} more in this note</button>
+                  )}
+                </section>
+              );
+            })}
+            {notes.length > shown && (
+              <Button size="sm" className="search-more" {...stop()} onClick={() => setShown((n) => n + NOTES_PER_PAGE)}>Show {Math.min(NOTES_PER_PAGE, notes.length - shown)} more notes</Button>
+            )}
           </div>
-          {shownHits < totalHits && (
-            <button className="search-more" onClick={() => setShown((n) => n + HITS_PER_PAGE)}>Show more ({totalHits - shownHits} left)</button>
-          )}
         </>
       )}
     </div>
