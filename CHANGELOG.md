@@ -77,6 +77,8 @@ All notable changes to takenotes.
 - With thousands of notes the window no longer freezes after each save, delete,
   move or rename. It stopped for about five seconds with 2,000 notes on a slow
   computer.
+- Up to 10,000 notes are read instead of 2,000. Notes beyond the limit could not
+  be found by name or by their words, and only Search said so.
 - Notes can be found by name at once in a large workspace. Before, Find a note
   said there was no such note until all of them had been read.
 - In a short window, or at 200% zoom, Settings is no longer cut off.

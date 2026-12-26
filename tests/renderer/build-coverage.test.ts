@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DirectoryEntry, FileReadResult, IpcResult } from "@takenotes/contracts/ipc";
 import { WorkspaceIndex } from "@takenotes/core/index/store";
-import { buildWorkspaceIndex, type IndexApi } from "@takenotes/desktop/renderer/index/workspace-index";
+import { buildWorkspaceIndex, type IndexApi, MAX_LISTED_FILES } from "@takenotes/desktop/renderer/index/workspace-index";
 
 const WS = { workspaceId: "ws", displayName: "N", type: "windows-local", connection: "connected" } as const;
 
@@ -56,9 +56,9 @@ describe("index build coverage honesty", () => {
 
   it("reports truncation instead of silently dropping", async () => {
     const store = new WorkspaceIndex();
-    const rels = Array.from({ length: 2001 }, (_, i) => `n${i}.md`);
+    const rels = Array.from({ length: MAX_LISTED_FILES + 1 }, (_, i) => `n${i}.md`);
     const res = await buildWorkspaceIndex(api(rels), store, { ...WS });
     expect(res).toMatchObject({ ok: true, truncated: true });
-    expect(store.list("ws")).toHaveLength(2000);
+    expect(store.list("ws")).toHaveLength(MAX_LISTED_FILES);
   });
 });
