@@ -4,6 +4,18 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Changed
+
+- The icon strip is in three groups: Files, Search, Favourites; Today, Tasks,
+  Calendar; Tags, Collections, Graph. Recent notes moved under Favourites, and
+  the shortcuts list opens with Ctrl+/, from the command list or in Settings.
+- The title bar shows a badge only for a Linux folder. The status bar shows the
+  save state, anything that is wrong, History and the word count.
+- Under 1200 px the side panel slides over the note, and under 900 px the
+  sidebar does too. The side panel button works at every width.
+- Only one place looks selected: a page or Settings no longer leaves a note tab
+  or another icon marked as open.
+
 ### Fixed
 
 - Words typed right after naming a note are kept. The editor is no longer
@@ -20,6 +32,12 @@ All notable changes to takenotes.
 - A note changed on disk while the caret is in it shows the new text, so the
   next key no longer overwrites that change.
 - Many open tabs no longer crash the window.
+- The bottom of the window is no longer cut off when the app is zoomed in, and
+  menus open beside their button at any zoom.
+- Menus take the keyboard focus when they open, and a second press on the
+  button closes them.
+- Choosing the open note in the file list leaves a page and shows the note.
+- "Save and switch" stays in the workspace when a note could not be saved.
 
 ## [0.1.10] - 2026-10-08
 

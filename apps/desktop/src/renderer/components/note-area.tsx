@@ -94,7 +94,7 @@ export function NoteArea({
         {!focusMode && (
           <TabStrip
             tabs={docs}
-            activeKey={docsApi.layout.activeKey}
+            activeKey={cover ? null : docsApi.layout.activeKey}
             onActivate={onActivateTab}
             onClose={(k) => requestCloseTab(k)}
             onContext={(e, k) => showTabMenu(k, e)}
@@ -124,7 +124,7 @@ export function NoteArea({
         ) : null}
         {cover ? cover : !doc ? (
           <EmptyState className="pane-empty" title="Choose a note to start writing."
-            description={<><kbd className="k">{sc("quickOpen.open")}</kbd> Quick open · <kbd className="k">{sc("note.new")}</kbd> New note</>}
+            description={<><kbd className="k">{sc("quickOpen.open")}</kbd> Find a note · <kbd className="k">{sc("note.new")}</kbd> New note</>}
             actions={treeApi.entries.length === 0 && !treeApi.sidebarLoading ? <Button variant="primary" onClick={onNewNote}>Create note</Button> : undefined} />
         ) : doc.loadError ? (
           <EmptyState className="pane-empty" title={`Couldn’t open ${fileName(doc.relativePath)}`}

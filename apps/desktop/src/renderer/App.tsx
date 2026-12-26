@@ -8,7 +8,10 @@ import { CreateWorkspaceDialog, PairDialog, ServerSignInDialog } from "./compone
 import { ErrorDialog } from "@takenotes/ui/dom";
 import { WorkspaceSwitcher } from "./components/ws-switcher";
 import type { RecentWorkspaceInfo } from "@takenotes/contracts/ipc";
-import { PAGE_VIEWS, type PageView } from "./components/pages";
+import type { PageView } from "./components/pages";
+import { layout } from "@takenotes/ui";
+import { captionSide } from "./shell-layout";
+import { useShell } from "./hooks/use-shell";
 import { TitleBar, ActivityRail, StatusBar, type SidebarView } from "./components/chrome";
 import { buildWorkspaceIndex, syncFileIndex, workspaceIndex } from "./index/workspace-index";
 import { resolveCreateTarget } from "@takenotes/core/explorer/sort";
@@ -76,14 +79,6 @@ function previewBodyText(entry: DocumentIndexEntry): string {
   return entry.searchableText.split("\n").slice(prefixLines).join("\n");
 }
 
-/** Remembered panel visibility; anything unreadable falls back to the default. */
-function readFlag(key: string, fallback: boolean): boolean {
-  try {
-    const v = localStorage.getItem(key);
-    return v === null ? fallback : v === "true";
-  } catch { return fallback; }
-}
-
 /** Composition root. Owns shell-level UI state (view, sidebar, palette,
  * menus, which dialog is open, version) and the flows between domains
  * (opening and closing a workspace). Every feature domain (documents, tree,
@@ -101,24 +96,19 @@ export default function App(): JSX.Element {
   const indexNotice = useIndexMeta((s) => s.notice);
   const bumpIndex = useIndexMeta((s) => s.bump);
 
-  // Shell UI state: local, single-component, never leaves App.
-  const [view, setViewRaw] = useState<SidebarView>("files");
-  const [page, setPage] = useState<PageView | null>(null);
-  // Today/Calendar/Tags/Properties/Collections/Graph open as pages in the
-  // main column (prototype); files/search/outline/favorites stay sidebar views.
-  const setView = useCallback((v: SidebarView): void => {
-    if ((PAGE_VIEWS as readonly string[]).includes(v)) { setPage(v as PageView); return; }
-    setPage(null);
-    setViewRaw(v);
-  }, []);
-  const [sidebarOpen, setSidebarOpen] = useState(() => readFlag("takenotes.sidebarOpen", true));
-  const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem("takenotes.sidebarWidth") ?? 256) || 256);
+  // Where the person is, and which panels show at this width.
+  const shell = useShell(settings.zoomLevel);
+  const { view, page, settingsOpen, focusMode, setSidebarOpen } = shell;
+  const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem("takenotes.sidebarWidth") ?? layout.sb) || layout.sb);
+  // The window keeps the frame it started with until the next launch.
+  const [frameAtLaunch] = useState(settings.frameStyle);
+  const caption = platform.bridgeMissing ? "none" : captionSide(platform.platform, frameAtLaunch);
   // Per-pane collapse (Step 2 shell seam): one flag per left pane, persisted.
   const [paneCollapsed, setPaneCollapsed] = useState<Record<SidebarView, boolean>>(() => {
     try {
-      return { files: false, search: false, outline: false, recent: false, favorites: false, today: false, calendar: false, ...JSON.parse(localStorage.getItem("takenotes.paneCollapsed") ?? "{}") };
+      return { files: false, search: false, favorites: false, ...JSON.parse(localStorage.getItem("takenotes.paneCollapsed") ?? "{}") };
     } catch {
-      return { files: false, search: false, outline: false, recent: false, favorites: false, today: false, calendar: false };
+      return { files: false, search: false, favorites: false };
     }
   });
   const togglePaneCollapse = useCallback((v: SidebarView) => {
@@ -132,24 +122,17 @@ export default function App(): JSX.Element {
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [menu, setMenu] = useState<CtxMenu>(null);
   const [dirtyPrompt, setDirtyPrompt] = useState<UnsavedPrompt | null>(null);
-  const [focusMode, setFocusMode] = useState(false);
-  const [rightOpen, setRightOpen] = useState(() => readFlag("takenotes.rightOpen", true));
   // Opening Search always puts the caret in its field, so the words that
   // follow are never typed into the note. The panel clears the request.
   const [searchFocus, setSearchFocus] = useState(false);
   const openSearch = useCallback(() => {
-    setSettingsOpen(false);
-    setFocusMode(false);
-    setView("search");
-    setSidebarOpen(true);
+    shell.setFocusMode(false);
+    shell.showView("search");
+    shell.setSidebarOpen(true);
     setSearchFocus(true);
-  }, [setView]);
-  useEffect(() => {
-    try { localStorage.setItem("takenotes.sidebarOpen", String(sidebarOpen)); localStorage.setItem("takenotes.rightOpen", String(rightOpen)); } catch { /* layout memory is a convenience */ }
-  }, [sidebarOpen, rightOpen]);
+  }, [shell.setFocusMode, shell.showView, shell.setSidebarOpen]);
   const [version, setVersion] = useState("0.0.1");
   // Local-date tick: refreshes the Today aggregate at next local midnight
   // so an app left open overnight doesn't show yesterday's tasks/Daily.
@@ -345,10 +328,7 @@ export default function App(): JSX.Element {
       )}
     </>
   );
-  // Stable identity: an inline closure here would recreate updatesApi.check
-  // on every render and re-run the startup effect (IPC storm + dialog reset).
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const updatesApi = useUpdates(notify, platform.capabilities.updates, closeSettings);
+  const updatesApi = useUpdates(notify, platform.capabilities.updates, shell.closeSettings);
 
   // One logical "refresh workspace" operation (M4): every user-facing
   // refresh entry point (menu, palette, reconnect) delegates here so tree
@@ -367,6 +347,17 @@ export default function App(): JSX.Element {
     });
   }, [workspace, treeApi, searchApi, docsApi]);
 
+  // The side panel belongs to an open note. From a page or Settings the
+  // command goes back to the note and shows it there.
+  const activeDoc = docsApi.activeTab;
+  const panelFits = activeDoc !== null && !activeDoc.loadError && !isCanvasPath(activeDoc.relativePath);
+  const cover = settingsOpen || page !== null;
+  const toggleSidePanel = useCallback(() => {
+    if (!panelFits) return;
+    if (cover) { shell.showNote(); shell.setPanelOpen(true); }
+    else shell.setPanelOpen((v) => !v);
+  }, [panelFits, cover, shell.showNote, shell.setPanelOpen]);
+
   const commandsApi = useCommands({
     workspace,
     docs: docsApi,
@@ -378,14 +369,14 @@ export default function App(): JSX.Element {
     closeWorkspace: () => void workspaceApi.closeWorkspace(),
     refreshAll: refreshWorkspace,
     checkUpdates: () => void updatesApi.check(true),
-    setView,
+    setView: shell.showView,
     openSearch,
     setSidebarOpen,
-    setRightOpen,
-    toggleFocusMode: () => setFocusMode((v) => !v),
-    openSettings: () => setSettingsOpen(true),
+    toggleSidePanel,
+    toggleFocusMode: () => shell.setFocusMode((v) => !v),
+    openSettings: shell.showSettings,
     openPalette: (q) => setPalette({ initialQuery: q }),
-    openPage: (p) => { setSettingsOpen(false); setPage(p); },
+    openPage: shell.showPage,
     openShortcuts: () => setShortcutsOpen(true),
     requestCloseTab,
     shortcutLabel: (id) => hotkeys.labelFor(id) || platform.shortcutLabel(id),
@@ -581,7 +572,7 @@ export default function App(): JSX.Element {
     if (d?.phase === "available" && d.latest) setPendingUpdate(d.latest);
   }, [updatesApi.dialog]);
   const activeDocKey = docsApi.layout.activeKey;
-  useEffect(() => { setPage(null); setSettingsOpen(false); }, [activeDocKey]);
+  useEffect(() => { shell.showNote(); shell.closeSliding("note"); }, [activeDocKey]);
   const activeIndexEntry = useMemo(() => {
     const rel = docsApi.activeTab?.relativePath;
     if (!workspace || !rel) return null;
@@ -592,10 +583,10 @@ export default function App(): JSX.Element {
     [workspace?.workspaceId],
   );
   const runSearchQuery = useCallback((query: string) => {
-    setView("search");
+    shell.showView("search");
     setSidebarOpen(true);
     searchApi.setQuery(query);
-  }, [searchApi]);
+  }, [searchApi, shell.showView, setSidebarOpen]);
 
   // Phase 3 global property rename: every note carrying `oldName` gets a
   // YAML-preserving key move (refuse-to-clobber per file), written against
@@ -639,9 +630,16 @@ export default function App(): JSX.Element {
       setRenamingProp(false);
     }
   }, [workspaceApi.workspace, docsApi, toast, bumpIndex]);
-  const openLinkTarget = useCallback((rel: string) => {
-    void docsApi.openFile(rel).then(() => void treeApi.reveal(rel));
-  }, [docsApi, treeApi]);
+  /** Opens a note and leaves whatever covered it, also when the note was already open behind it. */
+  const openNote = useCallback((rel: string, line?: number) => {
+    void docsApi.openFile(rel).then(() => {
+      shell.showNote();
+      shell.closeSliding("note");
+      void treeApi.reveal(rel);
+      // The editor needs a moment to exist before it can move to a line.
+      if (line) window.setTimeout(() => gotoLine(line), 60);
+    });
+  }, [docsApi, treeApi, gotoLine, shell.showNote, shell.closeSliding]);
 
   // Step 4 follow-to-create: a link to a nonexistent note resolves its
   // creation path from the link text → creates → opens → reveals, with
@@ -776,11 +774,12 @@ export default function App(): JSX.Element {
       if (e.key !== "Escape" || e.defaultPrevented || !workspaceApi.workspace) return;
       if (document.querySelector("dialog[open], .ui-menu, .ui-palette, .ui-popover, .cm-tooltip, .cm-panel, .fmt-bubble")) return;
       const inPage = !!(e.target as HTMLElement | null)?.closest?.(".cm-editor, .note-title-input");
-      if (focusMode || (inPage && docsApi.activeTab)) { e.preventDefault(); setFocusMode((v) => !v); }
+      if (shell.sliding) { e.preventDefault(); shell.closeSliding(); return; }
+      if (focusMode || (inPage && docsApi.activeTab)) { e.preventDefault(); shell.setFocusMode((v) => !v); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focusMode, docsApi.activeTab, workspaceApi.workspace]);
+  }, [focusMode, docsApi.activeTab, workspaceApi.workspace, shell.sliding, shell.closeSliding, shell.setFocusMode]);
 
   const validateTitle = useCallback((title: string): string | null => {
     const doc = docsApi.activeTab;
@@ -810,7 +809,7 @@ export default function App(): JSX.Element {
     return (
       <div className="app">
         {bridgeBanner}
-        <TitleBar workspace={null} platform={platform} onQuickOpen={() => {}} />
+        <TitleBar workspace={null} caption={caption} shortcut={sc} />
         <WelcomeScreen
           recents={recents.recentWorkspaces}
           servers={servers}
@@ -838,10 +837,6 @@ export default function App(): JSX.Element {
     );
   }
 
-  const openFromPage = (rel: string, line?: number): void => {
-    setPage(null);
-    void docsApi.openFile(rel).then(() => { void treeApi.reveal(rel); if (line) gotoLine(line); });
-  };
   const pageBody = (v: PageView): JSX.Element => (
     <PageBody
       page={v}
@@ -855,8 +850,8 @@ export default function App(): JSX.Element {
       renamingProp={renamingProp}
       collections={collectionsApi}
       executeCommand={commandsApi.executeCommand}
-      onLeavePage={() => setPage(null)}
-      onOpen={openFromPage}
+      onLeavePage={shell.showNote}
+      onOpen={openNote}
       onTickTask={toggleTask}
       onScheduleTask={scheduleTaskAt}
       onRescheduleTask={rescheduleTask}
@@ -867,7 +862,7 @@ export default function App(): JSX.Element {
 
   const healthError = workspaceApi.healthError;
   return (
-    <div className="app">
+    <div className="app" data-width={shell.width}>
       {/* Step 9 keyboard entry: hidden until focused, jumps past the rail
         and sidebar straight to the note surface. */}
       <a
@@ -875,18 +870,19 @@ export default function App(): JSX.Element {
         className="skip-link"
         onClick={(e) => {
           e.preventDefault();
-          document.getElementById("main-content")?.focus();
+          (document.querySelector<HTMLElement>(".main .cm-content") ?? document.getElementById("main-content"))?.focus();
         }}
-      >Skip to editor</a>
+      >{activeDoc && !cover ? "Go to the note" : "Go to the main area"}</a>
       {bridgeBanner}
       {!focusMode && (
         <TitleBar
           workspace={workspace}
-          platform={platform}
+          caption={caption}
+          shortcut={sc}
           onQuickOpen={() => commandsApi.executeCommand("quickOpen.open")}
           onNewNote={() => commandsApi.executeCommand("note.new")}
-          rightOpen={rightOpen}
-          onToggleRight={() => setRightOpen((v) => !v)}
+          panelOpen={shell.panelOpen}
+          onTogglePanel={panelFits && !cover ? toggleSidePanel : undefined}
           switcher={
             <WorkspaceSwitcher
               workspace={workspace}
@@ -898,9 +894,11 @@ export default function App(): JSX.Element {
               onClose={() => void workspaceApi.closeWorkspace()}
               onSaveAll={async () => {
                 const keys = Object.values(docsApi.layout.docs).filter((d) => d.dirty && !d.loadError).map((d) => d.key);
-                for (const k of keys) await docsApi.save(k);
-                return true;
+                const saved: boolean[] = [];
+                for (const k of keys) saved.push(await docsApi.save(k));
+                return !saved.includes(false);
               }}
+              noteCount={treeApi.allFiles.length}
               onDiscardAll={() => { for (const d of Object.values(docsApi.layout.docs)) if (d.dirty) docsApi.discardDraft(d.key); }}
             />
           }
@@ -908,11 +906,23 @@ export default function App(): JSX.Element {
       )}
       <div className="body">
         {!focusMode && settings.ribbonVisible && (
-          <ActivityRail view={view} page={page} platform={platform} onView={(v) => { if (v === "search") openSearch(); else { setView(v); setSidebarOpen(true); } }} onPage={(v) => { setSettingsOpen(false); setPage((cur) => (cur === v ? null : v)); }} onSettings={() => setSettingsOpen(true)} onShortcuts={() => setShortcutsOpen(true)} />
+          <ActivityRail
+            active={settingsOpen ? "settings" : page ?? view}
+            shortcut={sc}
+            onView={(v) => {
+              // Over the note, the button that opened the sidebar also closes it.
+              if (shell.sliding === "sidebar" && view === v && !cover) shell.closeSliding();
+              else if (v === "search") openSearch();
+              else { shell.showView(v); setSidebarOpen(true); }
+            }}
+            onPage={(v) => { if (page === v && !settingsOpen) shell.showNote(); else shell.showPage(v); }}
+            onSettings={shell.showSettings}
+          />
         )}
-        {!focusMode && sidebarOpen && (
+        {!focusMode && shell.sidebarOpen && (
           <Sidebar
             view={view}
+            sliding={shell.width === "narrow"}
             workspace={workspace}
             width={sidebarWidth}
             onWidth={setSidebarWidth}
@@ -934,12 +944,11 @@ export default function App(): JSX.Element {
             executeCommand={commandsApi.executeCommand}
             toast={toast}
             setMenu={setMenu}
-            setView={setView}
-            setSidebarOpen={setSidebarOpen}
+            showView={shell.showView}
+            onOpenNote={openNote}
             showFileMenu={showFileMenu}
             hoverFilePreview={hoverFilePreview}
             clearHover={clearHover}
-            gotoLine={gotoLine}
             importNoteFiles={importNoteFiles}
             importAttachmentFiles={importAttachmentFiles}
           />
@@ -954,10 +963,10 @@ export default function App(): JSX.Element {
           focusMode={focusMode}
           plainDocs={plainDocs}
           cover={settingsOpen
-            ? <SettingsDialog asPage settings={settings} onChange={setSettings} version={version} platform={platform} hotkeys={hotkeys} updatesEnabled={platform.capabilities.updates} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp} onClose={() => setSettingsOpen(false)} />
+            ? <SettingsDialog asPage settings={settings} onChange={setSettings} version={version} platform={platform} hotkeys={hotkeys} updatesEnabled={platform.capabilities.updates} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp} onClose={shell.closeSettings} />
             : page ? pageBody(page) : null}
           shortcut={sc}
-          onActivateTab={(k) => { setPage(null); setSettingsOpen(false); docsApi.activateDocKey(k); }}
+          onActivateTab={(k) => { shell.showNote(); docsApi.activateDocKey(k); }}
           onRefresh={() => refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, workspace)}
           onNewNote={commandsApi.newNote}
           requestCloseTab={requestCloseTab}
@@ -971,16 +980,17 @@ export default function App(): JSX.Element {
           clearHover={clearHover}
           toast={toast}
         />
-        {!focusMode && workspace && linkGraph && rightOpen && !page && !settingsOpen && (
+        {!focusMode && shell.sliding && <div className="shell-scrim" onMouseDown={(e) => { e.preventDefault(); shell.closeSliding(); }} />}
+        {!focusMode && linkGraph && shell.panelOpen && panelFits && !cover && (
           <SidePanel
-            doc={docsApi.activeTab && !isCanvasPath(docsApi.activeTab.relativePath)
-              ? { key: docsApi.activeTab.key, relativePath: docsApi.activeTab.relativePath, content: docsApi.activeTab.content } : null}
+            sliding={shell.width !== "wide"}
+            doc={{ key: activeDoc.key, relativePath: activeDoc.relativePath, content: activeDoc.content }}
             entries={linkGraph.entries}
             edges={linkGraph.edges}
             registry={propertyRegistry}
-            onClose={() => setRightOpen(false)}
-            onGotoLine={gotoLine}
-            onOpen={openLinkTarget}
+            onClose={() => { if (shell.sliding) shell.closeSliding(); else shell.setPanelOpen(false); }}
+            onGotoLine={(line) => { if (shell.sliding) shell.closeSliding("note"); gotoLine(line); }}
+            onOpen={(rel) => openNote(rel)}
             onCreate={(target) => docsApi.activeTab && void followLink(target, docsApi.activeTab.relativePath)}
             onLinkIt={(from, matched, target) => void linkMention(from, matched, target)}
             onEditContent={(key, content) => docsApi.onEdit(key, content)}
@@ -991,18 +1001,13 @@ export default function App(): JSX.Element {
       </div>
       {!focusMode && (
         <StatusBar
-          workspace={workspace}
-          words={docsApi.words}
-          line={docsApi.cursor.line}
-          col={docsApi.cursor.col}
           doc={docsApi.saveState}
-          savedAt={docsApi.activeTab?.savedAt ?? ""}
+          savedAt={activeDoc?.savedAt ?? ""}
           connection={healthError ? "disconnected" : workspace.connection}
-          fileCount={treeApi.allFiles.length}
           indexWarning={indexNotice}
           updateVersion={pendingUpdate}
           onReviewUpdate={() => void updatesApi.check(true)}
-          onOpenHistory={docsApi.activeTab ? () => void docsApi.openHistory(docsApi.activeTab!.key) : undefined}
+          note={activeDoc && !cover ? { words: docsApi.words, onHistory: () => void docsApi.openHistory(activeDoc.key) } : null}
         />
       )}
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
@@ -1014,10 +1019,10 @@ export default function App(): JSX.Element {
           commands={commandsApi.commands}
           recentCommands={commandsApi.recentCommands}
           tags={aggregateTags(phase3Entries ?? []).map((t) => ({ tag: t.tag, count: t.files }))}
-          onSearch={(q) => { setPage(null); setSettingsOpen(false); setView("search"); setSidebarOpen(true); searchApi.setQuery(q); }}
+          onSearch={runSearchQuery}
           onOpenTag={(tag) => runSearchQuery(`tag:${tag}`)}
           onAddTask={async (text, scheduled) => { await captureTask({ text, ...(scheduled ? { scheduled } : {}), target: "inbox" }); return true; }}
-          onOpenFile={(rel) => { commandsApi.remember("quickOpen.open"); void docsApi.openFile(rel).then(() => void treeApi.reveal(rel)); }}
+          onOpenFile={(rel) => { commandsApi.remember("quickOpen.open"); openNote(rel); }}
           onCreateFile={(name) => {
             commandsApi.remember("quickOpen.open");
             void (async () => {

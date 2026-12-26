@@ -149,12 +149,16 @@
   --sb: 248px;
   --rp: 300px;
   --rail: 48px;
+  --rail-btn: 40px;
   --titlebar-h: 40px;
   --statusbar-h: 26px;
   --tabstrip-h: 36px;
-  --sidebar-head-h: 40px;
+  --sidebar-head-h: 36px;
   --row-h: 28px;
   --indent: 14px;
+  --find-w: 380px;
+  --caption-end: 138px;
+  --caption-start: 78px;
   --control-h: 30px;
   --control-h-sm: 26px;
   --control-h-lg: 36px;

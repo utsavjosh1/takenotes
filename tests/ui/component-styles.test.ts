@@ -20,8 +20,8 @@ describe("M2 component styles", () => {
 
   it("only reference tokens that exist", () => {
     const defined = new Set([...tokens.matchAll(/(--[a-z0-9-]+):/g)].map((x) => x[1]));
-    // --d (tree depth) is set inline by TreeRow, not in CSS.
-    const local = new Set([...styles.matchAll(/(--[a-z0-9-]+):/g)].map((x) => x[1]).concat(["--d"]));
+    // --d (tree depth) is set inline by TreeRow, --app-zoom on the root by the app.
+    const local = new Set([...styles.matchAll(/(--[a-z0-9-]+):/g)].map((x) => x[1]).concat(["--d", "--app-zoom"]));
     const missing = new Set<string>();
     for (const x of styles.matchAll(/var\((--[a-z0-9-]+)/g)) {
       if (!defined.has(x[1]!) && !local.has(x[1]!)) missing.add(x[1]!);

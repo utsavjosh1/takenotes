@@ -126,8 +126,16 @@ export const canvasPalette = { 1: "#e45649", 2: "#d2842a", 3: "#b09a2a", 4: "#50
 
 /** Layout in px. `measure` is the writing column (plus 48px side padding). */
 export const layout = {
-  measure: 760, sb: 248, rp: 300, rail: 48, "titlebar-h": 40, "statusbar-h": 26, "tabstrip-h": 36, "sidebar-head-h": 40, "row-h": 28, indent: 14,
+  measure: 760, sb: 248, rp: 300, rail: 48, "rail-btn": 40, "titlebar-h": 40, "statusbar-h": 26, "tabstrip-h": 36, "sidebar-head-h": 36, "row-h": 28, indent: 14,
+  "find-w": 380,
+  /** Kept clear for the window buttons: Windows on the right, macOS on the left. */
+  "caption-end": 138, "caption-start": 78,
 } as const;
+
+/** Window widths, in CSS px after zoom. From `wide` up everything sits side by
+ * side. Below it the side panel slides over the note; below `medium` the
+ * sidebar does too. */
+export const shellWidths = { wide: 1200, medium: 900 } as const;
 
 /** Control heights: 30 default on desktop, 36 "large", 44 on touch and in mobile. */
 export const controlHeight = { default: 30, sm: 26, lg: 36, touch: 44, icon: 28 } as const;

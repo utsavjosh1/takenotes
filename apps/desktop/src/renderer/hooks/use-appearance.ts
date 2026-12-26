@@ -33,6 +33,8 @@ export function useAppearance({ settings, setSettings, sidebarWidth, activeTabPa
     // browser mode). Native menu zoom roles compound on top of this — a
     // known wart unified in slice 6c (single zoom path).
     root.setProperty("zoom", String(clampZoom(settings.zoomLevel)));
+    // For the few sizes set by the system, which do not grow with the zoom.
+    root.setProperty("--app-zoom", String(clampZoom(settings.zoomLevel)));
     // Tab title bar: the OS window/taskbar names the active note, falling
     // back to the workspace and then the app name. Never a file path.
     document.title = activeTabPath
