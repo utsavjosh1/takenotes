@@ -43,7 +43,7 @@ export function useSearch(
   const [searchQuery, setSearchQuery] = useState("");
   const [notes, setNotes] = useState<NoteHits[]>([]);
   const [matchCase, setMatchCase] = useState(false);
-  const [context, setContext] = useState(1);
+  const [context, setContext] = useState(0);
   const runId = useRef(0);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);

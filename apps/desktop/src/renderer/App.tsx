@@ -12,7 +12,7 @@ import type { PageView } from "./components/pages";
 import { layout } from "@takenotes/ui";
 import { captionSide } from "./shell-layout";
 import { useShell } from "./hooks/use-shell";
-import { TitleBar, ActivityRail, StatusBar, type SidebarView } from "./components/chrome";
+import { TitleBar, ActivityRail, StatusBar } from "./components/chrome";
 import { buildWorkspaceIndex, syncFileIndex, workspaceIndex } from "./index/workspace-index";
 import { resolveCreateTarget } from "@takenotes/core/explorer/sort";
 import { closeWorkspaceFlow, followUnresolvedLinkFlow, linkMentionFlow, openWorkspaceFlow, refreshWorkspaceFlow, resolveWikilinkTarget } from "./workspace-flows";
@@ -45,7 +45,7 @@ import { UpdateDialog } from "./components/update-dialog";
 import { HistoryDialog } from "./components/history-dialog";
 import { useRenamePreview } from "./stores/rename-preview";
 import { CompareDialog, RenamePreviewDialog } from "./components/trust-ui";
-import { buildFileMenu, buildTabMenu, type MenuOps } from "./components/menus";
+import { buildFileMenu, buildSidebarMenu, buildTabMenu, type MenuOps } from "./components/menus";
 import { getBridge } from "./bridge";
 import { createNoteWith } from "./note-copy";
 import { isWslKind } from "@takenotes/platform/filesystem";
@@ -103,21 +103,6 @@ export default function App(): JSX.Element {
   // The window keeps the frame it started with until the next launch.
   const [frameAtLaunch] = useState(settings.frameStyle);
   const caption = platform.bridgeMissing ? "none" : captionSide(platform.platform, frameAtLaunch);
-  // Per-pane collapse (Step 2 shell seam): one flag per left pane, persisted.
-  const [paneCollapsed, setPaneCollapsed] = useState<Record<SidebarView, boolean>>(() => {
-    try {
-      return { files: false, search: false, favorites: false, ...JSON.parse(localStorage.getItem("takenotes.paneCollapsed") ?? "{}") };
-    } catch {
-      return { files: false, search: false, favorites: false };
-    }
-  });
-  const togglePaneCollapse = useCallback((v: SidebarView) => {
-    setPaneCollapsed((p) => {
-      const next = { ...p, [v]: !p[v] };
-      try { localStorage.setItem("takenotes.paneCollapsed", JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
   const [palette, setPalette] = useState<{ initialQuery: string } | null>(null);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -507,6 +492,11 @@ export default function App(): JSX.Element {
     }));
   }, [workspaceApi.workspace, platform, menuOps]);
 
+  const showSidebarMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu(buildSidebarMenu(e, { shortcut: sc, ops: menuOps }));
+  }, [menuOps]);
+
   const showTabMenu = useCallback((key: string, e: React.MouseEvent) => {
     e.preventDefault();
     setMenu(buildTabMenu(e, key, docsApi.layout, { shortcut: sc, ops: menuOps }));
@@ -573,6 +563,9 @@ export default function App(): JSX.Element {
   }, [updatesApi.dialog]);
   const activeDocKey = docsApi.layout.activeKey;
   useEffect(() => { shell.showNote(); shell.closeSliding("note"); }, [activeDocKey]);
+  // Whatever opened a note, the file list opens its folder and shows its row.
+  const activePath = docsApi.activeTab?.relativePath;
+  useEffect(() => { if (activePath && !treeApi.sidebarLoading) void treeApi.reveal(activePath); }, [activePath, treeApi.sidebarLoading]);
   const activeIndexEntry = useMemo(() => {
     const rel = docsApi.activeTab?.relativePath;
     if (!workspace || !rel) return null;
@@ -938,8 +931,7 @@ export default function App(): JSX.Element {
             favDirsLower={favDirsLower}
             searchFocus={searchFocus}
             onSearchFocused={() => setSearchFocus(false)}
-            collapsed={paneCollapsed}
-            onToggleCollapse={togglePaneCollapse}
+            onReadAgain={refreshWorkspace}
             shortcut={sc}
             executeCommand={commandsApi.executeCommand}
             toast={toast}
@@ -947,6 +939,7 @@ export default function App(): JSX.Element {
             showView={shell.showView}
             onOpenNote={openNote}
             showFileMenu={showFileMenu}
+            showSidebarMenu={showSidebarMenu}
             hoverFilePreview={hoverFilePreview}
             clearHover={clearHover}
             importNoteFiles={importNoteFiles}

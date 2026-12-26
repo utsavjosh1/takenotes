@@ -71,17 +71,20 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       // menu stay universal fallbacks on every OS (§44, §155).
       const isMacTree = platform.platform === "macos";
       const sel = tree.selectedEntry;
+      // Deleting needs the keyboard to be in the file list. Anywhere else the
+      // same key means something else, and no note may go because of it.
+      const inTree = (e.target as HTMLElement | null)?.closest?.('[role="tree"]') != null;
       if (!isMacTree && e.key === "F2" && sel && !inField(e.target)) {
         e.preventDefault();
         tree.beginRename(sel.relativePath);
         return;
       }
-      if (!isMacTree && e.key === "Delete" && sel && !inField(e.target)) {
+      if (!isMacTree && e.key === "Delete" && sel && inTree && !inField(e.target)) {
         e.preventDefault();
         void tree.removeEntry(sel);
         return;
       }
-      if (isMacTree && e.metaKey && e.key === "Backspace" && sel && !inField(e.target)) {
+      if (isMacTree && e.metaKey && e.key === "Backspace" && sel && inTree && !inField(e.target)) {
         e.preventDefault();
         void tree.removeEntry(sel);
       }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ancestorsOf,
+  findByFirstLetters,
+  nameProblem,
   parseExplorerSort,
   resolveCreateTarget,
+  shownName,
   sortEntries,
+  typedFileName,
   uniqueCopyName,
 } from "@takenotes/core/explorer/sort";
 
@@ -52,5 +56,29 @@ describe("step2 explorer", () => {
     expect(resolveCreateTarget("../escape", "")).toMatchObject({ ok: false });
     expect(resolveCreateTarget("a/b:c", "")).toMatchObject({ ok: false });
     expect(resolveCreateTarget("CON", "")).toMatchObject({ ok: false });
+  });
+
+  it("keeps the hidden ending when a note is renamed", () => {
+    expect(shownName("Plan v1.2.md")).toBe("Plan v1.2");
+    expect(typedFileName("Plan.md", " Plan v1.2 ")).toBe("Plan v1.2.md");
+    expect(typedFileName("Plan.md", "Plan.txt")).toBe("Plan.txt");
+    expect(typedFileName("Map.canvas", "Board")).toBe("Board.canvas");
+    expect(typedFileName("photo.png", "face.png")).toBe("face.png");
+  });
+
+  it("says what is wrong with a name", () => {
+    expect(nameProblem("Good name")).toBeNull();
+    expect(nameProblem("  ")).toBe("Enter a name.");
+    for (const bad of ["a/b", "a:b", "what?", "end.", "con", "LPT1.md"]) expect(nameProblem(bad)).not.toBeNull();
+  });
+
+  it("jumps to a row by its first letters", () => {
+    const names = ["Archive", "Notes", "Next", "Zed", "apple"];
+    expect(findByFirstLetters(names, 0, "n")).toBe(1);
+    expect(findByFirstLetters(names, 1, "n")).toBe(2);
+    expect(findByFirstLetters(names, 2, "n")).toBe(1);
+    expect(findByFirstLetters(names, 1, "ne")).toBe(2);
+    expect(findByFirstLetters(names, 3, "a")).toBe(4);
+    expect(findByFirstLetters(names, 0, "q")).toBe(-1);
   });
 });
