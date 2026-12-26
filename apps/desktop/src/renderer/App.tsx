@@ -18,7 +18,7 @@ import { resolveCreateTarget, shownName } from "@takenotes/core/explorer/sort";
 import { closeWorkspaceFlow, followUnresolvedLinkFlow, linkMentionFlow, openWorkspaceFlow, refreshWorkspaceFlow, resolveWikilinkTarget } from "./workspace-flows";
 import { sessionOf } from "./panes";
 import { indexedEntryToQuickOpenItem } from "@takenotes/core/commands/palette";
-import { PreviewCard } from "./components/outline";
+import { PreviewCard } from "./components/preview-card";
 import { SidePanel } from "./components/side-panel";
 import { ShortcutsDialog } from "./components/shortcuts-dialog";
 import { aggregateTags } from "@takenotes/core/tags/tree";
@@ -36,7 +36,6 @@ import { TaskDialog } from "./components/task-dialog";
 import { isCanvasPath } from "./components/canvas";
 import { loadPropertyRegistry } from "./index/property-registry";
 import { renamePropertyKey } from "@takenotes/core/properties/summary";
-import { collectTodayTasks } from "@takenotes/core/productivity/today";
 import { dailyNotePath } from "@takenotes/core/productivity/daily";
 import { templateDate } from "@takenotes/core/productivity/templates";
 import { SettingsDialog } from "./components/settings";
@@ -433,8 +432,8 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener("takenotes:open-task-dialog", onOpen);
   }, [workspaceApi.workspace]);
 
-  const { captureTask, rescheduleTask, scheduleTaskAt, toggleTask } = useTaskWrites({
-    workspace, docsApi, treeApi, searchApi, settings, todayKey, toast, bumpIndex,
+  const { captureTask, rescheduleTask, planTask, toggleTask } = useTaskWrites({
+    workspace, docsApi, treeApi, searchApi, settings, toast, bumpIndex,
     remember: commandsApi.remember, closeTaskDialog: () => setTaskDialogOpen(false),
   });
 
@@ -520,43 +519,18 @@ export default function App(): JSX.Element {
     [workspace?.workspaceId, indexVersion],
   );
 
-  // Today pane (productivity step 3): overdue + due-today + scheduled-today
-  // derived from the document index, memoised on the index version so every
-  // mutation (typing, capture, drag) refreshes it. No database anywhere.
-  // Daily-note existence + recent files ride the same memo (ADR-0011
-  // aggregate: tasks, Daily state, recents — recents refresh as files open).
-  // todayKey ticks at local midnight so the pane rolls over without reload.
-  const todayGroups = useMemo(() => {
-    if (!workspace) return null;
-    try {
-      const today = todayKey;
-      const entries = workspaceIndex.list(workspace.workspaceId);
-      const known = new Set(entries.map((e) => e.relativePath));
-      const dailyPath = dailyNotePath(today);
-      return {
-        today,
-        groups: collectTodayTasks(entries, today),
-        daily: { relativePath: dailyPath, exists: known.has(dailyPath) },
-        recents: recents.recents.filter((r) => known.has(r)).slice(0, 5),
-      };
-    } catch {
-      return null;
-    }
-  }, [workspace?.workspaceId, indexVersion, recents.recents, todayKey]);
-
-  // Right-sidebar link panes (Step 4): derived from the typed edge table +
-  // entries, memoised on the index version so every mutation refreshes them.
+  // Everything the pages show is read from the document index, again each time
+  // it changes. `todayKey` ticks at local midnight, so Today rolls over.
   const linkGraph = useMemo(() => {
     if (!workspace) return null;
     return { edges: workspaceIndex.edges(workspace.workspaceId), entries: workspaceIndex.list(workspace.workspaceId) };
   }, [workspace?.workspaceId, indexVersion]);
-
-  // Phase 3 panes (Step 6): tags / properties / collections read the same
-  // parse-once index, memoised on the index version like every other pane.
-  const phase3Entries = useMemo(
-    () => (workspace ? workspaceIndex.list(workspace.workspaceId) : null),
-    [workspace?.workspaceId, indexVersion],
-  );
+  const phase3Entries = linkGraph?.entries ?? null;
+  const dailyPath = dailyNotePath(todayKey);
+  const { daily, recentNotes } = useMemo(() => {
+    const known = new Set((phase3Entries ?? []).map((e) => e.relativePath));
+    return { daily: { relativePath: dailyPath, exists: known.has(dailyPath) }, recentNotes: recents.recents.filter((r) => known.has(r)).slice(0, 5) };
+  }, [phase3Entries, dailyPath, recents.recents]);
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const f of treeApi.allFiles) {
@@ -579,11 +553,6 @@ export default function App(): JSX.Element {
   // Whatever opened a note, the file list opens its folder and shows its row.
   const activePath = docsApi.activeTab?.relativePath;
   useEffect(() => { if (activePath && !treeApi.sidebarLoading) void treeApi.reveal(activePath); }, [activePath, treeApi.sidebarLoading]);
-  const activeIndexEntry = useMemo(() => {
-    const rel = docsApi.activeTab?.relativePath;
-    if (!workspace || !rel) return null;
-    return workspaceIndex.get(workspace.workspaceId, rel) ?? null;
-  }, [workspace?.workspaceId, docsApi.activeTab?.relativePath, indexVersion]);
   const propertyRegistry = useMemo(
     () => (workspace ? loadPropertyRegistry(undefined, workspace.workspaceId) : {}),
     [workspace?.workspaceId],
@@ -630,8 +599,8 @@ export default function App(): JSX.Element {
       }
       bumpIndex();
       toast(skipped > 0
-        ? `Renamed ${oldName} → ${newName} in ${renamed} note${renamed === 1 ? "" : "s"} (${skipped} skipped).`
-        : `Renamed ${oldName} → ${newName} in ${renamed} note${renamed === 1 ? "" : "s"}.`);
+        ? `Renamed “${oldName}” to “${newName}” in ${renamed} note${renamed === 1 ? "" : "s"} (${skipped} skipped).`
+        : `Renamed “${oldName}” to “${newName}” in ${renamed} note${renamed === 1 ? "" : "s"}.`);
     } finally {
       setRenamingProp(false);
     }
@@ -846,12 +815,11 @@ export default function App(): JSX.Element {
   const pageBody = (v: PageView): JSX.Element => (
     <PageBody
       page={v}
-      entries={phase3Entries}
       linkGraph={linkGraph}
-      todayGroups={todayGroups}
-      todayKey={todayKey}
+      today={todayKey}
+      daily={daily}
+      recents={recentNotes}
       activePath={docsApi.activeTab?.relativePath ?? null}
-      activeEntry={activeIndexEntry}
       propertyRegistry={propertyRegistry}
       renamingProp={renamingProp}
       collections={collectionsApi}
@@ -859,8 +827,8 @@ export default function App(): JSX.Element {
       onLeavePage={shell.showNote}
       onOpen={openNote}
       onTickTask={toggleTask}
-      onScheduleTask={scheduleTaskAt}
-      onRescheduleTask={rescheduleTask}
+      onPlanTask={planTask}
+      onMoveTask={rescheduleTask}
       onRenameProperty={renamePropertyEverywhere}
       runSearch={runSearchQuery}
     />
@@ -1017,7 +985,7 @@ export default function App(): JSX.Element {
           indexWarning={indexNotice}
           updateVersion={pendingUpdate}
           onReviewUpdate={() => void updatesApi.check(true)}
-          note={activeDoc && !cover ? { words: docsApi.words, onHistory: () => void docsApi.openHistory(activeDoc.key) } : null}
+          note={activeDoc && !cover ? { words: isCanvasPath(activeDoc.relativePath) ? null : docsApi.words, onHistory: () => void docsApi.openHistory(activeDoc.key) } : null}
         />
       )}
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}

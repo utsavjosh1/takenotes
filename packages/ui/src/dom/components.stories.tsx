@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ART_NAMES, Art, Badge, Button, Card, Checkbox, Chip, DataTable, EmptyState, ICON_NAMES, Icon, IconButton,
-  Input, Kbd, Pill, Progress, Select, Skeleton, Stepper, Switch, Textarea, TextField,
+  Input, Kbd, Pill, Progress, Segment, Select, Skeleton, Stepper, Switch, Textarea, TextField,
 } from "./index";
 
 const meta: Meta = { title: "Foundation" };
@@ -48,6 +48,12 @@ export const Toggles: Story = { render: () => <>
     <Checkbox aria-label="Task done" defaultChecked />
   </Block>
 </> };
+
+const SegmentDemo = () => {
+  const [v, setV] = useState("week");
+  return <Segment label="Show" value={v} onChange={setV} options={[{ id: "day", label: "Day" }, { id: "week", label: "Week" }, { id: "month", label: "Month" }]} />;
+};
+export const Segments: Story = { render: () => <Block label="One of a few"><SegmentDemo /></Block> };
 
 export const Labels: Story = { render: () => <>
   <Block label="Chip"><Chip>Neutral</Chip><Chip tone="due">Due today</Chip><Chip tone="planned">Planned Fri</Chip><Chip tone="priority">High</Chip><Chip tone="success">Done</Chip></Block>

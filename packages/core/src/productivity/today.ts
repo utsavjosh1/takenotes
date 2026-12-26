@@ -16,6 +16,8 @@ export type TodayTaskItem = {
   description: string;
   due?: string;
   scheduled?: string;
+  /** Ticked, and only here because the caller asked to keep it. */
+  completed?: true;
 };
 
 export type TodayGroups = {
@@ -36,19 +38,27 @@ function byScheduledThenPath(a: TodayTaskItem, b: TodayTaskItem): number {
   return a.line - b.line;
 }
 
-/** Group incomplete tasks around `today` (`YYYY-MM-DD`). Throws on a bad date. */
-export function collectTodayTasks(entries: DocumentIndexEntry[], today: string): TodayGroups {
+/** Names one task for as long as its note does not change above it. */
+export function taskKey(t: { relativePath: string; line: number; description: string }): string {
+  return `${t.relativePath}:${t.line}:${t.description}`;
+}
+
+/** Group incomplete tasks around `today` (`YYYY-MM-DD`). Throws on a bad date.
+ * A ticked task stays in its place when its `taskKey` is in `keep`, so a tick
+ * made by mistake can be taken back on the spot. */
+export function collectTodayTasks(entries: DocumentIndexEntry[], today: string, keep?: ReadonlySet<string>): TodayGroups {
   if (!assertDailyDate(today)) throw new Error("Today must be YYYY-MM-DD.");
   const groups: TodayGroups = { overdue: [], dueToday: [], scheduledToday: [] };
   for (const entry of entries) {
     for (const task of entry.tasks) {
-      if (task.completed) continue;
+      if (task.completed && !keep?.has(taskKey({ relativePath: entry.relativePath, line: task.line, description: task.description }))) continue;
       const item: TodayTaskItem = {
         relativePath: entry.relativePath,
         line: task.line,
         description: task.description,
         ...(task.due === undefined ? {} : { due: task.due }),
         ...(task.scheduled === undefined ? {} : { scheduled: task.scheduled }),
+        ...(task.completed ? { completed: true as const } : {}),
       };
       if (task.due !== undefined) {
         if (task.due < today) groups.overdue.push(item);
@@ -63,4 +73,12 @@ export function collectTodayTasks(entries: DocumentIndexEntry[], today: string):
   groups.dueToday.sort(byDueThenPath);
   groups.scheduledToday.sort(byScheduledThenPath);
   return groups;
+}
+
+/** The same groups with every task in one place only: planned for today wins
+ * over its due date. */
+export function withoutRepeats(groups: TodayGroups): TodayGroups {
+  const planned = new Set(groups.scheduledToday.map(taskKey));
+  const rest = (list: TodayTaskItem[]): TodayTaskItem[] => list.filter((t) => !planned.has(taskKey(t)));
+  return { overdue: rest(groups.overdue), dueToday: rest(groups.dueToday), scheduledToday: groups.scheduledToday };
 }

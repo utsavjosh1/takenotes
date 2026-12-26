@@ -214,6 +214,54 @@ export function rewriteScheduledHour(line: string, date: string, hour: number): 
     : `${line.replace(/\s+$/, "")} @scheduled(${value})`;
 }
 
+/** Set `@scheduled` to `date` with no time of day. Only that token changes. */
+export function rewriteScheduledDay(line: string, date: string): string {
+  const moved = rewriteScheduledToken(line, date);
+  return moved.replace(SCHEDULED_TOKEN_RE, `@scheduled(${date})`);
+}
+
+export type TimedPlace = {
+  /** Minutes after midnight. */
+  from: number;
+  minutes: number;
+  /** Side by side when times overlap: column `column` of `columns`. */
+  column: number;
+  columns: number;
+};
+
+const minuteOf = (value: string): number => Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
+
+/** Where each timed item of one day goes. A task takes half an hour, and an
+ * event without a usable end takes an hour. Same order as the input. */
+export function placeTimed(items: { start: string; end?: string; task?: boolean }[]): TimedPlace[] {
+  const spans = items.map((it, i) => {
+    const from = minuteOf(it.start);
+    const sameDay = it.end !== undefined && it.end.length > 10 && it.end.slice(0, 10) === it.start.slice(0, 10);
+    const till = sameDay ? minuteOf(it.end!) : 0;
+    // Ends on a later day: it fills the rest of this one.
+    const rest = it.end !== undefined && it.end.slice(0, 10) > it.start.slice(0, 10) ? 24 * 60 - from : 60;
+    return { i, from, minutes: Math.max(30, it.task ? 30 : till > from ? till - from : rest) };
+  }).sort((a, b) => a.from - b.from || b.minutes - a.minutes || a.i - b.i);
+  const out = new Array<TimedPlace>(items.length);
+  let group: { i: number; column: number }[] = [];
+  let ends: number[] = [];
+  const close = (): void => {
+    for (const g of group) out[g.i]!.columns = ends.length;
+    group = [];
+    ends = [];
+  };
+  for (const s of spans) {
+    if (group.length > 0 && ends.every((e) => e <= s.from)) close();
+    let column = ends.findIndex((e) => e <= s.from);
+    if (column < 0) column = ends.length;
+    ends[column] = s.from + s.minutes;
+    group.push({ i: s.i, column });
+    out[s.i] = { from: s.from, minutes: s.minutes, column, columns: 1 };
+  }
+  close();
+  return out;
+}
+
 /** Remove the `@scheduled` token (and the space before it). `@due` stays. */
 export function removeScheduledToken(line: string): string {
   return line.replace(/\s*@scheduled\([^)]*\)/g, "");

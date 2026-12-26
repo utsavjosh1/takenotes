@@ -116,19 +116,22 @@ describe("keyboard wiring", () => {
     expect(source).toMatch(/e\.key === "Backspace" && sel && inTree/);
   });
 
-  it("tags rows rove across tree and flat modes", () => {
-    const source = rendererSource(join("components", "tags.tsx"));
-    expect(source).toContain("moveRovingIndex");
-    expect(source).toContain("data-tag-idx");
-    expect(source).toContain("tabIndex={i === at ? 0 : -1}");
+  it("Tags, Collections and Details are one Tab stop per list", () => {
+    const list = rendererSource(join("hooks", "use-roving-list.ts"));
+    expect(list).toContain("moveRovingIndex");
+    expect(list).toContain("tabIndex: i === at ? 0 : -1");
+    expect(rendererSource(join("components", "split-page.tsx"))).toContain("{...item(i)}");
+    for (const page of ["tags.tsx", "collections.tsx", "properties-view.tsx"]) {
+      expect(rendererSource(join("components", page))).toContain("<SplitPage");
+    }
   });
 
-  it("properties sections rove with rename-input guard", () => {
-    const source = rendererSource(join("components", "properties-view.tsx"));
-    expect(source).toContain("moveRovingIndex");
-    expect(source).toContain("data-prop-idx");
-    expect(source).toContain("data-allprop-idx");
-    expect(source).toContain('tagName === "INPUT"');
+  it("the graph and the canvas are one Tab stop, with arrows inside", () => {
+    for (const [file, stop] of [["graph.tsx", "tabIndex={i === at ? 0 : -1}"], ["canvas.tsx", "stop={i === at}"]] as const) {
+      const source = rendererSource(join("components", file));
+      expect(source).toContain("nearestTowards(");
+      expect(source).toContain(stop);
+    }
   });
 
   it("skip link targets a labelled main region", () => {

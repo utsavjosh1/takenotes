@@ -1,213 +1,207 @@
-/**
- * Step 7 Graph pane (Phase 4b): read-only global + local graph over the
- * typed edge table. Presentation only — `packages/core/graph/model`
- * owns nodes/links/filter/groups/BFS/layout. Deterministic circle
- * layout (no force simulation in MVP); pan/zoom via SVG transform.
- *
- * Deferred (documented, not faked): force physics, text-fade/thickness
- * sliders, tag nodes + tags toggle, time-lapse. Nodes are notes;
- * ghosts/attachments appear only under their opt-in toggles.
- */
-import { Checkbox, Input, Skeleton } from "@takenotes/ui/dom";
-import { useMemo, useState, type JSX } from "react";
+/** The Graph page: notes as dots, links as lines. `core/graph/model` decides
+ * what is on it and where; this only draws it. */
+import { useDeferredValue, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { Button, Checkbox, EmptyState, IconButton, Input, Popover, Segment } from "@takenotes/ui/dom";
 import {
-  buildGraph,
-  colorGroups,
-  filterGraph,
-  layoutCircle,
-  localSubgraph,
-  MAX_GRAPH_DEPTH,
+  buildGraph, colorGroups, filterGraph, layoutSpread, localSubgraph, MAX_GRAPH_DEPTH, type GraphModel, type GraphNode,
 } from "@takenotes/core/graph/model";
 import type { DocumentIndexEntry } from "@takenotes/core/index/document";
 import type { Edge } from "@takenotes/core/index/edges";
+import { usePageMemory } from "../hooks/use-page-memory";
+import { nearestTowards, usePanZoom } from "../hooks/use-pan-zoom";
+import { Icon } from "./icons";
+import { noteName } from "./types";
+import { ZoomControl } from "./zoom-control";
 
-/** Group categorical colors. Token refs (not hex): groups must follow light/dark themes.
- * Stored as `var()` strings — they flow into inline `style` (which resolves vars),
- * never into SVG presentation attributes (which do not). */
-const GROUP_COLORS = [
-  "var(--graph-1)",
-  "var(--graph-2)",
-  "var(--graph-3)",
-  "var(--graph-4)",
-  "var(--graph-5)",
-  "var(--graph-6)",
-];
+/** Theme colours for groups, as `var()`: they only work in inline `style`. */
+const GROUP_COLORS = ["var(--graph-1)", "var(--graph-2)", "var(--graph-3)", "var(--graph-4)", "var(--graph-5)", "var(--graph-6)"];
+const isNote = (n: GraphNode): boolean => n.ghost !== true && n.attachment !== true;
+const nameOf = (n: GraphNode): string => (isNote(n) ? noteName(n.id) : n.label);
+const many = (n: number, one: string): string => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
 
-type T = { x: number; y: number; k: number };
+const radius = (n: GraphNode): number => 5 + Math.min(n.inDegree, 8) * 1.25;
 
-export function GraphPane({
-  entries,
-  edges,
-  activePath,
-  onOpen,
-}: {
-  entries: DocumentIndexEntry[] | null;
-  edges: Edge[] | null;
+/** Notes whose name fits without covering a dot or another name. The open note
+ * comes first, then the most linked ones; zooming in makes room for more. */
+function namesThatFit(model: GraphModel, pos: Map<string, { x: number; y: number }>, k: number, open: string | null): Set<string> {
+  const taken = model.nodes.map((n) => {
+    const p = pos.get(n.id)!;
+    const r = radius(n) * k;
+    return { id: n.id, l: p.x * k - r, r: p.x * k + r, t: p.y * k - r, b: p.y * k + r };
+  });
+  const fit = new Set<string>();
+  const inOrder = [...model.nodes].sort((a, b) => Number(b.id === open) - Number(a.id === open) || b.degree - a.degree);
+  for (const n of inOrder) {
+    const p = pos.get(n.id)!;
+    const half = Math.min(nameOf(n).length, 24) * 3.5;
+    const top = p.y * k + radius(n) * k + 2;
+    const box = { id: n.id, l: p.x * k - half, r: p.x * k + half, t: top, b: top + 16 };
+    if (taken.some((o) => o.id !== n.id && o.l < box.r && box.l < o.r && o.t < box.b && box.t < o.b)) continue;
+    fit.add(n.id);
+    taken.push(box);
+  }
+  return fit;
+}
+
+export function GraphPage({ entries, edges, activePath, onOpen }: {
+  entries: DocumentIndexEntry[];
+  edges: Edge[];
   activePath: string | null;
   onOpen: (rel: string) => void;
 }): JSX.Element {
-  const [mode, setMode] = useState<"global" | "local">("global");
-  const [query, setQuery] = useState("");
-  const [showOrphans, setShowOrphans] = useState(true);
-  const [includeUnresolved, setIncludeUnresolved] = useState(false);
-  const [includeAttachments, setIncludeAttachments] = useState(false);
-  const [depth, setDepth] = useState(1);
-  const [groupQuery, setGroupQuery] = useState("");
-  const [groups, setGroups] = useState<Array<{ query: string; color: string }>>([]);
-  const [hover, setHover] = useState<string | null>(null);
-  const [t, setT] = useState<T>({ x: 0, y: 0, k: 1 });
+  const [scope, setScope] = usePageMemory<"all" | "one">("graph.scope", "all");
+  const [query, setQuery] = usePageMemory("graph.query", "");
+  const [lonely, setLonely] = usePageMemory("graph.lonely", true);
+  const [missing, setMissing] = usePageMemory("graph.missing", false);
+  const [files, setFiles] = usePageMemory("graph.files", false);
+  const [depth, setDepth] = usePageMemory("graph.depth", 1);
+  const [groups, setGroups] = usePageMemory<{ query: string; color: string }[]>("graph.groups", []);
+  const [options, setOptions] = useState<DOMRect | null>(null);
+  const [hand, setHand] = useState<string | null>(null);
+  const [focused, setFocused] = useState(0);
+  const drawn = useRef<SVGGElement>(null);
+  const asked = useDeferredValue(query);
 
-  const base = useMemo(
-    () => buildGraph(entries ?? [], edges ?? [], { includeUnresolved, includeAttachments }),
-    [entries, edges, includeUnresolved, includeAttachments],
-  );
-  const filtered = useMemo(
-    () => filterGraph(base, entries ?? [], { query: query.trim() ? query : undefined, showOrphans }),
-    [base, entries, query, showOrphans],
-  );
+  const base = useMemo(() => buildGraph(entries, edges, { includeUnresolved: missing, includeAttachments: files }), [entries, edges, missing, files]);
+  const filtered = useMemo(() => filterGraph(base, entries, { ...(asked.trim() ? { query: asked } : {}), showOrphans: lonely }), [base, entries, asked, lonely]);
   const model = useMemo(() => {
     if (!filtered.ok) return base;
-    if (mode === "local" && activePath) return localSubgraph(filtered.model, activePath, depth);
-    return filtered.ok ? filtered.model : base;
-  }, [filtered, base, mode, activePath, depth]);
+    if (scope === "all") return filtered.model;
+    return activePath ? localSubgraph(filtered.model, activePath, depth) : { nodes: [], links: [] };
+  }, [filtered, base, scope, activePath, depth]);
+  const colors = useMemo(() => colorGroups(entries, groups), [entries, groups]);
+  const pos = useMemo(() => layoutSpread(model), [model]);
+  const box = useMemo(() => {
+    const at = [...pos.values()];
+    if (at.length === 0) return null;
+    const x = Math.min(...at.map((p) => p.x));
+    const y = Math.min(...at.map((p) => p.y));
+    return { x, y, w: Math.max(...at.map((p) => p.x)) - x, h: Math.max(...at.map((p) => p.y)) - y };
+  }, [pos]);
+  const pan = usePanZoom(box, { maxFit: 1.4, margin: 72 });
+  const { view } = pan;
 
-  const colors = useMemo(() => colorGroups(entries ?? [], groups), [entries, groups]);
-  const pos = useMemo(() => layoutCircle(model), [model]);
-
-  const neighbours = useMemo(() => {
-    if (!hover) return null;
-    const s = new Set<string>([hover]);
+  const names = useMemo(() => namesThatFit(model, pos, view.k, activePath), [model, pos, view.k, activePath]);
+  const near = useMemo(() => {
+    if (hand === null) return null;
+    const s = new Set([hand]);
     for (const l of model.links) {
-      if (l.source === hover) s.add(l.target);
-      else if (l.target === hover) s.add(l.source);
+      if (l.source === hand) s.add(l.target);
+      else if (l.target === hand) s.add(l.source);
     }
     return s;
-  }, [hover, model]);
+  }, [hand, model]);
 
-  if (!entries || !edges) {
-    return (
-      <div className="pane-placeholder">
-        <p className="panel-title">Graph</p>
-        <Skeleton label="Loading the graph" />
-      </div>
-    );
-  }
+  const at = Math.min(focused, Math.max(0, model.nodes.length - 1));
+  const onKeyDown = (e: KeyboardEvent): void => {
+    const n = model.nodes[at];
+    if (e.key === "Enter" && n && isNote(n)) { e.preventDefault(); onOpen(n.id); return; }
+    const next = nearestTowards(model.nodes.map((m) => pos.get(m.id)!), at, e.key);
+    if (next === null) { if (e.key.startsWith("Arrow")) e.preventDefault(); return; }
+    e.preventDefault();
+    setFocused(next);
+    const p = pos.get(model.nodes[next]!.id)!;
+    pan.reveal(p.x, p.y);
+    drawn.current?.querySelector<SVGGElement>(`[data-node="${next}"]`)?.focus({ preventScroll: true });
+  };
 
-  const resetView = (): void => setT({ x: 0, y: 0, k: 1 });
-  const zoom = (f: number): void => setT((p) => ({ ...p, k: Math.max(0.2, Math.min(4, p.k * f)) }));
-
+  const noNote = scope === "one" && !activePath;
+  const notes = model.nodes.filter(isNote).length;
   return (
-    <div className="graph-pane">
-      <div className="pane-toolbar" role="toolbar" aria-label="Graph mode">
-        <div className="seg" role="group" aria-label="Graph scope">
-          <button className={mode === "global" ? "active" : ""} onClick={() => setMode("global")}>Global</button>
-          <button className={mode === "local" ? "active" : ""} onClick={() => setMode("local")}>Local</button>
+    <section className="page page--wide" aria-label="Graph">
+      <header className="page-h">
+        <h1>Graph</h1>
+        <span className="page-note" role="status">{many(notes, "note")}, {many(model.links.length, "link")}</span>
+        <div className="page-a">
+          <Input type="search" className="graph-filter" aria-label="Filter notes" placeholder="Filter notes…" value={query} invalid={!filtered.ok}
+            onChange={(e) => setQuery(e.target.value)} />
+          <Segment label="Which notes" value={scope} onChange={setScope} options={[{ id: "all", label: "All notes" }, { id: "one", label: "This note" }]} />
+          <IconButton label="What to show" aria-haspopup="dialog" aria-expanded={options !== null} onClick={(e) => setOptions(e.currentTarget.getBoundingClientRect())}><Icon name="sliders" /></IconButton>
         </div>
-        {mode === "local" && (
-          <label className="graph-depth" title="Local depth">
-            Depth
-            <input
-              type="range" min={0} max={MAX_GRAPH_DEPTH} step={1} value={depth}
-              aria-label="Local graph depth"
-              onChange={(e) => setDepth(Number(e.target.value))}
-            />
-            <span>{depth}</span>
-          </label>
+      </header>
+      {options && (
+        <Popover anchor={options} label="What to show" placement="bottom-end" onClose={() => setOptions(null)}>
+          <div className="graph-options">
+            <Checkbox label="Notes without links" checked={lonely} onChange={(e) => setLonely(e.target.checked)} />
+            <Checkbox label="Notes that don’t exist yet" checked={missing} onChange={(e) => setMissing(e.target.checked)} />
+            <Checkbox label="Pictures and other files" checked={files} onChange={(e) => setFiles(e.target.checked)} />
+            {scope === "one" && (
+              <label className="graph-depth">Links away <output>{depth}</output>
+                <input type="range" min={0} max={MAX_GRAPH_DEPTH} step={1} value={depth} onChange={(e) => setDepth(Number(e.target.value))} />
+              </label>
+            )}
+            <GroupColours groups={groups} onChange={setGroups} />
+          </div>
+        </Popover>
+      )}
+      {!filtered.ok && <p className="page-error" role="alert">This filter can’t be read: {filtered.error}</p>}
+      <div className="graph-area" ref={pan.ref} onPointerDown={pan.startPan}>
+        {model.nodes.length === 0 && (
+          <EmptyState className="page-empty" title={noNote ? "No note is open" : "Nothing to show"}
+            description={noNote ? "Open a note, then come back to see what it links to." : entries.length === 0 ? "Links between your notes show up here." : "No note matches. Clear the filter, or show notes without links."}
+            actions={noNote ? <Button onClick={() => setScope("all")}>Show all notes</Button>
+              : entries.length > 0 ? <Button onClick={() => { setQuery(""); setLonely(true); }}>Show every note</Button> : undefined} />
         )}
+        <svg role="group" aria-label={`Graph of ${many(notes, "note")}. Arrow keys move between notes, Enter opens one.`} onKeyDown={onKeyDown}>
+          <g ref={drawn} transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+            {model.links.map((l) => {
+              const a = pos.get(l.source);
+              const b = pos.get(l.target);
+              if (!a || !b) return null;
+              const mine = hand !== null && (l.source === hand || l.target === hand);
+              return <line key={`${l.source}→${l.target}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={mine ? "g-link is-near" : near ? "g-link is-far" : "g-link"} />;
+            })}
+            {model.nodes.map((n, i) => {
+              const p = pos.get(n.id)!;
+              const note = isNote(n);
+              const r = radius(n);
+              const name = nameOf(n);
+              const named = names.has(n.id) || near?.has(n.id);
+              return (
+                <g key={n.id} data-node={i} transform={`translate(${p.x} ${p.y})`} tabIndex={i === at ? 0 : -1} role={note ? "link" : "img"}
+                  aria-label={`${name}, ${note ? many(n.degree, "link") : n.attachment ? "a file" : "does not exist yet"}`}
+                  className={`g-node${near && !near.has(n.id) ? " is-far" : ""}${note ? "" : " is-ghost"}${n.id === activePath ? " is-open" : ""}`}
+                  onMouseEnter={() => setHand(n.id)} onMouseLeave={() => setHand(null)}
+                  onFocus={() => { setFocused(i); setHand(n.id); }} onBlur={() => setHand(null)}
+                  onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (note) onOpen(n.id); }}>
+                  <circle className="g-hit" r={Math.max(r + 4, 12 / view.k)} />
+                  <circle className="g-dot" r={r} style={colors.has(n.id) ? { fill: colors.get(n.id) } : undefined} />
+                  {named && <text y={r + 14 / view.k} textAnchor="middle" style={{ fontSize: 12 / view.k, strokeWidth: 3 / view.k }}>{name.length > 24 ? `${name.slice(0, 23)}…` : name}</text>}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+        <ZoomControl zoom={pan.zoom} fit={pan.fit} fitted={pan.fitted} />
       </div>
+    </section>
+  );
+}
 
-      <div className="pane-toolbar" role="toolbar" aria-label="Graph filters">
-        <Input
-          className="rename-input" aria-label="Filter by search" placeholder="Filter: search grammar…"
-          value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
-        <span title="Hide notes with no links"><Checkbox label="Hide orphans" checked={!showOrphans} onChange={(e) => setShowOrphans(!e.target.checked)} /></span>
-        <span title="Show links to nonexistent notes as ghost nodes"><Checkbox label="Unresolved" checked={includeUnresolved} onChange={(e) => setIncludeUnresolved(e.target.checked)} /></span>
-        <span title="Show attachment targets as nodes"><Checkbox label="Attachments" checked={includeAttachments} onChange={(e) => setIncludeAttachments(e.target.checked)} /></span>
+/** Colours the notes a search finds, so a project or a tag stands out. */
+function GroupColours({ groups, onChange }: { groups: { query: string; color: string }[]; onChange: (g: { query: string; color: string }[]) => void }): JSX.Element {
+  const [draft, setDraft] = useState("");
+  const add = (): void => {
+    const query = draft.trim();
+    if (!query) return;
+    const free = GROUP_COLORS.find((c) => !groups.some((g) => g.color === c)) ?? GROUP_COLORS[groups.length % GROUP_COLORS.length]!;
+    onChange([...groups, { query, color: free }]);
+    setDraft("");
+  };
+  return (
+    <fieldset className="graph-groups">
+      <legend>Colour notes that match</legend>
+      {groups.map((g, i) => (
+        <div key={`${g.query}-${i}`} className="graph-group">
+          <span className="graph-swatch" style={{ background: g.color }} /><span>{g.query}</span>
+          <IconButton size="sm" label={`Remove the colour for ${g.query}`} onClick={() => onChange(groups.filter((_, j) => j !== i))}><Icon name="x" /></IconButton>
+        </div>
+      ))}
+      <div className="graph-add">
+        <Input aria-label="Words or tag to colour" placeholder="Words, or tag:project" value={draft} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+        <Button size="sm" disabled={!draft.trim()} onClick={add}>Add</Button>
       </div>
-      {!filtered.ok && <p className="inline-error" style={{ padding: "0 12px" }}>{filtered.error}</p>}
-
-      <div className="pane-toolbar" role="toolbar" aria-label="Graph groups">
-        <Input
-          className="rename-input" aria-label="Group query" placeholder="Group: query → color…"
-          value={groupQuery} onChange={(e) => setGroupQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && groupQuery.trim()) {
-              setGroups((g) => [...g, { query: groupQuery.trim(), color: GROUP_COLORS[g.length % GROUP_COLORS.length]! }]);
-              setGroupQuery("");
-            }
-            e.stopPropagation();
-          }}
-        />
-        {groups.map((g, i) => (
-          <span key={`${g.query}-${i}`} className="graph-group" title={g.query}>
-            <span className="graph-swatch" style={{ background: g.color }} />
-            {g.query}
-            <button aria-label={`Remove group ${g.query}`} onClick={() => setGroups((p) => p.filter((_, j) => j !== i))}>×</button>
-          </span>
-        ))}
-      </div>
-
-      <p className="pane-hint">
-        {model.nodes.length} note{model.nodes.length === 1 ? "" : "s"} · {model.links.length} link{model.links.length === 1 ? "" : "s"}
-        {mode === "local" && !activePath ? " — open a note for its local graph." : ""}
-        {" · "}Node size = reference count; circle layout (no force physics in MVP).
-      </p>
-
-      <div className="pane-toolbar" role="toolbar" aria-label="Graph view">
-        <button onClick={() => zoom(1.25)} aria-label="Zoom in">+</button>
-        <button onClick={() => zoom(0.8)} aria-label="Zoom out">−</button>
-        <button onClick={resetView}>Reset</button>
-      </div>
-
-      <svg
-        className="graph-svg" role="img" aria-label="Note graph"
-        onWheel={(e) => { zoom(e.deltaY < 0 ? 1.1 : 0.9); }}
-        onMouseDown={(e) => {
-          const sx = e.clientX; const sy = e.clientY; const ox = t.x; const oy = t.y;
-          const move = (m: MouseEvent): void => setT((p) => ({ ...p, x: ox + (m.clientX - sx), y: oy + (m.clientY - sy) }));
-          const up = (): void => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
-          window.addEventListener("mousemove", move);
-          window.addEventListener("mouseup", up);
-        }}
-      >
-        <defs>
-          <marker id="graph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </marker>
-        </defs>
-        <g transform={`translate(200 ${t.y + 160}) scale(${t.k}) translate(${t.x / t.k} 0)`}>
-          {model.links.map((l) => {
-            const a = pos.get(l.source); const b = pos.get(l.target);
-            if (!a || !b) return null;
-            const dim = neighbours && !(neighbours.has(l.source) && neighbours.has(l.target));
-            return <line key={`${l.source}→${l.target}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={dim ? "g-link dim" : "g-link"} markerEnd="url(#graph-arrow)" />;
-          })}
-          {model.nodes.map((n) => {
-            const p = pos.get(n.id);
-            if (!p) return null;
-            const ghost = n.ghost === true || n.attachment === true;
-            const r = 6 + Math.min(n.inDegree, 6) * 1.5;
-            const fill = colors.get(n.id) ?? (ghost ? "var(--muted)" : "var(--accent)");
-            const dim = neighbours && !neighbours.has(n.id);
-            return (
-              <g
-                key={n.id} transform={`translate(${p.x} ${p.y})`}
-                className={dim ? "g-node dim" : "g-node"}
-                opacity={ghost ? 0.55 : 1}
-                onMouseEnter={() => setHover(n.id)}
-                onMouseLeave={() => setHover((h) => (h === n.id ? null : h))}
-                onClick={() => { if (!ghost) onOpen(n.id); }}
-              >
-                <title>{ghost ? `${n.label} (missing — not clickable)` : `${n.label}\n${n.id}`}</title>
-                <circle r={r} style={{ fill, stroke: hover === n.id ? "var(--text)" : "transparent", strokeWidth: 2, cursor: ghost ? undefined : "pointer" }} />
-                <text y={r + 11} textAnchor="middle" className="g-label">{n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label}</text>
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-    </div>
+    </fieldset>
   );
 }

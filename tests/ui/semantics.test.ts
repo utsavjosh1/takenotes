@@ -58,32 +58,16 @@ describe("live-region wiring", () => {
     expect(source).toContain('keys: ["Shift", "Enter"]');
   });
 
-  it("tags and properties empties use the shared EmptyState voice", () => {
-    const tags = rendererSource("components", "tags.tsx");
-    expect(tags).toContain("<EmptyState title=\"No tags yet\"");
-    expect(tags).toContain("<Skeleton label=\"Loading tags\" />");
-    const props = rendererSource("components", "properties-view.tsx");
-    expect(props).toContain("<EmptyState title=\"No active note\"");
-    expect(props).toContain("<EmptyState title=\"No details in this workspace\"");
+  it("pages say what to do when they are empty", () => {
+    expect(rendererSource("components", "tags.tsx")).toContain('title="No tags yet"');
+    expect(rendererSource("components", "properties-view.tsx")).toContain('title="No details yet"');
+    expect(rendererSource("components", "collections.tsx")).toContain('title="No collections yet"');
+    expect(rendererSource("components", "page-body.tsx")).toContain("<Skeleton");
   });
 
-  it("outline roves with Enter-to-navigate", () => {
-    const source = rendererSource("components", "outline.tsx");
-    expect(source).toContain("moveRovingIndex");
-    expect(source).toContain("data-outline-idx");
-    expect(source).toContain("tabIndex={i === at ? 0 : -1}");
-  });
-
-  it("link-pane actions are native buttons", () => {
-    const source = rendererSource("components", "backlinks.tsx");
-    // Inner mention actions stay native buttons (stopPropagation keeps the row intact).
-    expect(source).toContain('type="button"');
-    expect(source).toContain('className="link-action"');
-    // Rows carrying BOTH open + action cannot nest <button> in <button>
-    // (invalid HTML), so the row is role="button" — which must then stay
-    // keyboard-operable: tabIndex plus Enter/Space activation.
-    expect(source).toContain('role="button"');
-    expect(source).toContain("tabIndex={0}");
-    expect(source).toContain('e.key === "Enter" || e.key === " "');
+  it("side panel rows are native buttons", () => {
+    const source = rendererSource("components", "side-panel.tsx");
+    expect(source).toContain('<button type="button" className="side-main"');
+    expect(source).not.toContain('role="button"');
   });
 });

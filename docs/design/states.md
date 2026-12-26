@@ -22,6 +22,11 @@ what to do.
 - **Notices about a note** (changed elsewhere, deleted, protected, could not
   save, unsaved draft) sit under the note, the safest way forward first. They
   never move the text and never cover it.
+- **Empty pages:** each says what will show up there and how to start: "A clear
+  day", "No tasks yet", "No tags yet", "No details yet", "No collections yet",
+  "Nothing to show" (graph), "An empty canvas".
+- **Damaged canvas:** "This canvas can’t be read". The file stays as it is until
+  "Start an empty canvas" is pressed.
 - **WSL failure:** banner "Ubuntu disconnected — your unsaved changes are safe
   locally. [ Reconnect ]" + Show details (distro, helper/protocol version,
   error code, log path).
