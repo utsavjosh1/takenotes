@@ -508,7 +508,12 @@ function FilePicker({ files, pictures, onPick, part, onPart }: {
   return (
     <div className="canvas-sheet">
       <Input type="search" aria-label={pictures ? "Find a picture" : "Find a note"} placeholder={pictures ? "Find a picture" : "Find a note"} value={text}
-        onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) onPick(hits[0]); }} />
+        onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
+          if (e.key !== "Enter" || !hits[0]) return;
+          // Closing gives the focus back to the button, which would take this same key press.
+          e.preventDefault();
+          onPick(hits[0]);
+        }} />
       <div className="canvas-picks">
       {hits.length === 0 && <p className="muted">{pictures ? "No picture in this workspace matches." : "No note matches."}</p>}
       {hits.map((f) => (
