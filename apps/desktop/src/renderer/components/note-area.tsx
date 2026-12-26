@@ -1,11 +1,13 @@
 import type { JSX, MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { Button, EmptyState, IconButton, Notice } from "@takenotes/ui/dom";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
+import { shownName } from "@takenotes/core/explorer/sort";
 import type { CommandId } from "@takenotes/core/commands/registry";
 import type { DocumentsApi } from "../hooks/use-documents";
 import type { FavoritesApi } from "../hooks/use-favorites";
 import type { FileTreeApi } from "../hooks/use-file-tree";
 import type { Notify } from "../hooks/use-notify";
+import { workspaceIndex } from "../index/workspace-index";
 import { paneDocs, sessionOf } from "../panes";
 import { resolveWikilinkTarget } from "../workspace-flows";
 import { CanvasEditor, isCanvasPath } from "./canvas";
@@ -25,7 +27,7 @@ type HoverCard = { html: string; fullPath: string; x: number; y: number };
 export function NoteArea({
   workspace, healthError, docs: docsApi, tree: treeApi, favorites: favoritesApi, settings, focusMode, plainDocs, cover,
   shortcut: sc, onActivateTab, onRefresh, onNewNote, requestCloseTab, showTabMenu, showNoteMenu, validateTitle,
-  importEditorFiles, followLink, previewForTarget, setHoverCard, clearHover, toast,
+  importEditorFiles, followLink, previewForTarget, setHoverCard, clearHover, toast, onOpenTag, onPageView, onLeaveFocus,
 }: {
   workspace: WorkspaceInfo;
   healthError: string | null;
@@ -52,17 +54,17 @@ export function NoteArea({
   setHoverCard: (card: HoverCard) => void;
   clearHover: () => void;
   toast: Notify["toast"];
+  onOpenTag: (tag: string) => void;
+  /** Shows a plain-text note as a page again. */
+  onPageView: (session: string) => void;
+  onLeaveFocus: () => void;
 }): JSX.Element {
   const docs = paneDocs(docsApi.layout);
   const doc = docsApi.activeTab;
+  const name = doc ? shownName(fileName(doc.relativePath)) : "";
   const rec = doc ? docsApi.recovery[doc.key] : undefined;
   return (
     <main className="main" id="main-content" tabIndex={-1} aria-label="Editor">
-      {healthError && (
-        <DisconnectedBanner detail={healthError}
-          onCopyDetails={() => { void navigator.clipboard.writeText(healthError); toast("Details copied."); }}
-          onReconnect={() => void onRefresh()} />
-      )}
       <section
         className="pane active"
         aria-label="Editor"
@@ -101,33 +103,12 @@ export function NoteArea({
             onReorder={(from, to) => docsApi.reorderTabs(from, to)}
           />
         )}
-        {doc && rec && (
-          <Notice className="pane-notice" tone="warning" announcement="polite" title="An unsaved draft is available"
-            actions={<>
-              <Button onClick={() => docsApi.restoreDraft(doc.key)}>Restore draft</Button>
-              <Button variant="destructive" onClick={() => void docsApi.discardDraft(doc.key)}>Discard draft</Button>
-            </>}>
-            {rec.diskChanged
-              ? `${fileName(doc.relativePath)} changed since this draft was kept. Choose which version to use.`
-              : `Draft from ${new Date(rec.updatedAt).toLocaleString()}. Not saved to file.`}
-            {rec.stale ? " This draft is over 30 days old." : ""}
-          </Notice>
-        )}
-        {doc?.deleted ? (
-          <DeletedBanner name={fileName(doc.relativePath)} onSaveAsNew={() => void docsApi.copyToNewNote(doc.key)}
-            onRestore={() => void docsApi.restoreDeleted(doc.key)} onClose={() => requestCloseTab(doc.key)} />
-        ) : doc?.conflict ? (
-          <ConflictBanner name={fileName(doc.relativePath)} onCompare={() => void docsApi.openCompare(doc.key)}
-            onKeepMine={() => void docsApi.keepMyVersion(doc.key)} onUseOther={() => void docsApi.reloadFromDisk(doc.key)} />
-        ) : doc?.readOnly ? (
-          <ReadOnlyBanner onCopy={() => void docsApi.copyToNewNote(doc.key)} />
-        ) : null}
         {cover ? cover : !doc ? (
           <EmptyState className="pane-empty" title="Choose a note to start writing."
             description={<><kbd className="k">{sc("quickOpen.open")}</kbd> Find a note · <kbd className="k">{sc("note.new")}</kbd> New note</>}
             actions={treeApi.entries.length === 0 && !treeApi.sidebarLoading ? <Button variant="primary" onClick={onNewNote}>Create note</Button> : undefined} />
         ) : doc.loadError ? (
-          <EmptyState className="pane-empty" title={`Couldn’t open ${fileName(doc.relativePath)}`}
+          <EmptyState className="pane-empty" title={`Couldn’t open ${name}`}
             description={`${doc.loadError} Your file is untouched.`}
             actions={<Button onClick={() => requestCloseTab(doc.key)}>Close tab</Button>} />
         ) : isCanvasPath(doc.relativePath) ? (
@@ -160,7 +141,7 @@ export function NoteArea({
                 <>
                   <IconButton
                     className={favIndex >= 0 ? "on" : undefined}
-                    label={favIndex >= 0 ? "Remove from favorites" : "Add to favorites"}
+                    label={favIndex >= 0 ? "Remove from Favourites" : "Add to Favourites"}
                     aria-pressed={favIndex >= 0}
                     onClick={() => {
                       if (group && favIndex >= 0) void favoritesApi.removeEntry(group.name, favIndex);
@@ -173,18 +154,23 @@ export function NoteArea({
             })()}
             meta={(() => {
               const dirName = doc.relativePath.includes("/") ? doc.relativePath.slice(0, doc.relativePath.lastIndexOf("/")) : workspace.displayName;
-              const tags = [...new Set((doc.content.match(/(?:^|\s)#([A-Za-z][\w/-]*)/g) ?? []).map((t) => t.trim().slice(1).toLowerCase()))].slice(0, 6);
+              const tags = (workspaceIndex.get(workspace.workspaceId, doc.relativePath)?.tags ?? []).slice(0, 6);
               return (
                 <>
-                  <span>{dirName}</span>
+                  <span dir="auto">{dirName}</span>
                   <i className="sep">·</i>
-                  <span>{editedLabel(doc.dirty || Boolean(doc.savedAt) ? Date.now() : treeApi.allFiles.find((f) => f.relativePath === doc.relativePath)?.mtimeMs)}</span>
-                  <i className="sep">·</i>
-                  <span>{docsApi.words} {docsApi.words === 1 ? "word" : "words"}</span>
-                  {tags.map((t) => <span key={t} className="tag">#{t}</span>)}
+                  {/* One steady wording while writing; the status bar has the time of the last save. */}
+                  <span>{doc.dirty || doc.savedAt ? "Edited today" : editedLabel(treeApi.allFiles.find((f) => f.relativePath === doc.relativePath)?.mtimeMs)}</span>
+                  {tags.map((t) => <button key={t} type="button" className="tag" title={`Find notes tagged #${t}`} onClick={() => onOpenTag(t)}>#{t}</button>)}
                 </>
               );
             })()}
+            plainText={plainDocs.has(sessionOf(doc)) ? (
+              <div className="plain-note">
+                <span>Plain text. This is exactly what is in the file.</span>
+                <Button size="sm" onClick={() => onPageView(sessionOf(doc))}>Back to the page view</Button>
+              </div>
+            ) : undefined}
             onEdit={docsApi.onEditorEdit}
             onCursor={docsApi.handleCursor}
             onTitleCommit={async (title) => {
@@ -206,13 +192,46 @@ export function NoteArea({
             }}
           />
         )}
-        {doc?.saveError && !cover && (
-          <SaveFailedNotice failure={doc.saveError} busy={doc.saving}
-            onRetry={() => void docsApi.save(doc.key)}
-            onCopy={() => void docsApi.copyToNewNote(doc.key)}
-            onCopyText={() => { void navigator.clipboard.writeText(doc.content); toast("Text copied."); }} />
+        {/* Notices sit under the note, so the text never moves while someone is
+          * writing. They belong to the note: a page or Settings does not show them. */}
+        {doc && !cover && (
+          <div className="pane-foot">
+            {rec && (
+              <Notice className="pane-notice" tone="warning" announcement="polite" title="An unsaved draft is available"
+                actions={<>
+                  <Button onClick={() => docsApi.restoreDraft(doc.key)}>Restore draft</Button>
+                  <Button variant="destructive" onClick={() => void docsApi.discardDraft(doc.key)}>Discard draft</Button>
+                </>}>
+                {rec.diskChanged
+                  ? "The note changed since this draft was kept. Choose which version to use."
+                  : `Draft from ${new Date(rec.updatedAt).toLocaleString()}. Not saved to file.`}
+                {rec.stale ? " This draft is over 30 days old." : ""}
+              </Notice>
+            )}
+            {doc.deleted ? (
+              <DeletedBanner onSaveAsNew={() => void docsApi.copyToNewNote(doc.key)}
+                onRestore={() => void docsApi.restoreDeleted(doc.key)} onClose={() => requestCloseTab(doc.key)} />
+            ) : doc.conflict ? (
+              <ConflictBanner onCompare={() => void docsApi.openCompare(doc.key)}
+                onKeepMine={() => void docsApi.keepMyVersion(doc.key)} onUseOther={() => void docsApi.reloadFromDisk(doc.key)} />
+            ) : doc.readOnly ? (
+              <ReadOnlyBanner onCopy={() => void docsApi.copyToNewNote(doc.key)} />
+            ) : null}
+            {doc.saveError && (
+              <SaveFailedNotice failure={doc.saveError} busy={doc.saving}
+                onRetry={() => void docsApi.save(doc.key)}
+                onCopy={() => void docsApi.copyToNewNote(doc.key)}
+                onCopyText={() => { void navigator.clipboard.writeText(doc.content); toast("Text copied."); }} />
+            )}
+          </div>
         )}
       </section>
+      {healthError && (
+        <DisconnectedBanner detail={healthError}
+          onCopyDetails={() => { void navigator.clipboard.writeText(healthError); toast("Details copied."); }}
+          onReconnect={() => void onRefresh()} />
+      )}
+      {focusMode && <div className="focus-foot"><Button size="sm" variant="ghost" onClick={onLeaveFocus}>Esc to leave focus mode</Button></div>}
     </main>
   );
 }

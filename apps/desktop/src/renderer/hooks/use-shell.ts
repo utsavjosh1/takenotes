@@ -73,12 +73,18 @@ export function useShell(zoom: number): ShellApi {
       return next ? which : cur === which ? null : cur;
     });
   }, []);
-  const setSidebarOpen = useCallback((open: OpenState) => {
+  // Focus mode hides both panels. Asking for one there means wanting to see
+  // it, so it opens and focus mode ends; it never changes out of sight.
+  const setSidebarOpen = useCallback((request: OpenState) => {
+    const open = focusMode && request !== false ? true : request;
+    if (open !== false) setFocusMode(false);
     if (width === "narrow") slide("sidebar", open); else setDockedSidebar(open);
-  }, [width, slide]);
-  const setPanelOpen = useCallback((open: OpenState) => {
+  }, [width, slide, focusMode]);
+  const setPanelOpen = useCallback((request: OpenState) => {
+    const open = focusMode && request !== false ? true : request;
+    if (open !== false) setFocusMode(false);
     if (width === "wide") setDockedPanel(open); else slide("panel", open);
-  }, [width, slide]);
+  }, [width, slide, focusMode]);
 
   const focusNext = useRef<"opener" | "note" | null>(null);
   const closeSliding = useCallback((focus: "opener" | "note" = "opener") => {

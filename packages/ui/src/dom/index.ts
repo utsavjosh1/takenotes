@@ -8,7 +8,7 @@ export { Dialog } from "./dialog";
 export type { DialogProps } from "./dialog";
 export { setTheme, setAccent, initTheme, activeTheme, systemTheme, THEME_KEY, ACCENT_KEY } from "./theme-api";
 export type { ThemeRoot } from "./theme-api";
-export { Icon, Art, ICON_NAMES, ART_NAMES } from "./icon";
+export { Icon, Art, iconMarkup, ICON_NAMES, ART_NAMES } from "./icon";
 export type { IconProps, IconName, IconSize, ArtProps, ArtName } from "./icon";
 export { Input, Select, Textarea, Switch, Checkbox } from "./controls";
 export type { InputProps, SelectProps, TextareaProps, SwitchProps, CheckboxProps } from "./controls";

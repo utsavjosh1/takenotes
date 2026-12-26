@@ -14,7 +14,7 @@ import { captionSide } from "./shell-layout";
 import { useShell } from "./hooks/use-shell";
 import { TitleBar, ActivityRail, StatusBar } from "./components/chrome";
 import { buildWorkspaceIndex, syncFileIndex, workspaceIndex } from "./index/workspace-index";
-import { resolveCreateTarget } from "@takenotes/core/explorer/sort";
+import { resolveCreateTarget, shownName } from "@takenotes/core/explorer/sort";
 import { closeWorkspaceFlow, followUnresolvedLinkFlow, linkMentionFlow, openWorkspaceFlow, refreshWorkspaceFlow, resolveWikilinkTarget } from "./workspace-flows";
 import { sessionOf } from "./panes";
 import { indexedEntryToQuickOpenItem } from "@takenotes/core/commands/palette";
@@ -438,12 +438,25 @@ export default function App(): JSX.Element {
     remember: commandsApi.remember, closeTaskDialog: () => setTaskDialogOpen(false),
   });
 
+  // Renames the open note where its name is: the title, or its row in the
+  // file list when the title is turned off in Settings.
+  const renameOpenNote = useCallback(() => {
+    const title = document.querySelector<HTMLTextAreaElement>(".note-title-input");
+    if (title) { title.focus(); title.select(); return; }
+    const rel = docsApi.activeTab?.relativePath;
+    if (!rel) return;
+    shell.showView("files");
+    shell.setSidebarOpen(true);
+    void treeApi.reveal(rel).then(() => treeApi.beginRename(rel));
+  }, [docsApi, treeApi, shell.showView, shell.setSidebarOpen]);
+
   useGlobalKeyboard({
     paletteOpen: palette !== null || templatePickerOpen || taskDialogOpen,
     platform,
     tree: treeApi,
     docs: docsApi,
     executeCommand: commandsApi.executeCommand,
+    renameOpenNote,
     hotkeyOverrides: hotkeys.overrides,
   });
 
@@ -748,7 +761,7 @@ export default function App(): JSX.Element {
       items: [
         { label: "Find in note", shortcut: sc("editor.find"), run: () => window.dispatchEvent(new Event("takenotes:editor-find")) },
         { label: "Show file details", run: () => setFileDetails(key) },
-        { label: "Rename", shortcut: "F2", run: () => { const i = document.querySelector<HTMLInputElement>(".note-title-input"); i?.focus(); i?.select(); } },
+        { label: "Rename", shortcut: "F2", run: renameOpenNote },
         { label: "Make a copy", run: () => void makeCopy(key) },
         { label: "Insert from a template…", run: () => window.dispatchEvent(new Event("takenotes:open-template-picker")) },
         { label: "Version history…", run: () => void docsApi.openHistory(key) },
@@ -757,7 +770,7 @@ export default function App(): JSX.Element {
         { label: ws && isWslKind(ws.type) ? "Delete permanently…" : "Move to trash", danger: true, disabled: !entry, run: () => entry && void treeApi.removeEntry(entry) },
       ],
     });
-  }, [docsApi, plainDocs, treeApi, workspaceApi.workspace, makeCopy]);
+  }, [docsApi, plainDocs, treeApi, workspaceApi.workspace, makeCopy, renameOpenNote]);
 
 
   // Esc toggles focus mode (only the page stays). It never competes with an
@@ -972,6 +985,9 @@ export default function App(): JSX.Element {
           setHoverCard={setHoverCard}
           clearHover={clearHover}
           toast={toast}
+          onOpenTag={(tag) => runSearchQuery(`tag:${tag}`)}
+          onPageView={(session) => setPlainDocs((cur) => { const n = new Set(cur); n.delete(session); return n; })}
+          onLeaveFocus={() => shell.setFocusMode(false)}
         />
         {!focusMode && shell.sliding && <div className="shell-scrim" onMouseDown={(e) => { e.preventDefault(); shell.closeSliding(); }} />}
         {!focusMode && linkGraph && shell.panelOpen && panelFits && !cover && (
@@ -988,6 +1004,7 @@ export default function App(): JSX.Element {
             onLinkIt={(from, matched, target) => void linkMention(from, matched, target)}
             onEditContent={(key, content) => docsApi.onEdit(key, content)}
             onFixAsText={(key) => { const d = docsApi.layout.docs[key]; if (d) setPlainDocs((cur) => new Set(cur).add(sessionOf(d))); }}
+            onOpenDetails={() => shell.showPage("properties")}
             onPinHeading={(rel, heading) => { void favoritesApi.addEntry(favoritesApi.doc.groups[0]?.name ?? "default", { type: "heading", target: `${rel}#${heading}` }); toast("Heading added to Favourites."); }}
           />
         )}
@@ -1068,7 +1085,7 @@ export default function App(): JSX.Element {
       )}
       {renamePending && <RenamePreviewDialog from={renamePending.from} to={renamePending.to} summary={renamePending.summary} onGo={() => renamePending.resolve(true)} onCancel={() => renamePending.resolve(false)} />}
       {docsApi.compare && docsApi.layout.docs[docsApi.compare.docKey] && (
-        <CompareDialog compare={docsApi.compare} name={fileName(docsApi.layout.docs[docsApi.compare.docKey]!.relativePath)}
+        <CompareDialog compare={docsApi.compare} name={shownName(fileName(docsApi.layout.docs[docsApi.compare.docKey]!.relativePath))}
           onKeepMine={() => { const k = docsApi.compare!.docKey; docsApi.closeCompare(); void docsApi.keepMyVersion(k); }}
           onUseOther={() => { const k = docsApi.compare!.docKey; docsApi.closeCompare(); void docsApi.reloadFromDisk(k); }}
           onClose={docsApi.closeCompare} />

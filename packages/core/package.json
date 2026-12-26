@@ -35,6 +35,7 @@
     "./links/completion": "./src/links/completion.ts",
     "./links/embed-params": "./src/links/embed-params.ts",
     "./markdown/render": "./src/markdown/render.ts",
+    "./markdown/words": "./src/markdown/words.ts",
     "./policy/note-policy": "./src/policy/note-policy.ts",
     "./ports/host-filesystem": "./src/ports/host-filesystem.ts",
     "./productivity/daily": "./src/productivity/daily.ts",

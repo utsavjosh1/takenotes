@@ -11,6 +11,8 @@ export type GlobalKeyboardDeps = {
   tree: FileTreeApi;
   docs: DocumentsApi;
   executeCommand: (id: CommandId) => void;
+  /** Puts the caret in the open note's name. */
+  renameOpenNote: () => void;
   hotkeyOverrides?: HotkeyOverrides;
 };
 
@@ -18,7 +20,7 @@ export type GlobalKeyboardDeps = {
  * holds no state itself. Re-subscribes when its inputs change (same as the
  * inline version it replaces). */
 export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
-  const { paletteOpen, platform, tree, docs, executeCommand, hotkeyOverrides } = deps;
+  const { paletteOpen, platform, tree, docs, executeCommand, renameOpenNote, hotkeyOverrides } = deps;
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       // IME composition owns the keyboard (§49, §154): never fire commands
@@ -74,6 +76,11 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       // Deleting needs the keyboard to be in the file list. Anywhere else the
       // same key means something else, and no note may go because of it.
       const inTree = (e.target as HTMLElement | null)?.closest?.('[role="tree"]') != null;
+      if (!isMacTree && e.key === "F2" && (e.target as HTMLElement | null)?.closest?.(".cm-editor, .note-title-input")) {
+        e.preventDefault();
+        renameOpenNote();
+        return;
+      }
       if (!isMacTree && e.key === "F2" && sel && !inField(e.target)) {
         e.preventDefault();
         tree.beginRename(sel.relativePath);
@@ -91,5 +98,5 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [executeCommand, paletteOpen, platform, tree, docs, hotkeyOverrides]);
+  }, [executeCommand, renameOpenNote, paletteOpen, platform, tree, docs, hotkeyOverrides]);
 }

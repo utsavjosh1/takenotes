@@ -1,5 +1,5 @@
 import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, ViewUpdate, keymap, lineNumbers, placeholder } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, ViewUpdate, keymap, lineNumbers, panels, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
@@ -8,8 +8,9 @@ import { slashCompletionSource, wikilinkCompletionSource, type LinkCompleteDeps 
 import { search, searchKeymap } from "@codemirror/search";
 import { createFindPanel } from "./find-panel";
 import { flashField } from "./flash";
+import { lineDirection } from "./direction";
 import { cmdBold, cmdCode, cmdItalic, cmdStrike, typingMarks } from "./typing-marks";
-import { wysiwyg } from "./wysiwyg";
+import { hiddenBlockRanges, wysiwyg } from "./wysiwyg";
 import {
   cmdBullet,
   cmdHeading,
@@ -32,12 +33,16 @@ export type EditorOptions = {
   wordWrap: boolean;
   /** Live preview (default on). Off renders plain markdown source. */
   livePreview?: boolean;
+  /** The file exactly as it is: one plain typeface, nothing styled. */
+  plain?: boolean;
   /** Whether a `[[target]]` resolves to a note (unresolved links render amber). */
   linkExists?: (target: string) => boolean;
   /** Note title: a first heading repeating it is hidden on the page. */
   title?: () => string;
   /** `[[` file/heading completion (absent = no link completer). */
   linkCompleter?: LinkCompleteDeps;
+  /** Holds the find bar, above the part that scrolls. */
+  findHost?: HTMLElement;
   onChange: (content: string) => void;
   onCursor?: (line: number, col: number) => void;
   /** Ctrl+K: the host opens its Link dialog (falls back to inline `[](url)`). */
@@ -170,7 +175,8 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
     // Find + replace panel (replace/replace-all buttons ship inside the
     // panel) with match highlighting. openSearchPanel works without this,
     // but the static extension keeps replace reliably available.
-    search({ top: true, createPanel: createFindPanel }),
+    search({ top: true, createPanel: (view) => createFindPanel(view, (state) => (opts.livePreview === false ? [] : hiddenBlockRanges(state, opts.title?.()))) }),
+    ...(opts.findHost ? [panels({ topContainer: opts.findHost })] : []),
     // Markdown-backed WYSIWYG: inline marks hide, task markers become
     // live checkboxes, tables/callouts/code/media earn in-editor styling.
     // The doc stays plain Markdown on this single surface. The cursor
@@ -205,8 +211,9 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
     closeBrackets(),
     // Indent guides for nested lists/tasks (Step 1 editor basics).
     indentGuides(),
-    placeholder("Start writing, or press / for blocks"),
-    syntaxHighlighting(highlight),
+    lineDirection(),
+    placeholder("Write, or type / to add"),
+    ...(opts.plain ? [EditorView.editorAttributes.of({ class: "is-plain" })] : [syntaxHighlighting(highlight)]),
     theme,
     // markdownKeymap: Enter continues lists/quotes. indentWithTab: Tab /
     // Shift-Tab indents/outdents nested list items. searchKeymap: Mod-f

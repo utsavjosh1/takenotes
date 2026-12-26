@@ -12,10 +12,10 @@
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+B` | Toggle sidebar |
 | `Ctrl+\` | Toggle side panel |
-| `Ctrl+.` | Focus mode |
+| `Ctrl+.` | Focus mode. `Ctrl+\` or opening Search there ends it and shows the panel |
 | `Ctrl+,` | Settings |
 | `Ctrl+F` | Find in note (CodeMirror search) |
-| `F2` | Rename selected file |
+| `F2` | Rename: the open note while writing, the chosen file in the list |
 | `Delete` | Move the file to trash. Only while the keyboard is in the file list |
 | `↑ ↓ → ← Enter` | Tree + palette navigation |
 | Letters, `Home`, `End` | In the file list: jump to a name, the first row, the last row |
