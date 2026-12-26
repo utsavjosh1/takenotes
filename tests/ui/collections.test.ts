@@ -6,14 +6,13 @@ function rendererSource(...parts: string[]): string {
   return readFileSync(join(__dirname, "..", "..", "apps", "desktop", "src", "renderer", ...parts), "utf8");
 }
 
-/** Collections add-view row: the kind selector must stay wired to the
- * addView call — regression guard against hardcoding one view kind. */
-describe("collections view-kind selector", () => {
-  it("offers a table/list choice bound to addView", () => {
+/** The kind of view chosen in the menu must be the kind that is added. */
+describe("adding a view to a collection", () => {
+  it("offers a list and a table, and passes the choice on", () => {
     const source = rendererSource("components", "collections.tsx");
-    expect(source).toContain('aria-label="New view kind"');
-    expect(source).toContain('kind: newKind');
-    expect(source).toContain('<option value="list">');
-    expect(source).toContain('<option value="table">');
+    expect(source).toContain('{ id: "list", label: "Add a list view"');
+    expect(source).toContain('{ id: "table", label: "Add a table view"');
+    expect(source).toContain('if (id === "list" || id === "table") setNaming(id);');
+    expect(source).toContain("collections.addView(active.file, { name, kind })");
   });
 });

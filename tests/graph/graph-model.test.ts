@@ -5,7 +5,7 @@ import {
   buildGraph,
   colorGroups,
   filterGraph,
-  layoutCircle,
+  layoutSpread,
   localSubgraph,
 } from "@takenotes/core/graph/model";
 
@@ -108,7 +108,7 @@ describe("filterGraph", () => {
   });
 });
 
-describe("colorGroups + localSubgraph + layoutCircle", () => {
+describe("colorGroups + localSubgraph + layoutSpread", () => {
   it("groups assign first-match colors; invalid groups skip", () => {
     const { entries } = graph({ "a.md": "# Alpha\n", "b.md": "# Beta\n" });
     const colors = colorGroups(entries, [
@@ -134,14 +134,42 @@ describe("colorGroups + localSubgraph + layoutCircle", () => {
     expect(localSubgraph(model, "a.md", 99).nodes.length).toBe(3);
   });
 
-  it("circle layout is deterministic; singles sit at origin", () => {
+  it("puts linked notes nearer than unlinked ones, and nothing on top of another", () => {
+    const { model } = graph({
+      "a.md": "# A\n[[b]] [[c]]\n", "b.md": "# B\n[[c]]\n", "c.md": "# C\n",
+      "x.md": "# X\n[[y]]\n", "y.md": "# Y\n", "alone.md": "# Alone\n",
+    });
+    const at = layoutSpread(model);
+    const far = (a: string, b: string) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y);
+    expect(far("a.md", "b.md")).toBeLessThan(far("a.md", "x.md"));
+    expect(far("x.md", "y.md")).toBeLessThan(far("x.md", "c.md"));
+    const ids = model.nodes.map((n) => n.id);
+    for (const a of ids) for (const b of ids) if (a < b) expect(far(a, b)).toBeGreaterThan(30);
+  });
+
+  it("puts notes without links around the linked ones", () => {
+    const { model } = graph({ "a.md": "# A\n[[b]]\n", "b.md": "# B\n", "far.md": "# Far\n", "off.md": "# Off\n" });
+    const at = layoutSpread(model);
+    const out = (id: string) => Math.hypot(at.get(id)!.x, at.get(id)!.y);
+    for (const id of ["far.md", "off.md"]) expect(out(id)).toBeGreaterThan(Math.max(out("a.md"), out("b.md")) + 30);
+  });
+
+  it("stays quick with 2,000 notes", () => {
+    const nodes = Array.from({ length: 2000 }, (_, i) => ({ id: `n${i}.md`, label: `n${i}`, inDegree: 0, outDegree: 0, degree: 0, tags: [] }));
+    const links = nodes.slice(1).map((n, i) => ({ source: n.id, target: `n${Math.floor(i / 3)}.md` }));
+    const started = performance.now();
+    expect(layoutSpread({ nodes, links }).size).toBe(2000);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("layout is deterministic; singles sit at origin", () => {
     const { model } = graph({ "a.md": "# A\n", "b.md": "# B\n" });
-    const first = layoutCircle(model);
-    const second = layoutCircle(model);
+    const first = layoutSpread(model);
+    const second = layoutSpread(model);
     expect([...first.entries()]).toEqual([...second.entries()]);
     expect(first.size).toBe(2);
-    const single = layoutCircle({ nodes: [{ id: "a.md", label: "A", inDegree: 0, outDegree: 0, degree: 0, tags: [] }], links: [] });
+    const single = layoutSpread({ nodes: [{ id: "a.md", label: "A", inDegree: 0, outDegree: 0, degree: 0, tags: [] }], links: [] });
     expect(single.get("a.md")).toEqual({ x: 0, y: 0 });
-    expect(layoutCircle({ nodes: [], links: [] }).size).toBe(0);
+    expect(layoutSpread({ nodes: [], links: [] }).size).toBe(0);
   });
 });

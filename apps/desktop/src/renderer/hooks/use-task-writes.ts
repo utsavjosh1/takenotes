@@ -2,9 +2,10 @@ import { useCallback } from "react";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
 import type { CommandId } from "@takenotes/core/commands/registry";
 import { resolveCreateTarget } from "@takenotes/core/explorer/sort";
+import { classifySaveFailure } from "@takenotes/core/save/decisions";
 import { getBridge } from "../bridge";
 import type { NewTaskInput } from "../components/task-dialog";
-import type { Settings } from "../components/types";
+import { fileName, type Settings } from "../components/types";
 import { workspaceIndex } from "../index/workspace-index";
 import { refreshWorkspaceFlow } from "../workspace-flows";
 import type { DocumentsApi } from "./use-documents";
@@ -12,21 +13,23 @@ import type { FileTreeApi } from "./use-file-tree";
 import type { Notify } from "./use-notify";
 import type { SearchApi } from "./use-search";
 
+/** A day, with or without an hour. `null` takes the task off the plan. */
+export type TaskPlan = { date: string; hour?: number } | null;
+
 export type TaskWritesApi = {
   captureTask: (input: NewTaskInput) => Promise<void>;
   rescheduleTask: (relativePath: string, line: number, targetDate: string) => Promise<void>;
-  scheduleTaskAt: (relativePath: string, line: number, hour: number | null) => Promise<void>;
+  planTask: (relativePath: string, line: number, plan: TaskPlan) => Promise<void>;
   toggleTask: (relativePath: string, line: number) => Promise<void>;
 };
 
 /** Every write that changes a task line in a note file. */
-export function useTaskWrites({ workspace, docsApi, treeApi, searchApi, settings, todayKey, toast, bumpIndex, remember, closeTaskDialog }: {
+export function useTaskWrites({ workspace, docsApi, treeApi, searchApi, settings, toast, bumpIndex, remember, closeTaskDialog }: {
   workspace: WorkspaceInfo | null;
   docsApi: DocumentsApi;
   treeApi: FileTreeApi;
   searchApi: SearchApi;
   settings: Settings;
-  todayKey: string;
   toast: Notify["toast"];
   bumpIndex: () => void;
   remember: (id: CommandId) => void;
@@ -123,34 +126,32 @@ export function useTaskWrites({ workspace, docsApi, treeApi, searchApi, settings
     toast(input.kind === "bullet" ? `Captured to ${rel}.` : `Task added to ${rel}.`);
   }, [workspace, settings.taskCaptureTarget, toast, remember, bumpIndex, treeApi, docsApi, searchApi]);
 
-  // Calendar drag (productivity step 4): dropping a task on a day rewrites
-  // only its `@scheduled` token — never `@due`, never anything else. The
-  // write rides the same `expectedHash` guard as saves and capture, so a
-  // concurrent edit surfaces as CONFLICT instead of overwriting. The line
-  // is re-read fresh (1-based) and must still be a checkbox; stale drops
-  // bail out with a toast instead of touching the file.
-  const rescheduleTask = useCallback(async (relativePath: string, line: number, targetDate: string) => {
+  // Every change to an existing task line goes through here: read the file
+  // fresh, check that the line is still a task, change that one line, and
+  // write against the hash that was read. A change made elsewhere in the
+  // meantime is reported, never overwritten.
+  const rewriteTask = useCallback(async (relativePath: string, line: number, change: (current: string) => string, failed: string): Promise<boolean> => {
     const ws = workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) return;
-    const { rewriteScheduledToken } = await import("@takenotes/core/productivity/calendar");
+    if (!ws || !bridge) return false;
+    const name = fileName(relativePath);
     const read = await bridge.file.read(ws.workspaceId, relativePath);
-    if (!read.ok) { toast(`Couldn't open ${relativePath}.`, "error"); return; }
+    if (!read.ok) { toast(`Couldn’t open ${name}.`, "error"); return false; }
     const newline = read.result.content.includes("\r\n") ? "\r\n" : "\n";
     const lines = read.result.content.split(newline);
     const current = lines[line - 1];
     if (current === undefined || !/^\s*(?:>\s*)*([-*+]|\d+[.)])\s+\[[ xX]\]/.test(current)) {
-      toast("That task moved — refresh and try again.", "error");
-      return;
+      toast("That task has moved in its note. Open the note to change it.", "error");
+      return false;
     }
     let nextLine: string;
     try {
-      nextLine = rewriteScheduledToken(current, targetDate);
+      nextLine = change(current);
     } catch {
-      toast("Couldn't move the task: invalid date.", "error");
-      return;
+      toast(failed, "error");
+      return false;
     }
-    if (nextLine === current) return;
+    if (nextLine === current) return false;
     lines[line - 1] = nextLine;
     const next = lines.join(newline);
     const written = await bridge.file.write({
@@ -158,81 +159,33 @@ export function useTaskWrites({ workspace, docsApi, treeApi, searchApi, settings
       expectedHash: read.result.revision.hash, newlineStyle: read.result.newlineStyle, hadBom: read.result.hadBom,
     });
     if (!written.ok) {
-      if (written.error.code === "CONFLICT") toast(`${relativePath} changed on disk — drop NOT applied. Try again.`, "error");
-      else toast(`Couldn't move the task.`, "error");
-      return;
+      toast(written.error.code === "CONFLICT" ? `${name} was changed somewhere else, so nothing was changed here. Try again.`
+        : classifySaveFailure(written.error.code) === "readonly" ? `${name} can’t be changed. The file is read-only.` : failed, "error");
+      return false;
     }
     workspaceIndex.upsert(ws.workspaceId, relativePath, next, written.result);
     bumpIndex();
     void docsApi.reconcileExternalChange(relativePath);
+    return true;
   }, [workspace, toast, bumpIndex, docsApi]);
 
-  // Timeline drops (Today page): set `@scheduled` to an hour today, or clear
-  // it. Same guarded write as reschedule/toggle: fresh read, checkbox-line
-  // check, expectedHash, so a concurrent edit surfaces instead of clobbering.
-  const scheduleTaskAt = useCallback(async (relativePath: string, line: number, hour: number | null) => {
-    const ws = workspace;
-    const bridge = getBridge();
-    if (!ws || !bridge) return;
-    const { rewriteScheduledHour, removeScheduledToken } = await import("@takenotes/core/productivity/calendar");
-    const read = await bridge.file.read(ws.workspaceId, relativePath);
-    if (!read.ok) { toast(`Couldn't open ${relativePath}.`, "error"); return; }
-    const newline = read.result.content.includes("\r\n") ? "\r\n" : "\n";
-    const lines = read.result.content.split(newline);
-    const current = lines[line - 1];
-    if (current === undefined || !/^\s*(?:>\s*)*([-*+]|\d+[.)])\s+\[[ xX]\]/.test(current)) {
-      toast("That task moved — refresh and try again.", "error");
-      return;
-    }
-    let nextLine: string;
-    try {
-      nextLine = hour === null ? removeScheduledToken(current) : rewriteScheduledHour(current, todayKey, hour);
-    } catch {
-      toast("Couldn't schedule the task.", "error");
-      return;
-    }
-    if (nextLine === current) return;
-    lines[line - 1] = nextLine;
-    const next = lines.join(newline);
-    const written = await bridge.file.write({
-      workspaceId: ws.workspaceId, relativePath, content: next,
-      expectedHash: read.result.revision.hash, newlineStyle: read.result.newlineStyle, hadBom: read.result.hadBom,
-    });
-    if (!written.ok) {
-      toast(written.error.code === "CONFLICT" ? `${relativePath} changed on disk — nothing was changed. Try again.` : "Couldn't schedule the task.", "error");
-      return;
-    }
-    workspaceIndex.upsert(ws.workspaceId, relativePath, next, written.result);
-    bumpIndex();
-    void docsApi.reconcileExternalChange(relativePath);
-    toast(hour === null ? "Unscheduled. @due is unchanged." : `Scheduled for ${hour > 12 ? hour - 12 : hour}:00 ${hour >= 12 ? "PM" : "AM"}. @due is unchanged.`);
-  }, [workspace, todayKey, toast, bumpIndex, docsApi]);
+  /** To another day. A time of day stays as it was. */
+  const rescheduleTask = useCallback(async (relativePath: string, line: number, targetDate: string) => {
+    const { rewriteScheduledToken } = await import("@takenotes/core/productivity/calendar");
+    await rewriteTask(relativePath, line, (current) => rewriteScheduledToken(current, targetDate), "Couldn’t move the task.");
+  }, [rewriteTask]);
+
+  /** To an hour of a day, to a day without a time, or off the plan. The due date never changes. */
+  const planTask = useCallback(async (relativePath: string, line: number, plan: TaskPlan) => {
+    const { rewriteScheduledDay, rewriteScheduledHour, removeScheduledToken } = await import("@takenotes/core/productivity/calendar");
+    await rewriteTask(relativePath, line, (current) =>
+      plan === null ? removeScheduledToken(current)
+        : plan.hour === undefined ? rewriteScheduledDay(current, plan.date) : rewriteScheduledHour(current, plan.date, plan.hour), "Couldn’t plan the task.");
+  }, [rewriteTask]);
 
   const toggleTask = useCallback(async (relativePath: string, line: number) => {
-    const ws = workspace;
-    const bridge = getBridge();
-    if (!ws || !bridge) return;
-    const read = await bridge.file.read(ws.workspaceId, relativePath);
-    if (!read.ok) { toast(`Couldn't open ${relativePath}.`, "error"); return; }
-    const newline = read.result.content.includes("\r\n") ? "\r\n" : "\n";
-    const lines = read.result.content.split(newline);
-    const current = lines[line - 1];
-    const box = current === undefined ? null : /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]/.exec(current);
-    if (current === undefined || !box) { toast("That task moved — refresh and try again.", "error"); return; }
-    lines[line - 1] = current.replace(/\[[ xX]\]/, box[2] === " " ? "[x]" : "[ ]");
-    const next = lines.join(newline);
-    const written = await bridge.file.write({
-      workspaceId: ws.workspaceId, relativePath, content: next,
-      expectedHash: read.result.revision.hash, newlineStyle: read.result.newlineStyle, hadBom: read.result.hadBom,
-    });
-    if (!written.ok) {
-      toast(written.error.code === "CONFLICT" ? `${relativePath} changed on disk — nothing was changed. Try again.` : "Couldn't update the task.", "error");
-      return;
-    }
-    workspaceIndex.upsert(ws.workspaceId, relativePath, next, written.result);
-    bumpIndex();
-    void docsApi.reconcileExternalChange(relativePath);
-  }, [workspace, toast, bumpIndex, docsApi]);
+    await rewriteTask(relativePath, line, (current) => current.replace(/\[([ xX])\]/, (_m, mark: string) => (mark === " " ? "[x]" : "[ ]")), "Couldn’t change the task.");
+  }, [rewriteTask]);
 
-  return { captureTask, rescheduleTask, scheduleTaskAt, toggleTask };
+  return { captureTask, rescheduleTask, planTask, toggleTask };
 }

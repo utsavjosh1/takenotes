@@ -1,3 +1,4 @@
+import { shownName } from "@takenotes/core/explorer/sort";
 import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import type { LinkFormat } from "@takenotes/core/links/completion";
 
@@ -131,6 +132,11 @@ export function displayPath(relativePath: string): string {
 export function fileName(relativePath: string): string {
   const p = displayPath(relativePath);
   return p.slice(p.lastIndexOf("/") + 1);
+}
+
+/** The name a note goes by everywhere: its file name without the ending. */
+export function noteName(relativePath: string): string {
+  return shownName(fileName(relativePath));
 }
 
 export function parentDir(relativePath: string): string {
