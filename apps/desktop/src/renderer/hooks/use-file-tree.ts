@@ -16,13 +16,18 @@ import type { DocumentsApi } from "./use-documents";
 
 /** Puts the keyboard back on a row once it is on screen, unless the person has gone somewhere else. */
 function focusRow(rel: string): void {
-  requestAnimationFrame(() => {
-    const now = document.activeElement;
-    if (now && now !== document.body && !now.closest('[role="tree"]')) return;
-    const row = document.querySelector<HTMLElement>(`[role="treeitem"][data-rel="${CSS.escape(rel)}"]`);
-    row?.scrollIntoView({ block: "nearest" });
-    row?.focus({ preventScroll: true });
-  });
+  // The row may still be a moment away: a list that was just read again is drawn after this.
+  const look = (frames: number): void => {
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !now.closest('[role="tree"]')) return;
+      const row = document.querySelector<HTMLElement>(`[role="treeitem"][data-rel="${CSS.escape(rel)}"]`);
+      if (!row) { if (frames > 0) look(frames - 1); return; }
+      row.scrollIntoView({ block: "nearest" });
+      row.focus({ preventScroll: true });
+    });
+  };
+  look(10);
 }
 
 export type CreatingState = { dir: string; folder: boolean } | null;
@@ -30,6 +35,8 @@ export type CreatingState = { dir: string; folder: boolean } | null;
 export type FileTreeApi = {
   entries: DirectoryEntry[];
   allFiles: DirectoryEntry[];
+  /** Every folder in the workspace, empty ones too. */
+  allFolders: string[];
   tree: TreeState;
   sidebarLoading: boolean;
   /** Why the folder could not be read. */
@@ -49,8 +56,10 @@ export type FileTreeApi = {
   commitCreate: () => Promise<void>;
   commitRename: (entry: DirectoryEntry, newName: string) => Promise<void>;
   removeEntry: (entry: DirectoryEntry) => Promise<void>;
-  /** Drag-move into a folder ("" = root). Offers Undo. */
-  moveEntries: (rels: string[], destDir: string) => Promise<void>;
+  /** Moves into a folder ("" = root). Offers Undo. Returns the new paths of what moved. */
+  moveEntries: (rels: string[], destDir: string) => Promise<string[]>;
+  /** The same from the "Move to folder" dialog: opens the folder and puts the keyboard on the row that moved. */
+  moveAndShow: (rels: string[], destDir: string) => Promise<void>;
   /** Deterministic teardown of all workspace-scoped tree state (H5). */
   resetTree: () => void;
   select: (rel: string | null) => void;
@@ -92,6 +101,7 @@ export function useFileTree(
   const entries = useMemo(() => rootEntries.filter((e) => e.relativePath !== ".takenotes"), [rootEntries]);
   const [tree, setTree] = useState<TreeState>({ expanded: new Set(), children: new Map(), loading: new Set(), renaming: null, selected: null });
   const [allFiles, setAllFiles] = useState<DirectoryEntry[]>([]);
+  const [allFolders, setAllFolders] = useState<string[]>([]);
   const [creating, setCreating] = useState<CreatingState>(null);
   const [createName, setCreateNameState] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -193,6 +203,7 @@ export function useFileTree(
     // A later run knows more than this one.
     if (run !== rebuildRun.current) return;
     setAllFiles(out);
+    setAllFolders(queue.filter((dir) => dir !== "" && dir !== ".takenotes" && !dir.startsWith(".takenotes/")));
     // Folders with more than 40 notes start collapsed; smaller ones start open.
     if (autoExpandRef.current) {
       autoExpandRef.current = false;
@@ -221,6 +232,7 @@ export function useFileTree(
     setEntries([]);
     setTree({ expanded: new Set(), children: new Map(), loading: new Set(), renaming: null, selected: null });
     setAllFiles([]);
+    setAllFolders([]);
     setCreating(null);
     setCreateName("");
     setSidebarLoading(false);
@@ -311,6 +323,26 @@ export function useFileTree(
     await docs.openFile(target);
   }, [workspace, creating, createName, setCreateName, entries, tree.children, errToast, refresh, rebuild, docs, bumpIndex]);
 
+  /** The open folders at or under a path. Asked before a folder moves, because reading the list again forgets them. */
+  const openUnder = (dir: string): string[] => [...treeRef.current.expanded].filter((d) => d === dir || d.startsWith(`${dir}/`));
+
+  /** An open folder stays open under its new path, with the folders open in it. */
+  const followFolder = useCallback(async (ws: WorkspaceInfo, wasOpen: string[], from: string, to: string) => {
+    const bridge = getBridge();
+    if (wasOpen.length === 0 || !bridge) return;
+    const reopened = await Promise.all(wasOpen.map(async (old) => {
+      const dir = to + old.slice(from.length);
+      return { dir, list: await bridge.directory.list(ws.workspaceId, dir) };
+    }));
+    setTree((p) => {
+      const expanded = new Set(p.expanded);
+      const children = new Map(p.children);
+      for (const d of wasOpen) { expanded.delete(d); children.delete(d); }
+      for (const { dir, list } of reopened) if (list.ok) { expanded.add(dir); children.set(dir, list.result); }
+      return { ...p, expanded, children };
+    });
+  }, []);
+
   const commitRename = useCallback(async (entry: DirectoryEntry, newName: string) => {
     if (!workspace) return;
     const ws = workspace;
@@ -324,8 +356,7 @@ export function useFileTree(
       focusRow(entry.relativePath);
       return;
     }
-    // An open folder stays open under its new name.
-    const wasOpen = [...treeRef.current.expanded].filter((d) => d === entry.relativePath || d.startsWith(`${entry.relativePath}/`));
+    const wasOpen = openUnder(entry.relativePath);
     // Folders rename through directory.rename; files through file.rename.
     const res = entry.kind === "directory"
       ? await bridge.directory.rename(ws.workspaceId, entry.relativePath, newRel, { autoUpdateLinks })
@@ -342,17 +373,11 @@ export function useFileTree(
       const res2 = await bridge.directory.list(ws.workspaceId, dir);
       if (res2.ok) setTree((p) => ({ ...p, children: new Map(p.children).set(dir, res2.result) }));
     } else await refresh(ws);
-    const reopened = await Promise.all(wasOpen.map(async (d) => ({ d: newRel + d.slice(entry.relativePath.length), list: await bridge.directory.list(ws.workspaceId, newRel + d.slice(entry.relativePath.length)) })));
-    setTree((p) => {
-      const expanded = new Set(p.expanded);
-      const children = new Map(p.children);
-      for (const d of wasOpen) { expanded.delete(d); children.delete(d); }
-      for (const { d, list } of reopened) if (list.ok) { expanded.add(d); children.set(d, list.result); }
-      return { ...p, selected: newRel, expanded, children };
-    });
+    await followFolder(ws, wasOpen, entry.relativePath, newRel);
+    setTree((p) => ({ ...p, selected: newRel }));
     focusRow(newRel);
     await rebuild(ws);
-  }, [workspace, errToast, refresh, rebuild, docs, bumpIndex, autoUpdateLinks]);
+  }, [workspace, errToast, refresh, rebuild, docs, bumpIndex, autoUpdateLinks, followFolder]);
 
   /** True once the folder is gone. */
   const deleteDirectory = useCallback(async (entry: DirectoryEntry): Promise<boolean> => {
@@ -481,7 +506,11 @@ export function useFileTree(
       const res = m.dir
         ? await bridge.directory.rename(ws.workspaceId, m.from, m.to, { autoUpdateLinks })
         : await bridge.file.rename(ws.workspaceId, m.from, m.to, { autoUpdateLinks });
-      if (!res.ok) { errToast(res.error, `Couldn’t move “${noteName(m.from)}”`); continue; }
+      if (!res.ok) {
+        if (res.error.code === "ALREADY_EXISTS") toast(`Couldn’t move “${noteName(m.from)}”. ${parentDir(m.to) ? `“${fileName(parentDir(m.to))}”` : "The top folder"} already has something with that name.`, "error");
+        else errToast(res.error, `Couldn’t move “${noteName(m.from)}”`);
+        continue;
+      }
       docs.renameEntryDocs(ws.workspaceId, m.from, m.to);
       if (m.dir) workspaceIndex.movePrefix(ws.workspaceId, m.from, m.to);
       else workspaceIndex.move(ws.workspaceId, m.from, m.to);
@@ -490,13 +519,14 @@ export function useFileTree(
     if (moved.length > 0) {
       bumpIndex();
       for (const d of new Set(moved.flatMap((m) => [parentDir(m.from), parentDir(m.to)]))) await reloadDir(ws, d);
+      for (const m of moved) if (m.dir) await followFolder(ws, openUnder(m.from), m.from, m.to);
       await rebuild(ws);
     }
     return moved;
-  }, [autoUpdateLinks, errToast, docs, bumpIndex, reloadDir, rebuild]);
+  }, [autoUpdateLinks, errToast, toast, docs, bumpIndex, reloadDir, rebuild, followFolder]);
 
   const moveEntries = useCallback(async (rels: string[], destDir: string) => {
-    if (!workspace) return;
+    if (!workspace) return [];
     const ws = workspace;
     const kindOf = (rel: string): boolean => {
       for (const list of [entries, ...tree.children.values()]) {
@@ -508,14 +538,22 @@ export function useFileTree(
     const pairs = rels
       .filter((r) => parentDir(r) !== destDir && destDir !== r && !destDir.startsWith(`${r}/`))
       .map((from) => ({ from, to: joinRel(destDir, fileName(from)), dir: kindOf(from) }));
-    if (pairs.length === 0) return;
+    if (pairs.length === 0) return [];
     const moved = await applyMoves(ws, pairs);
-    if (moved.length === 0) return;
+    if (moved.length === 0) return [];
     const label = moved.length === 1 ? `“${noteName(moved[0]!.to)}”` : `${moved.length} items`;
     toast(`Moved ${label} to ${destDir ? `“${fileName(destDir)}”` : "the top folder"}.`, "info", {
       label: "Undo",
-      run: () => { void applyMoves(ws, moved.map((m) => ({ from: m.to, to: m.from, dir: m.dir }))); },
+      run: () => {
+        void (async () => {
+          const [back] = await applyMoves(ws, moved.map((m) => ({ from: m.to, to: m.from, dir: m.dir })));
+          if (!back) return;
+          setTree((p) => ({ ...p, selected: back.to }));
+          focusRow(back.to);
+        })();
+      },
     });
+    return moved.map((m) => m.to);
   }, [workspace, entries, tree.children, applyMoves, toast]);
 
   const visibleRows = useMemo(() => {
@@ -703,6 +741,13 @@ export function useFileTree(
     setTree((p) => ({ ...p, selected: rel }));
   }, [workspace, select]);
 
+  const moveAndShow = useCallback(async (rels: string[], destDir: string) => {
+    const [first] = await moveEntries(rels, destDir);
+    if (first === undefined) return;
+    await reveal(first);
+    focusRow(first);
+  }, [moveEntries, reveal]);
+
   const expandAll = useCallback(async () => {
     if (!workspace) return;
     const bridge = getBridge();
@@ -754,9 +799,9 @@ export function useFileTree(
   }, [tree, sort]);
 
   return {
-    entries: sortedEntries, allFiles, tree: sortedTree, sidebarLoading, loadError, creating, createName, setCreateName, createError,
+    entries: sortedEntries, allFiles, allFolders, tree: sortedTree, sidebarLoading, loadError, creating, createName, setCreateName, createError,
     refresh, rebuild, toggleDir, beginCreate, createUntitledNote, createUntitledCanvas, cancelCreate, commitCreate, commitRename,
-    removeEntry, moveEntries, resetTree, select, beginRename, cancelRename, visibleRows, onTreeKeyDown,
+    removeEntry, moveEntries, moveAndShow, resetTree, select, beginRename, cancelRename, visibleRows, onTreeKeyDown,
     preferredNewNoteDir, selectedEntry, sort, setSort, reveal, expandAll, collapseAll,
   };
 }

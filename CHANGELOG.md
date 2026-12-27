@@ -4,6 +4,12 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Added
+
+- "Move to folder…" in a note's menu and in the menu of the file list, for a
+  note, a folder or everything chosen. Type to find the folder. It says when a
+  name is taken there or a link would stop working, and offers Undo.
+
 ### Changed
 
 - The icon strip is in three groups: Files, Search, Favourites; Today, Tasks,
@@ -82,7 +88,8 @@ All notable changes to takenotes.
 - Notes can be found by name at once in a large workspace. Before, Find a note
   said there was no such note until all of them had been read.
 - In a short window, or at 200% zoom, Settings is no longer cut off.
-- Undo after deleting a note puts the keyboard back on that note.
+- Undo after deleting or moving a note puts the keyboard back on that note.
+- A folder that was open stays open when it is moved.
 - Screen readers hear a name for the text of a note, and the names of buttons
   match the words on them. Hints in empty fields are easier to read.
 - Copy text, Copy path and Copy details did nothing and said "copied". They now

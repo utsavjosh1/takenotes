@@ -24,6 +24,8 @@ export type MenuOps = {
   openLocal: () => void;
   copyPath: (rel: string) => void;
   addFavorite: (entry: DirectoryEntry) => void;
+  /** Opens the dialog that asks which folder. */
+  moveToFolder: (rels: string[]) => void;
 };
 
 /** What deleting a note does here, in the words of this system. */
@@ -35,10 +37,11 @@ export const deleteLabel = (kind: WorkspaceInfo["type"], platform: DesktopPlatfo
 export function buildFileMenu(
   e: React.MouseEvent,
   entry: DirectoryEntry,
-  ctx: { workspaceId: string; workspaceType: WorkspaceInfo["type"]; platform: PlatformState; shortcut: (id: CommandId) => string; ops: MenuOps },
+  ctx: { chosen: string[]; workspaceId: string; workspaceType: WorkspaceInfo["type"]; platform: PlatformState; shortcut: (id: CommandId) => string; ops: MenuOps },
 ): NonNullable<CtxMenu> {
   const { platform, shortcut, ops } = ctx;
   const openable = entry.kind !== "directory" && (entry.fileClass === "markdown" || entry.fileClass === "text" || isCanvasPath(entry.relativePath));
+  const move = { label: ctx.chosen.length > 1 ? `Move ${ctx.chosen.length} items to folder…` : "Move to folder…", run: () => ops.moveToFolder(ctx.chosen) };
   ops.select(entry.relativePath);
   return {
     x: e.clientX, y: e.clientY,
@@ -47,6 +50,7 @@ export function buildFileMenu(
       { label: "New folder…", run: () => ops.beginCreate(entry.relativePath, true) },
       { label: "---", run: () => undefined },
       { label: "Rename", shortcut: shortcut("tree.rename"), run: () => ops.beginRename(entry.relativePath) },
+      move,
       { label: "Copy path", run: () => ops.copyPath(entry.relativePath) },
       { label: "Add to Favourites", run: () => ops.addFavorite(entry) },
       { label: revealLabel(platform.platform), run: () => void getBridge()?.shell.reveal(ctx.workspaceId, entry.relativePath) },
@@ -55,6 +59,7 @@ export function buildFileMenu(
     ] : [
       ...(openable ? [{ label: "Open", run: () => ops.openFile(entry.relativePath) }] : []),
       { label: "Rename", shortcut: shortcut("tree.rename"), run: () => ops.beginRename(entry.relativePath) },
+      move,
       { label: "Copy path", run: () => ops.copyPath(entry.relativePath) },
       { label: "Add to Favourites", run: () => ops.addFavorite(entry) },
       { label: revealLabel(platform.platform), run: () => void getBridge()?.shell.reveal(ctx.workspaceId, entry.relativePath) },

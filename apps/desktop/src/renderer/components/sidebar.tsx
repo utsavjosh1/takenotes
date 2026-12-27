@@ -96,7 +96,7 @@ export function Sidebar({
   setMenu: (menu: CtxMenu) => void;
   showView: (v: SidebarView) => void;
   onOpenNote: (rel: string, line?: number) => void;
-  showFileMenu: (e: ReactMouseEvent, entry: DirectoryEntry) => void;
+  showFileMenu: (e: ReactMouseEvent, entry: DirectoryEntry, chosen: string[]) => void;
   showSidebarMenu: (e: ReactMouseEvent) => void;
   hoverFilePreview: (rel: string, x: number, y: number) => void;
   clearHover: () => void;

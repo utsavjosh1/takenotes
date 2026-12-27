@@ -17,6 +17,7 @@
     "./commands/hotkeys": "./src/commands/hotkeys.ts",
     "./commands/palette": "./src/commands/palette.ts",
     "./commands/registry": "./src/commands/registry.ts",
+    "./explorer/move": "./src/explorer/move.ts",
     "./explorer/sort": "./src/explorer/sort.ts",
     "./favorites/store": "./src/favorites/store.ts",
     "./outline/extract": "./src/outline/extract.ts",
