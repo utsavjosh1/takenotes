@@ -46,6 +46,7 @@ describe("ipc handler sender audit", () => {
         "file:create",
         "file:importBinary",
         "file:read",
+        "file:readPicture",
         "file:rename",
         "file:trash",
         "file:write",

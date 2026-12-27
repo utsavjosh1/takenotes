@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
+import { classifyAttachment } from "@takenotes/core/attachments/import";
 import { ancestorsOf, DEFAULT_EXPLORER_SORT, findByFirstLetters, nameProblem, parseExplorerSort, sortEntries, type ExplorerSort } from "@takenotes/core/explorer/sort";
 import { isWslKind, moveToTrashLabel, trashName } from "@takenotes/platform/filesystem";
 import { useAsk } from "@takenotes/ui/dom";
@@ -35,6 +36,8 @@ export type CreatingState = { dir: string; folder: boolean } | null;
 export type FileTreeApi = {
   entries: DirectoryEntry[];
   allFiles: DirectoryEntry[];
+  /** Every picture, for the notes that show them. Null until the folders were read. */
+  allPictures: DirectoryEntry[] | null;
   /** Every folder in the workspace, empty ones too. */
   allFolders: string[];
   tree: TreeState;
@@ -101,6 +104,7 @@ export function useFileTree(
   const entries = useMemo(() => rootEntries.filter((e) => e.relativePath !== ".takenotes"), [rootEntries]);
   const [tree, setTree] = useState<TreeState>({ expanded: new Set(), children: new Map(), loading: new Set(), renaming: null, selected: null });
   const [allFiles, setAllFiles] = useState<DirectoryEntry[]>([]);
+  const [allPictures, setAllPictures] = useState<DirectoryEntry[] | null>(null);
   const [allFolders, setAllFolders] = useState<string[]>([]);
   const [creating, setCreating] = useState<CreatingState>(null);
   const [createName, setCreateNameState] = useState("");
@@ -188,6 +192,7 @@ export function useFileTree(
     // Quick-open index builds from directory.list, which is helper-backed
     // for WSL workspaces — no native-only gate here (§13, §18).
     const out: DirectoryEntry[] = [];
+    const pictures: DirectoryEntry[] = [];
     const listings = new Map<string, DirectoryEntry[]>();
     const queue = [""];
     for (let i = 0; i < queue.length && out.length < MAX_LISTED_FILES; i++) {
@@ -198,11 +203,13 @@ export function useFileTree(
       for (const e of res.result) {
         if (e.kind === "directory") queue.push(e.relativePath);
         else if (e.fileClass === "markdown" || e.fileClass === "text") out.push(e);
+        else if (classifyAttachment(e.name) === "image") pictures.push(e);
       }
     }
     // A later run knows more than this one.
     if (run !== rebuildRun.current) return;
     setAllFiles(out);
+    setAllPictures(pictures);
     setAllFolders(queue.filter((dir) => dir !== "" && dir !== ".takenotes" && !dir.startsWith(".takenotes/")));
     // Folders with more than 40 notes start collapsed; smaller ones start open.
     if (autoExpandRef.current) {
@@ -232,6 +239,7 @@ export function useFileTree(
     setEntries([]);
     setTree({ expanded: new Set(), children: new Map(), loading: new Set(), renaming: null, selected: null });
     setAllFiles([]);
+    setAllPictures(null);
     setAllFolders([]);
     setCreating(null);
     setCreateName("");
@@ -808,7 +816,7 @@ export function useFileTree(
   }, [tree, sort]);
 
   return {
-    entries: sortedEntries, allFiles, allFolders, tree: sortedTree, sidebarLoading, loadError, creating, createName, setCreateName, createError,
+    entries: sortedEntries, allFiles, allPictures, allFolders, tree: sortedTree, sidebarLoading, loadError, creating, createName, setCreateName, createError,
     refresh, rebuild, toggleDir, beginCreate, createUntitledNote, createUntitledCanvas, cancelCreate, commitCreate, commitRename,
     removeEntry, moveEntries, moveAndShow, resetTree, select, beginRename, cancelRename, visibleRows, onTreeKeyDown,
     preferredNewNoteDir, selectedEntry, sort, setSort, reveal, expandAll, collapseAll,

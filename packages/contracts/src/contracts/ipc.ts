@@ -52,6 +52,13 @@ export type FileReadResult = {
   hadBom: boolean;
 };
 
+/** A picture's bytes, exactly as they are in the file. */
+export type PictureReadResult = {
+  bytes: Uint8Array;
+  /** Such as `image/png`, from the name of the file. */
+  type: string;
+};
+
 export type IpcResult<T> = { ok: true; result: T } | { ok: false; error: AppError };
 
 export type WslDistribution = {

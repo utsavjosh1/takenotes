@@ -1,9 +1,13 @@
 import { iconMarkup } from "@takenotes/ui/dom";
-import { EditorSelection, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
+import { EditorSelection, StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import { RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import { classifyAttachment } from "@takenotes/core/attachments/import";
+import { embedsOnLine, type EmbedRef, type PictureFile } from "@takenotes/core/attachments/pictures";
 import { parseEmbedFragment, parseEmbedSize } from "@takenotes/core/links/embed-params";
+import { PICTURE_PROBLEMS, type PictureProblem, type Pictures } from "./pictures";
 
 /**
  * Single-surface Markdown WYSIWYG (ADR-0015): the user types into
@@ -138,10 +142,6 @@ const CALLOUT_OPEN = /^\s*>\s*\[!([A-Za-z0-9_-]+)\]/;
 
 /** Media extensions rendered with an in-editor preview chip (see below). */
 const MEDIA_EXT = /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|mp4|webm|mov|mkv|ogv|m4v|pdf|png|jpe?g|gif|webp|svg|bmp|avif)(?:[?#]|$)/i;
-
-/** `![alt](src)` / `![[src]]` image-or-media source on one line. */
-const IMAGE_MD = /![^\n]*?\(\s*(?:<([^>]+)>|(\S+?))\s*(?:"[^"]*"|'[^']*')?\s*\)/;
-const WIKILINK_MEDIA = /![[\s]*([^\]|\]]+?)[\s\]|]/;
 
 /** Footnote reference `[^id]` (not a definition) and definition prefix. */
 const FOOTNOTE_REF = /\[\^([^\]]+)\]/g;
@@ -361,8 +361,8 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
         return;
       }
       // Images/media: the markdown line earns a class; the label shows
-      // (bracket marks + URL hide like links) and a preview renders as
-      // an additive block widget below — source never replaced.
+      // (bracket marks + URL hide like links) and the picture renders as
+      // an additive block widget beside the line — source never replaced.
       if (ref.name === "Image") {
         lineClasses.push({ line: lineOf(ref.from), cls: "wys-media" });
       }
@@ -377,6 +377,12 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
         const parent = ref.node.parent;
         if (!parent || (parent.name !== "Link" && parent.name !== "Image")) return;
         if (parent.getChildren("LinkMark").length === 0) return;
+      }
+      // An address that is being typed stays in view until the caret leaves it.
+      if (ref.name === "URL" || ref.name === "LinkMark") {
+        const link = ref.node.parent;
+        const open = link?.getChildren("LinkMark").find((m) => state.sliceDoc(m.from, m.to) === "(");
+        if (link && open && state.selection.ranges.some((r) => r.head > open.from && r.head < link.to)) return;
       }
       // `# ` and `> ` hide with their trailing space so text starts flush.
       const trail = (ref.name === "HeaderMark" || ref.name === "QuoteMark") && state.sliceDoc(ref.to, ref.to + 1) === " " ? 1 : 0;
@@ -459,10 +465,15 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
         const emFrom = line.from + em.index;
         const emTo = emFrom + em[0].length;
         if (inRanges(literal, emFrom, emTo)) continue;
+        // Still being typed: the closing brackets are already there, and
+        // drawing it now would push the caret out of the name.
+        if (state.selection.ranges.some((r) => r.head > emFrom && r.head < emTo)) continue;
         const inner = em[1] ?? "";
         const target = inner.split("|")[0]!.split("#")[0]!.trim() || inner.trim();
         if (!target) continue;
-        embeds.push({ from: emFrom, to: emTo, target });
+        // A picture with words of its own shows those, as its caption.
+        const words = classifyAttachment(target) === "image" ? embedsOnLine(em[0])[0]?.alt : "";
+        embeds.push({ from: emFrom, to: emTo, target: words || target });
       }
     }
     // Note links: brackets (and the target before `|`) hide; the visible
@@ -484,8 +495,11 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
     }
     // Media/embed source lines earn a preview block below the source.
     if (!lineInCode) {
-      const imgSrc = mediaSrcOnLine(line.text);
-      if (imgSrc && MEDIA_EXT.test(imgSrc)) mediaLines.add(lineNo);
+      const media = mediaOnLine(line.text).filter((r) => !insideCode(tree, line.from + r.from));
+      if (media.length > 0) {
+        mediaLines.add(lineNo);
+        if (standsAlone(line.text, media)) lineClasses.push({ line: lineNo, cls: "wys-caption" });
+      }
     }
   }
   // `%%comments%%` hide entirely (complete pairs only — unclosed stays
@@ -581,13 +595,32 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
   };
 }
 
-/** Media source URL on one source line, if it carries an image/media ref. */
+/** The pictures and other media files one line shows. */
+function mediaOnLine(lineText: string): EmbedRef[] {
+  return embedsOnLine(lineText).filter((r) => MEDIA_EXT.test(r.target));
+}
+
+/** `code` that happens to look like a picture stays code. */
+function insideCode(tree: ReturnType<typeof syntaxTree>, pos: number): boolean {
+  for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+    if (node.name === "InlineCode" || node.name === "CodeBlock" || node.name === "FencedCode") return true;
+  }
+  return false;
+}
+
+/** Media source on one source line, if it carries an image/media ref. */
 export function mediaSrcOnLine(lineText: string): string | null {
-  const img = IMAGE_MD.exec(lineText);
-  if (img) return (img[1] ?? img[2] ?? "").trim() || null;
-  const wiki = WIKILINK_MEDIA.exec(lineText);
-  if (wiki) return wiki[1]!.trim() || null;
-  return null;
+  return mediaOnLine(lineText)[0]?.target ?? null;
+}
+
+/** Nothing on the line but pictures: its text is then the caption. */
+function standsAlone(lineText: string, media: EmbedRef[]): boolean {
+  let rest = lineText;
+  for (const r of media.slice().reverse()) {
+    if (classifyAttachment(r.target.replace(/[?#].*$/, "")) !== "image") return false;
+    rest = rest.slice(0, r.from) + rest.slice(r.to);
+  }
+  return rest.trim() === "";
 }
 
 /** `![[target|alias]]` target + alias slots on one source line (either may
@@ -764,69 +797,113 @@ function applyDims(el: HTMLElement, dims: { width?: number; height?: number } | 
   if (dims.height !== undefined) el.style.height = `${dims.height}px`;
 }
 
-/** Stands in for a file the page cannot show. */
-function fileLabel(icon: "image" | "file", src: string): HTMLElement {
+/** Stands in for a file the page doesn't show, with the reason when there is one. */
+function fileLabel(icon: "image" | "file", src: string, text = src.split("/").pop() || src): HTMLElement {
   const label = document.createElement("span");
   label.className = "wys-file-label";
   label.innerHTML = iconMarkup(icon);
-  label.append(src.split("/").pop() || src);
+  label.append(text);
   label.title = src;
   return label;
 }
 
-/** Additive preview below an image/media source line. The Markdown stays
- * fully editable above; this block never replaces source, so cursor,
- * selection, and undo are unaffected. Remote URLs never load: only
- * relative local paths preview (same-root images); anything else shows
- * a neutral label chip. */
-class MediaPreviewWidget extends WidgetType {
-  constructor(
-    readonly src: string,
-    readonly dims?: { width?: number; height?: number },
-  ) {
-    super();
-  }
-  eq(other: MediaPreviewWidget): boolean {
-    return other.src === this.src && other.dims?.width === this.dims?.width && other.dims?.height === this.dims?.height;
-  }
+/** Sound, video and PDF files: the page names them and doesn't open them. */
+class FileWidget extends WidgetType {
+  constructor(readonly src: string) { super(); }
+  eq(other: FileWidget): boolean { return other.src === this.src; }
   toDOM(): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "wys-media-preview";
-    wrap.contentEditable = "false";
-    if (/^(https?:|data:|blob:|javascript:|vbscript:)/i.test(this.src) || this.src.startsWith("/")) {
-      wrap.replaceChildren(fileLabel("image", this.src));
-      return wrap;
-    }
-    const kind = MEDIA_EXT.exec(this.src)?.[1]?.toLowerCase() ?? "";
-    if (["mp3", "wav", "ogg", "oga", "m4a", "flac", "aac", "opus"].includes(kind)) {
-      const audio = document.createElement("audio");
-      audio.controls = true;
-      audio.src = this.src;
-      wrap.appendChild(audio);
-      return wrap;
-    }
-    if (["mp4", "webm", "mov", "mkv", "ogv", "m4v"].includes(kind)) {
-      const video = document.createElement("video");
-      video.controls = true;
-      video.preload = "metadata";
-      video.src = this.src;
-      applyDims(video, this.dims);
-      wrap.appendChild(video);
-      return wrap;
-    }
-    if (kind === "pdf") {
-      wrap.appendChild(fileLabel("file", this.src));
-      return wrap;
-    }
-    const img = document.createElement("img");
-    img.src = this.src;
-    img.alt = "";
-    img.loading = "lazy";
-    applyDims(img, this.dims);
-    img.addEventListener("error", () => {
-      wrap.replaceChildren(fileLabel("image", this.src));
+    wrap.appendChild(fileLabel("file", this.src));
+    return wrap;
+  }
+}
+
+/** Why a picture isn't on the page. */
+class PictureProblemWidget extends WidgetType {
+  constructor(readonly src: string, readonly problem: PictureProblem) { super(); }
+  eq(other: PictureProblemWidget): boolean { return other.src === this.src && other.problem === this.problem; }
+  toDOM(): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "wys-media-preview";
+    wrap.appendChild(fileLabel("image", this.src, PICTURE_PROBLEMS[this.problem](pictureName(this.src))));
+    return wrap;
+  }
+}
+
+function pictureName(src: string): string {
+  return src.split(/[\\/]/).pop() || src;
+}
+
+/** How tall each picture was the last time, so the page keeps its place when
+ * one is drawn again. */
+const drawnHeights = new Map<string, number>();
+
+/** A picture has its real height now. The editor only measures its lines again
+ * when something in it changed, and without that the arrow keys and clicks
+ * below the picture would land on the wrong line. */
+const pictureDrawn = StateEffect.define<string>();
+
+/** A picture from the workspace. It sits beside the line that links to it and
+ * never replaces it, so the caret, the selection and undo are unaffected. */
+class PictureWidget extends WidgetType {
+  readonly key: string;
+  private readonly drawn: number | undefined;
+  constructor(
+    readonly file: PictureFile,
+    readonly alt: string,
+    readonly dims: { width?: number; height?: number } | undefined,
+    readonly pictures: Pictures,
+  ) {
+    super();
+    this.key = [file.relativePath, file.mtimeMs, file.size, dims?.width, dims?.height].join("|");
+    this.drawn = drawnHeights.get(this.key);
+  }
+  eq(other: PictureWidget): boolean {
+    return other.key === this.key && other.alt === this.alt && other.drawn === this.drawn;
+  }
+  /** Only the height became known: what is on the page stays. */
+  updateDOM(dom: HTMLElement, _view: EditorView, from: PictureWidget): boolean {
+    return from.key === this.key && from.alt === this.alt && dom.childElementCount > 0;
+  }
+  again(): PictureWidget {
+    return new PictureWidget(this.file, this.alt, this.dims, this.pictures);
+  }
+  get estimatedHeight(): number {
+    return this.drawn ?? -1;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "wys-media-preview";
+    if (this.drawn) wrap.style.minHeight = `${this.drawn}px`;
+    const settle = (shown: HTMLElement): void => {
+      wrap.replaceChildren(shown);
+      wrap.style.minHeight = "";
+      if (!wrap.isConnected) return;
+      drawnHeights.set(this.key, wrap.offsetHeight);
+      view.dispatch({ effects: pictureDrawn.of(this.key) });
+    };
+    const fail = (problem: PictureProblem): void => {
+      settle(fileLabel("image", this.file.relativePath, PICTURE_PROBLEMS[problem](pictureName(this.file.relativePath))));
+    };
+    void this.pictures.load(this.file).then((got) => {
+      if (typeof got === "string") { fail(got); return; }
+      const url = URL.createObjectURL(got);
+      const img = document.createElement("img");
+      img.alt = this.alt || pictureName(this.file.relativePath);
+      img.draggable = false;
+      applyDims(img, this.dims);
+      img.addEventListener("load", () => { URL.revokeObjectURL(url); settle(img); });
+      img.addEventListener("error", () => { URL.revokeObjectURL(url); fail("unreadable"); });
+      img.src = url;
     });
-    wrap.appendChild(img);
+    // A click puts the caret at the end of the line the picture belongs to.
+    wrap.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      view.dispatch({ selection: { anchor: view.state.doc.lineAt(view.posAtDOM(wrap)).to } });
+      view.focus();
+    });
     return wrap;
   }
 }
@@ -866,6 +943,8 @@ export type WysiwygOptions = {
   /** Raw source on the cursor line (off: marks stay hidden everywhere, the caret skips them). */
   reveal?: boolean;
   linkExists?: (target: string) => boolean;
+  /** Finds and reads the pictures the note links to (absent = none are shown). */
+  pictures?: Pictures;
   /** Reads the note title; a first heading that repeats it is hidden (kept in the file). */
   title?: () => string;
 };
@@ -959,17 +1038,29 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
  * wikilink chars in the changed text) just map existing decorations —
  * no full-document `collectWysiwygRanges` scan, so typing in large
  * notes stays O(change) instead of O(doc). */
-export function buildMediaPreviewDecorations(state: EditorState): DecorationSet {
+export function buildMediaPreviewDecorations(state: EditorState, pictures?: Pictures): DecorationSet {
   const ranges = collectWysiwygRanges(state, 0, state.doc.length);
+  const captions = new Set(ranges.lineClasses.filter((l) => l.cls === "wys-caption").map((l) => l.line));
   const builder = new RangeSetBuilder<Decoration>();
   for (const lineNo of ranges.mediaLines) {
-    if (lineNo < 1 || lineNo > state.doc.lines) continue;
     const line = state.doc.line(lineNo);
-    const src = mediaSrcOnLine(line.text);
-    if (!src) continue;
-    // Dims parse from live text (no range-shape change); `eq` covers
-    // them so resizing the params rebuilds the preview.
-    builder.add(line.to, line.to, Decoration.widget({ widget: new MediaPreviewWidget(src, mediaDimsOnLine(line.text) ?? undefined), side: 1, block: true }));
+    const above: WidgetType[] = [];
+    const below: WidgetType[] = [];
+    for (const ref of mediaOnLine(line.text)) {
+      if (insideCode(syntaxTree(state), line.from + ref.from)) continue;
+      if (classifyAttachment(ref.target.replace(/[?#].*$/, "")) !== "image") {
+        // `![[clip.mp4]]` already shows its name on the line.
+        if (ref.form === "markdown") below.push(new FileWidget(ref.target));
+        continue;
+      }
+      const found = pictures?.find(ref);
+      if (!found) continue;
+      if ("problem" in found) { below.push(new PictureProblemWidget(ref.target, found.problem)); continue; }
+      const dims = mediaDimsOnLine(line.text.slice(ref.from, ref.to)) ?? undefined;
+      (captions.has(lineNo) ? above : below).push(new PictureWidget(found.file, ref.alt, dims, pictures!));
+    }
+    for (const widget of above) builder.add(line.from, line.from, Decoration.widget({ widget, side: -1, block: true }));
+    for (const widget of below) builder.add(line.to, line.to, Decoration.widget({ widget, side: 1, block: true }));
   }
   return builder.finish();
 }
@@ -977,7 +1068,8 @@ export function buildMediaPreviewDecorations(state: EditorState): DecorationSet 
 /** True when a document change could add/remove/move a media preview
  * (or toggle fenced-code which hides previews). Checks only the changed
  * ranges — old + new text — for `!` (markdown/wikilink image), fence
- * markers (``` / ~~~), and link chars. Plain prose typing returns false
+ * markers (``` / ~~~), and link chars, and the text just before it: the
+ * closing brackets are there before the name is typed. Plain prose typing returns false
  * so the caller can `deco.map()` without a full-doc scan. */
 export function mediaChangeAffectsPreviews(tr: { changes: { iterChanges: (cb: (fromA: number, toA: number, fromB: number, toB: number) => void) => void }; startState: { sliceDoc: (from: number, to: number) => string }; state: { sliceDoc: (from: number, to: number) => string } }): boolean {
   let hit = false;
@@ -987,6 +1079,8 @@ export function mediaChangeAffectsPreviews(tr: { changes: { iterChanges: (cb: (f
     // enough to detect a media/fence marker (previews need `!` or fence).
     const oldText = tr.startState.sliceDoc(fromA, Math.min(toA, fromA + 2000));
     const newText = tr.state.sliceDoc(fromB, Math.min(toB, fromB + 2000));
+    const before = tr.state.sliceDoc(Math.max(0, fromB - 300), fromB);
+    if (before.slice(before.lastIndexOf("\n") + 1).includes("![")) { hit = true; return; }
     const combined = `${oldText}\n${newText}`;
     if (combined.includes("!") || combined.includes("`") || combined.includes("~") || combined.includes("[[") || combined.includes("]]") || combined.includes("](")) {
       hit = true;
@@ -995,14 +1089,30 @@ export function mediaChangeAffectsPreviews(tr: { changes: { iterChanges: (cb: (f
   return hit;
 }
 
-function mediaPreviewField(enabled: boolean): Extension {
+/** Tell an open editor to look its pictures up again: a file came, went or
+ * changed, or the note moved. Pictures that are the same stay as they are. */
+export const picturesChanged = StateEffect.define<null>();
+
+function withHeight(deco: DecorationSet, key: string): DecorationSet {
+  const again: Range<Decoration>[] = [];
+  const isIt = (value: Decoration): boolean => value.spec.widget instanceof PictureWidget && value.spec.widget.key === key;
+  for (const at = deco.iter(); at.value; at.next()) {
+    if (isIt(at.value)) again.push(Decoration.widget({ ...at.value.spec, widget: (at.value.spec.widget as PictureWidget).again() }).range(at.from));
+  }
+  return deco.update({ filter: (_from, _to, value) => !isIt(value), add: again });
+}
+
+function mediaPreviewField(enabled: boolean, pictures: Pictures | undefined): Extension {
   const field = StateField.define<DecorationSet>({
-    create: (state) => (enabled ? buildMediaPreviewDecorations(state) : Decoration.none),
+    create: (state) => (enabled ? buildMediaPreviewDecorations(state, pictures) : Decoration.none),
     update: (deco, tr) => {
       if (!enabled) return Decoration.none;
+      if (tr.effects.some((e) => e.is(picturesChanged))) return buildMediaPreviewDecorations(tr.state, pictures);
+      const drawn = tr.effects.find((e) => e.is(pictureDrawn))?.value;
+      if (drawn !== undefined) deco = withHeight(deco, drawn);
       if (!tr.docChanged) return deco.map(tr.changes);
       if (!mediaChangeAffectsPreviews(tr)) return deco.map(tr.changes);
-      return buildMediaPreviewDecorations(tr.state);
+      return buildMediaPreviewDecorations(tr.state, pictures);
     },
     provide: (f) => EditorView.decorations.from(f),
   });
@@ -1107,5 +1217,5 @@ export function wysiwyg(opts?: WysiwygOptions): Extension {
       provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none),
     },
   );
-  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled), rawClipboardHandlers(), ...(enabled ? [emptyLineHint()] : [])];
+  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled, opts?.pictures), rawClipboardHandlers(), ...(enabled ? [emptyLineHint()] : [])];
 }

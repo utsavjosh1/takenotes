@@ -126,6 +126,7 @@ export function NoteArea({
             replaced={doc.replaced ?? 0}
             content={doc.content}
             relativePath={doc.relativePath}
+            pictureFiles={treeApi.allPictures}
             lineNumbers={settings.lineNumbers}
             wordWrap={settings.wordWrap}
             livePreview={settings.livePreview && !plainDocs.has(sessionOf(doc))}

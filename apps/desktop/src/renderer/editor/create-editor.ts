@@ -1,4 +1,5 @@
 import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
+import type { Pictures } from "./pictures";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, ViewUpdate, keymap, lineNumbers, panels, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
@@ -37,6 +38,8 @@ export type EditorOptions = {
   plain?: boolean;
   /** Whether a `[[target]]` resolves to a note (unresolved links render amber). */
   linkExists?: (target: string) => boolean;
+  /** The pictures the note links to (absent = none are shown). */
+  pictures?: Pictures;
   /** Note title: a first heading repeating it is hidden on the page. */
   title?: () => string;
   /** `[[` file/heading completion (absent = no link completer). */
@@ -185,6 +188,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
     wysiwyg({
       livePreview: opts.livePreview !== false,
       ...(opts.linkExists ? { linkExists: opts.linkExists } : {}),
+      ...(opts.pictures ? { pictures: opts.pictures } : {}),
       ...(opts.title ? { title: opts.title } : {}),
     }),
     // `[[` file/heading completion (Step 4): files disambiguate by

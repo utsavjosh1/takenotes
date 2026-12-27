@@ -88,7 +88,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
     const bridge = getBridge();
     if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return []; }
     const links: string[] = [];
-    const existing = new Set(treeApi.allFiles.map((f) => f.relativePath.toLowerCase()));
+    const existing = new Set([...treeApi.allFiles, ...(treeApi.allPictures ?? [])].map((f) => f.relativePath.toLowerCase()));
     let imported = 0;
     let skipped = 0;
     for (const file of Array.from(files)) {

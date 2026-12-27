@@ -7,6 +7,7 @@ import type {
   FileReadResult,
   FileRevision,
   IpcResult,
+  PictureReadResult,
   PlatformReport,
   RecentWorkspaceInfo,
   RecoveryRestoreResult,
@@ -75,6 +76,8 @@ export type TakeNotesApi = {
   };
   file: {
     read(workspaceId: string, relativePath: string): Promise<IpcResult<FileReadResult>>;
+    /** A picture's bytes, so that a note can show it. Picture files inside the workspace only. */
+    readPicture(workspaceId: string, relativePath: string): Promise<IpcResult<PictureReadResult>>;
     rename(workspaceId: string, oldPath: string, newPath: string, opts?: { autoUpdateLinks?: boolean }): Promise<IpcResult<null>>;
     trash(workspaceId: string, relativePath: string): Promise<IpcResult<null>>;
     write(args: {
@@ -208,6 +211,7 @@ const api: TakeNotesApi = {
   },
   file: {
     read: (workspaceId, relativePath) => ipcRenderer.invoke("file:read", workspaceId, relativePath),
+    readPicture: (workspaceId, relativePath) => ipcRenderer.invoke("file:readPicture", workspaceId, relativePath),
     rename: (workspaceId, oldPath, newPath, opts) => ipcRenderer.invoke("file:rename", workspaceId, oldPath, newPath, opts),
     trash: (workspaceId, relativePath) => ipcRenderer.invoke("file:trash", workspaceId, relativePath),
     write: (args) => ipcRenderer.invoke("file:write", args),

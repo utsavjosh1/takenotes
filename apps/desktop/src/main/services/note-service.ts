@@ -1,7 +1,7 @@
 import type { WorkspaceKind } from "@takenotes/platform/types";
 import { appError, type AppError } from "@takenotes/contracts/errors";
 import { updateFrontmatter, type PropertyRegistry } from "@takenotes/core/index/properties";
-import type { DirectoryEntry } from "@takenotes/contracts/ipc";
+import type { DirectoryEntry, PictureReadResult } from "@takenotes/contracts/ipc";
 import { isNativeWorkspace } from "../workspace/registry.js";
 import type { FileAdapter } from "../workspace/file-adapter.js";
 import type { ReadResult } from "../workspace/local-workspace.js";
@@ -252,6 +252,15 @@ export class NoteService {
     } catch (err) {
       return { error: toWslError(err) };
     }
+  }
+
+  /** A picture's bytes, for showing it in a note. Not for WSL workspaces:
+   * their helper only carries text (see `importBinary`). */
+  async readPicture(workspaceId: string, relativePath: string): Promise<{ result: PictureReadResult } | { error: AppError }> {
+    const r = this.resolve(workspaceId);
+    if ("error" in r) return r;
+    if (r.kind === "native") return this.deps.native.readPicture(r.root, r.type, relativePath);
+    return { error: appError("INVALID_REQUEST", "Pictures in Linux folders can’t be shown yet.") };
   }
 
   /** Raw-byte attachment import (Step 4). Native workspaces write through

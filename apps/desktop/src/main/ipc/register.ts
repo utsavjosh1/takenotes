@@ -752,6 +752,24 @@ export function registerIpc(broadcast: (kind: string, payload: unknown) => void)
     return { ok: true, result: out.result };
   });
 
+  // Pictures inside notes: the one way the window gets at a picture's bytes.
+  // It has no file or web access of its own (see the page's CSP).
+  ipcMain.handle("file:readPicture", async (event, workspaceId: unknown, relativePath: unknown) => {
+    if (!senderIsOurs(event)) throw new Error("Unauthorized sender.");
+    const wid = validateWorkspaceId(workspaceId);
+    if ("error" in wid) return { ok: false, error: wid.error };
+    if (typeof relativePath !== "string") {
+      return { ok: false, error: { code: "INVALID_REQUEST", message: "Invalid picture request." } };
+    }
+    const reg = workspaces.get(wid.workspaceId);
+    if (!reg) return { ok: false, error: { code: "INVALID_REQUEST", message: "Unknown workspace." } };
+    const prep = handlerRel(reg, relativePath, false);
+    if ("error" in prep) return { ok: false, error: prep.error };
+    const out = await getNotes().readPicture(wid.workspaceId, prep.rel);
+    if ("error" in out) return { ok: false, error: out.error };
+    return { ok: true, result: out.result };
+  });
+
   ipcMain.handle("file:write", async (event, args: unknown) => {
     if (!senderIsOurs(event)) throw new Error("Unauthorized sender.");
     const a = args as { workspaceId?: unknown; relativePath?: unknown; content?: unknown; expectedHash?: unknown; newlineStyle?: unknown; hadBom?: unknown };

@@ -12,6 +12,7 @@
   "exports": {
     "./appearance/appearance": "./src/appearance/appearance.ts",
     "./attachments/import": "./src/attachments/import.ts",
+    "./attachments/pictures": "./src/attachments/pictures.ts",
     "./collections/evaluate": "./src/collections/evaluate.ts",
     "./collections/store": "./src/collections/store.ts",
     "./commands/hotkeys": "./src/commands/hotkeys.ts",

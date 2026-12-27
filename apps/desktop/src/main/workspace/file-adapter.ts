@@ -1,13 +1,14 @@
 import type { WorkspaceKind } from "@takenotes/platform/types";
 import { CoreNoteService } from "@takenotes/core/services/note-service";
 import { appError, type AppError } from "@takenotes/contracts/errors";
-import type { DirectoryEntry } from "@takenotes/contracts/ipc";
+import type { DirectoryEntry, PictureReadResult } from "@takenotes/contracts/ipc";
 import type { FileRevision } from "./revisions.js";
 import {
   createDirectory,
   createTextFile,
   deleteDirectory,
   listDirectory,
+  readPictureFile,
   renameDirectory,
   renamePath,
   resolveInsideRoot,
@@ -38,6 +39,8 @@ export interface FileAdapter {
     newlineStyle: "lf" | "crlf",
     hadBom: boolean,
   ): Promise<{ revision: FileRevision } | { error: AppError }>;
+  /** A picture's bytes, for showing it in a note. Never writes. */
+  readPicture(root: string, kind: WorkspaceKind, relativePath: string): Promise<{ result: PictureReadResult } | { error: AppError }>;
   createFile(root: string, kind: WorkspaceKind, relativePath: string, content?: string): Promise<{ revision: FileRevision } | { error: AppError }>;
   /** Raw-byte import (attachments): exclusive write, no encoding. */
   importBinary(root: string, kind: WorkspaceKind, relativePath: string, bytes: Buffer): Promise<{ revision: FileRevision } | { error: AppError }>;
@@ -90,6 +93,10 @@ export class NativeFileAdapter implements FileAdapter {
 
   createFile(root: string, kind: WorkspaceKind, relativePath: string, content = ""): Promise<{ revision: FileRevision } | { error: AppError }> {
     return createTextFile(root, kind, relativePath, content);
+  }
+
+  readPicture(root: string, kind: WorkspaceKind, relativePath: string): Promise<{ result: PictureReadResult } | { error: AppError }> {
+    return readPictureFile(root, kind, relativePath);
   }
 
   importBinary(root: string, kind: WorkspaceKind, relativePath: string, bytes: Buffer): Promise<{ revision: FileRevision } | { error: AppError }> {

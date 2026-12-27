@@ -35,6 +35,12 @@ untrusted plugins, remote code, or adversarial content, revisit confinement
 
 ## Content
 
+- Pictures in a note: the window has no file access. It asks for one through
+  `file:readPicture`, which takes a workspace-relative path, follows the path
+  rules above, opens only picture types up to 50 MB and never writes. The bytes
+  are shown from memory (`img-src blob:`) in an `<img>`, where an SVG runs no
+  script and loads nothing. Addresses on the web, `file:` addresses and paths
+  outside the workspace are never requested.
 - Markdown preview (when built) disables raw HTML, sanitizes URLs, blocks
   remote images by default. No `javascript:`/`file:`/`data:` from note content.
 - External links: allow `https:`, `mailto:` only, via `shell.openExternal`
