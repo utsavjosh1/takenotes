@@ -1,11 +1,12 @@
 /** Collections: a search kept under a name and shown as a table or a list.
  * They travel with the workspace as files in `.takenotes/collections`. */
-import { useMemo, useRef, useState, type JSX } from "react";
-import { Button, EmptyState, IconButton, Input, Menu, Notice, Segment, Select, Skeleton, type MenuItemDef } from "@takenotes/ui/dom";
+import { useDeferredValue, useMemo, useRef, useState, type JSX } from "react";
+import { Button, Dialog, EmptyState, IconButton, Input, Menu, Notice, Segment, Select, Skeleton, TextField, type MenuItemDef } from "@takenotes/ui/dom";
 import { evaluateCollectionView } from "@takenotes/core/collections/evaluate";
-import { COLLECTIONS_DIR, collectionFileName, type CollectionView, type CollectionViewKind } from "@takenotes/core/collections/store";
+import { emptyCollectionDoc, MAX_COLLECTION_QUERY_LEN, type CollectionView, type CollectionViewKind } from "@takenotes/core/collections/store";
 import type { DocumentIndexEntry } from "@takenotes/core/index/document";
-import type { CollectionsApi } from "../hooks/use-collections";
+import { SEARCH_FILTERS } from "@takenotes/core/search/hits";
+import type { CollectionDetails, CollectionsApi } from "../hooks/use-collections";
 import { usePageMemory } from "../hooks/use-page-memory";
 import { Icon } from "./icons";
 import { PageShell } from "./pages";
@@ -27,6 +28,59 @@ function NameField({ label, onDone }: { label: string; onDone: (name: string | n
   );
 }
 
+const matching = (n: number, more: boolean): string => (more ? `More than ${n.toLocaleString()} notes match.` : n === 1 ? "1 note matches." : `${n.toLocaleString()} notes match.`);
+
+/** The name and the search of a collection, new or not, with how many notes it finds. */
+function CollectionDialog({ start, entries, onSave, onClose }: {
+  start: CollectionDetails | null;
+  entries: DocumentIndexEntry[];
+  onSave: (details: CollectionDetails) => ReturnType<CollectionsApi["createCollection"]>;
+  onClose: () => void;
+}): JSX.Element {
+  const [name, setName] = useState(start?.name ?? "");
+  const [query, setQuery] = useState(start?.query ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const queryRef = useRef<HTMLInputElement>(null);
+  const settled = useDeferredValue(query);
+  const found = useMemo(() => (settled.trim() ? evaluateCollectionView(entries, emptyCollectionDoc("x", settled)) : null), [entries, settled]);
+  const save = async (): Promise<void> => {
+    if (busy) return;
+    if (query.trim() && !evaluateCollectionView([], emptyCollectionDoc("x", query)).ok) { queryRef.current?.focus(); return; }
+    setBusy(true);
+    const done = await onSave({ name: name.trim(), query: query.trim() });
+    setBusy(false);
+    if (!done) return;
+    if ("problem" in done) { setProblem(done.problem); nameRef.current?.focus(); }
+    else onClose();
+  };
+  const onEnter = (e: React.KeyboardEvent): void => {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); }
+  };
+  return (
+    <Dialog title={start ? "Edit collection" : "New collection"} onClose={onClose} closeOnBackdrop initialFocus={start && start.query === "" ? queryRef : nameRef}
+      unsavedInput={name !== (start?.name ?? "") || query !== (start?.query ?? "")}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" pending={busy} onClick={() => void save()}>{start ? "Save" : "Create"}</Button></>}>
+      <div className="dialog-stack">
+        <TextField ref={nameRef} label="Name" value={name} maxLength={80} dir="auto" error={problem ?? undefined}
+          onChange={(e) => { setName(e.target.value); setProblem(null); }} onKeyDown={onEnter} />
+        <TextField ref={queryRef} label="Shows notes that match" placeholder="A word, a tag or a filter" value={query} dir="auto" spellCheck={false} maxLength={MAX_COLLECTION_QUERY_LEN}
+          error={found && !found.ok ? found.error : undefined} onChange={(e) => setQuery(e.target.value)} onKeyDown={onEnter} />
+        <div className="search-chips" role="group" aria-label="Add a filter">
+          {SEARCH_FILTERS.map((f) => (
+            <button key={f.label} type="button" className="search-chip" title={f.insert} onClick={() => {
+              setQuery((q) => `${q}${q === "" || q.endsWith(" ") ? "" : " "}${f.insert}`);
+              queryRef.current?.focus();
+            }}>{f.label}</button>
+          ))}
+        </div>
+        <p className="supporting-copy" role="status">{found === null ? "It stays empty until there is a search." : found.ok ? matching(found.rows.length, found.truncated) : ""}</p>
+      </div>
+    </Dialog>
+  );
+}
+
 export function CollectionsPage({ collections, entries, today, onOpen, runSearch }: {
   collections: CollectionsApi;
   entries: DocumentIndexEntry[];
@@ -36,7 +90,8 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
 }): JSX.Element {
   const [picked, setPicked] = usePageMemory<string | null>("collections.current", null);
   const [viewName, setViewName] = usePageMemory<string | null>("collections.view", null);
-  const [naming, setNaming] = useState<"collection" | CollectionViewKind | null>(null);
+  const [naming, setNaming] = useState<CollectionViewKind | null>(null);
+  const [editing, setEditing] = useState<"new" | "this" | null>(null);
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const more = useRef<HTMLButtonElement>(null);
   const { files } = collections;
@@ -58,19 +113,21 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
   }
   if (collections.loading && files.length === 0) return <PageShell title="Collections"><Skeleton label="Loading collections" /></PageShell>;
 
-  const create = (name: string | null): void => {
-    setNaming(null);
-    if (!name) return;
-    setViewName(null);
-    setPicked(`${COLLECTIONS_DIR}/${collectionFileName(name)}`);
-    void collections.createCollection(name);
-  };
+  const dialog = editing && (
+    <CollectionDialog start={editing === "this" && active ? active.doc : null} entries={entries} onClose={() => setEditing(null)}
+      onSave={async (details) => {
+        if (editing === "this" && active) return collections.editCollection(active.file, details);
+        const made = await collections.createCollection(details);
+        if (made && "file" in made) { setPicked(made.file); setViewName(null); }
+        return made;
+      }} />
+  );
   if (!active || !view) {
     return (
       <PageShell title="Collections">
         <EmptyState className="page-empty" title="No collections yet" description="A collection keeps a search as a list or a table."
-          actions={naming === "collection" ? <NameField label="Name of the new collection" onDone={create} />
-            : <Button variant="primary" onClick={() => setNaming("collection")}><Icon name="plus" /> New collection</Button>} />
+          actions={<Button variant="primary" onClick={() => setEditing("new")}><Icon name="plus" /> New collection</Button>} />
+        {dialog}
       </PageShell>
     );
   }
@@ -82,14 +139,19 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
     void collections.addView(active.file, { name, kind }).then(() => setViewName(name));
   };
   const items: MenuItemDef[] = [
-    { id: "list", label: "Add a list view", icon: "list" },
-    { id: "table", label: "Add a table view", icon: "table" },
-    { id: "line", label: "", separator: true },
+    // A file with a mistake in it is left alone, so there is nothing to change.
+    ...(active.broken ? [] : [
+      { id: "edit", label: "Edit collection…", icon: "edit" },
+      { id: "list", label: "Add a list view", icon: "list" },
+      { id: "table", label: "Add a table view", icon: "table" },
+      { id: "line", label: "", separator: true },
+    ] satisfies MenuItemDef[]),
     ...(views.length > 1 ? [{ id: "view", label: `Delete the view “${view.name}”`, icon: "trash" as const, danger: true }] : []),
     { id: "all", label: "Delete collection", icon: "trash", danger: true },
   ];
   const choose = (id: string): void => {
-    if (id === "list" || id === "table") setNaming(id);
+    if (id === "edit") setEditing("this");
+    else if (id === "list" || id === "table") setNaming(id);
     else if (id === "view") { setViewName(null); void collections.removeView(active.file, view.name); }
     else if (id === "all") void collections.deleteCollection(active.file);
   };
@@ -97,8 +159,7 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
   return (
     <PageShell title="Collections" kind="fill">
       <SplitPage label="Collections" rows={rows} current={active.file} onPick={(id) => { setPicked(id); setViewName(null); setNaming(null); }}
-        foot={<div className="split-foot">{naming === "collection" ? <NameField label="Name of the new collection" onDone={create} />
-          : <Button variant="ghost" size="sm" onClick={() => setNaming("collection")}><Icon name="plus" /> New collection</Button>}</div>}>
+        foot={<div className="split-foot"><Button variant="ghost" size="sm" onClick={() => setEditing("new")}><Icon name="plus" /> New collection</Button></div>}>
         <header className="split-head">
           <h2>{active.doc.name}
             {query && <button type="button" className="linklike split-query" title="Run this search" onClick={() => runSearch(query)}>{query}</button>}
@@ -110,9 +171,11 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
             onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}><Icon name="more" /></IconButton>
         </header>
         {menu && <Menu items={items} anchor={menu} label={`More for ${active.doc.name}`} trigger={more} onClose={() => setMenu(null)} onSelect={choose} />}
-        {!query ? (
-          <EmptyState className="page-empty" title="This collection has no search yet"
-            description={<>takenotes can’t set it here yet. Add a line such as <code>query: tag:project</code> to <code>{active.file}</code>.</>} />
+        {active.broken ? (
+          <Notice tone="warning" title="This collection can’t be read." actions={<Button size="sm" onClick={() => void collections.reload()}>Read it again</Button>}>Its file, {active.file}, has a mistake in it. takenotes leaves the file as it is.</Notice>
+        ) : !query ? (
+          <EmptyState className="page-empty" title="This collection has no search yet" description="It shows the notes that match a word, a tag or a filter."
+            actions={<Button variant="primary" onClick={() => setEditing("this")}>Set the search</Button>} />
         ) : result === null ? null : !result.ok ? (
           <Notice tone="warning" title="This search can’t be run.">{result.error}</Notice>
         ) : result.rows.length === 0 ? (
@@ -124,6 +187,7 @@ export function CollectionsPage({ collections, entries, today, onOpen, runSearch
         )}
         {result?.ok && result.truncated && <p className="hint">Only the first {result.rows.length} notes are shown.</p>}
       </SplitPage>
+      {dialog}
     </PageShell>
   );
 }

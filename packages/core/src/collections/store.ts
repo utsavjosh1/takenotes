@@ -6,7 +6,7 @@
  * machine state (index, registry) stays local. MVP views are `table` and
  * `list` only — no cards/board/calendar, no formulas, no summaries.
  */
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { isMap, parse as parseYaml, parseDocument as parseYamlDocument, stringify as stringifyYaml } from "yaml";
 
 export const COLLECTIONS_DIR = ".takenotes/collections";
 export const COLLECTION_VERSION = 1;
@@ -169,8 +169,20 @@ export function serializeCollectionDoc(doc: CollectionDoc): string {
   });
 }
 
-export function emptyCollectionDoc(name: string): CollectionDoc {
-  return { version: 1, name: cleanName(name) ?? "Untitled", query: "", views: [{ name: "Table", kind: "table" }] };
+/** The file with a new name and search, and everything else as it was:
+ * comments, the order of the lines, and views this version does not know.
+ * Null when the file can't be understood, so that it is never replaced. */
+export function editCollectionText(text: string, details: { name: string; query: string }): string | null {
+  if (!text.trim()) return serializeCollectionDoc(emptyCollectionDoc(details.name, details.query));
+  const file = parseYamlDocument(text);
+  if (file.errors.length > 0 || !isMap(file.contents)) return null;
+  file.set("name", cleanName(details.name) ?? "Untitled");
+  file.set("query", details.query.trim().slice(0, MAX_COLLECTION_QUERY_LEN));
+  return file.toString({ lineWidth: 0 });
+}
+
+export function emptyCollectionDoc(name: string, query = ""): CollectionDoc {
+  return { version: 1, name: cleanName(name) ?? "Untitled", query: query.trim().slice(0, MAX_COLLECTION_QUERY_LEN), views: [{ name: "Table", kind: "table" }] };
 }
 
 /** File stem for a collection name (`My View` → `My View.yaml`). Stems
@@ -182,6 +194,18 @@ export function collectionFileName(name: string): string | null {
   // eslint-disable-next-line no-control-regex
   if (/[<>:"|?*\u0000-\u001f]/.test(clean)) return null;
   return `${clean}.yaml`;
+}
+
+/** A file name for a new collection that none of `taken` has. A collection
+ * keeps its file when it is renamed, so the plain name may be in use. */
+export function freeCollectionFile(name: string, taken: readonly string[]): string | null {
+  const first = collectionFileName(name);
+  if (!first) return null;
+  const used = new Set(taken.map((f) => f.toLowerCase()));
+  for (let n = 1; ; n += 1) {
+    const file = `${COLLECTIONS_DIR}/${n === 1 ? first : first.replace(/\.yaml$/, ` ${n}.yaml`)}`;
+    if (!used.has(file.toLowerCase())) return file;
+  }
 }
 
 export function addCollectionView(doc: CollectionDoc, view: CollectionView): CollectionDoc {
