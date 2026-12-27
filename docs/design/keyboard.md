@@ -16,7 +16,7 @@
 | `Ctrl+,` | Settings |
 | `Ctrl+F` | Find in note (CodeMirror search) |
 | `F2` | Rename: the open note while writing, the chosen file in the list |
-| `Delete` | Move the note to the trash, or delete a folder after a question. Only while the keyboard is in the file list |
+| `Delete` | Move the note or folder to the trash. A folder with something in it asks first. Only while the keyboard is in the file list |
 | `↑ ↓ → ← Enter` | Tree + palette navigation |
 | Letters, `Home`, `End` | In the file list: jump to a name, the first row, the last row |
 | `↓` / `Enter` | In the search field: go to the results / open the first one |

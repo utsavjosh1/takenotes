@@ -383,31 +383,41 @@ export function useFileTree(
   const deleteDirectory = useCallback(async (entry: DirectoryEntry): Promise<boolean> => {
     if (!workspace) return false;
     const ws = workspace;
-    // A deleted folder never goes to the system trash, on any system: the
-    // whole folder is gone. Always say so before anything in it is lost.
-    const inside = allFiles.filter((f) => f.relativePath.startsWith(`${entry.relativePath}/`)).length;
-    const askToDelete = (what: string): Promise<boolean> => ask({
-      title: "Delete this folder for good?",
-      body: `${what} It does not go to the ${trashName(platform.platform)}, so you can’t undo this.`,
-      confirm: "Delete folder", destructive: true,
-    });
-    const named = inside > 0;
-    if (named || confirmTrash || isWslKind(ws.type)) {
-      if (!await askToDelete(named ? `“${entry.name}” and the ${inside === 1 ? "file" : `${inside.toLocaleString()} files`} in it will be deleted.` : `“${entry.name}” will be deleted.`)) return false;
-    }
+    const bin = trashName(platform.platform);
+    const failed = `Couldn’t delete the folder “${entry.name}”`;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, `Couldn’t delete the folder “${entry.name}”`); return false; }
-    const res = await bridge.directory.delete(ws.workspaceId, entry.relativePath);
-    if (!res.ok) {
-      // Non-empty folders need an explicit recursive confirm (no silent wipe).
-      if (res.error.code === "DIRECTORY_NOT_EMPTY") {
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, failed); return false; }
+    const inside = allFiles.filter((f) => f.relativePath.startsWith(`${entry.relativePath}/`)).length;
+    const what = `“${entry.name}”${inside === 0 ? "" : ` and everything in it (${inside.toLocaleString()} ${inside === 1 ? "note" : "notes"})`}`;
+    const askForGood = (body: string): Promise<boolean> => ask({ title: "Delete this folder for good?", body, confirm: "Delete for good", destructive: true });
+    // Linux folders have no bin, so there the folder is gone. Always say so first.
+    let erased = isWslKind(ws.type);
+    if (erased) {
+      if (!await askForGood(`${what} will be deleted. A Linux folder has no ${bin}, so you can’t undo this.`)) return false;
+      const res = await bridge.directory.delete(ws.workspaceId, entry.relativePath);
+      if (!res.ok) {
+        // Non-empty folders need an explicit recursive confirm (no silent wipe).
+        if (res.error.code !== "DIRECTORY_NOT_EMPTY") { errToast(res.error, failed); return false; }
         // Said already, unless what is inside is something the file list doesn't show.
-        if (!named && !await askToDelete(`“${entry.name}” holds files that are not in the list here. They will be deleted too.`)) return false;
+        if (inside === 0 && !await askForGood(`“${entry.name}” holds files that are not notes. They will be deleted too.`)) return false;
         const res2 = await bridge.directory.delete(ws.workspaceId, entry.relativePath, true);
-        if (!res2.ok) { errToast(res2.error, `Couldn’t delete the folder “${entry.name}”`); return false; }
-      } else {
-        errToast(res.error, `Couldn’t delete the folder “${entry.name}”`);
-        return false;
+        if (!res2.ok) { errToast(res2.error, failed); return false; }
+      }
+    } else {
+      // A folder takes everything in it along, so it asks unless it is empty.
+      const list = inside > 0 ? null : await bridge.directory.list(ws.workspaceId, entry.relativePath);
+      const empty = list !== null && list.ok && list.result.length === 0;
+      if ((!empty || confirmTrash) && !await ask({
+        title: `Move to the ${bin}?`, confirm: moveToTrashLabel(platform.platform),
+        body: `${what}${inside === 0 && !empty ? " and everything in it" : ""} will leave your workspace. You can put the folder back from the ${bin}.`,
+      })) return false;
+      const res = await bridge.file.trash(ws.workspaceId, entry.relativePath);
+      if (!res.ok) {
+        // Some drives have no bin. Nothing is erased without a second yes.
+        if (!await askForGood(`“${entry.name}” could not be moved to the ${bin}. If you delete it for good, it is erased with everything in it, and you can’t undo this.`)) return false;
+        const res2 = await bridge.directory.delete(ws.workspaceId, entry.relativePath, true);
+        if (!res2.ok) { errToast(res2.error, failed); return false; }
+        erased = true;
       }
     }
     docs.removeEntryDocs(ws.workspaceId, entry.relativePath);
@@ -420,7 +430,7 @@ export function useFileTree(
       if (res2.ok) setTree((p) => ({ ...p, children: new Map(p.children).set(dir, res2.result) }));
     } else await refresh(ws);
     await rebuild(ws);
-    toast(`Folder “${entry.name}” deleted.`);
+    toast(erased ? `Folder “${entry.name}” deleted.` : `Folder “${entry.name}” moved to the ${bin}.`);
     return true;
   }, [workspace, confirmTrash, allFiles, ask, platform.platform, errToast, toast, refresh, rebuild, docs, bumpIndex]);
 
@@ -576,7 +586,6 @@ export function useFileTree(
     const under = `${entry.relativePath}/`;
     const at = visibleRows.findIndex((r) => r.relativePath === entry.relativePath);
     const next = visibleRows.slice(at + 1).find((r) => !r.relativePath.startsWith(under)) ?? visibleRows[at - 1];
-    // Folders delete through directory.delete; files move to OS trash.
     const gone = await (entry.kind === "directory" ? deleteDirectory(entry) : trashEntry(entry));
     const target = gone ? next : entry;
     if (!inTree || !target) {

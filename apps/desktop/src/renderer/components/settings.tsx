@@ -83,7 +83,7 @@ export function SettingsPage({ tab, onTab, compact, settings, onChange, version,
         </header>
         <div id="settings-panel" {...(compact ? {} : { role: "tabpanel", "aria-labelledby": tabId(tab) })}>
           {tab === "General" && (<>
-            <SettingRow label={`Ask before moving to the ${trash}`} description={`You can get a note back from the ${trash}. Deleting a folder always asks.`}>{toggle("confirmTrash")}</SettingRow>
+            <SettingRow label={`Ask before moving to the ${trash}`} description={`You can get a note back from the ${trash}. A folder with something in it always asks.`}>{toggle("confirmTrash")}</SettingRow>
             <SettingRow label="Icon strip" description="The places on the left. The command list opens them too.">{toggle("ribbonVisible")}</SettingRow>
             {platform.capabilities.wsl && (
               <SettingRow label="Linux folders (WSL)" description="Offer to open a folder inside Linux on this computer.">{toggle("wslEnabled")}</SettingRow>
