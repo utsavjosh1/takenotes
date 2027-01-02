@@ -7,7 +7,9 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { classifyAttachment } from "@takenotes/core/attachments/import";
 import { embedsOnLine, type EmbedRef, type PictureFile } from "@takenotes/core/attachments/pictures";
 import { parseEmbedFragment, parseEmbedSize } from "@takenotes/core/links/embed-params";
-import { CALLOUT_OPEN, inlineExtras, isRealLink, lineFinder, pageLayout, sourceAt, type LineStyle, type MarkRange, type SwapRange } from "./page-layout";
+import { CALLOUT_OPEN, highlightsIn, isRealLink, lineFinder, pageLayout, sourceAt, type LineStyle, type MarkRange, type SwapRange } from "./page-layout";
+import { drawnBlocks } from "./drawn-blocks";
+import { drawInline } from "./maths";
 import { cellPadding, readAlign, readRow, tableEditing } from "./tables";
 import { PICTURE_PROBLEMS, type PictureProblem, type Pictures } from "./pictures";
 
@@ -200,6 +202,8 @@ const LITERAL_NODES = new Set([
   "InlineCode",
   "FencedCode",
   "CodeBlock",
+  "BlockMath",
+  "InlineMath",
   "HTMLBlock",
   "Comment",
   "ATXHeading1",
@@ -327,7 +331,6 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
   const literal: { from: number; to: number }[] = [];
   const fenced: { from: number; to: number }[] = [];
   const inFenced = (pos: number): boolean => fenced.some((r) => pos >= r.from && pos < r.to);
-  const maths: HiddenRange[] = [];
   const listMarks: { from: number; to: number; text: string }[] = [];
   /** ListMark start → rendered item number (ordered lists). */
   const orderedNumbers = new Map<number, number>();
@@ -404,14 +407,13 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
       line: (line, cls) => lineClasses.push({ line, cls }),
       style: (line, style) => lineStyles.push({ line, style }),
       gone: (line) => goneLines.add(line),
-      literal: (a, b) => maths.push({ from: a, to: b }),
     },
   });
   const collect = (ref: SyntaxNodeRef): void => {
     if (ref.from >= ref.to) return;
     // Literal ranges gate regex-based hiding; fenced ranges gate
     // CodeMark hiding so ``` fences stay visibly editable as code.
-    if (ref.name === "FencedCode") fenced.push({ from: ref.from, to: ref.to });
+    if (ref.name === "FencedCode" || ref.name === "BlockMath") fenced.push({ from: ref.from, to: ref.to });
     if (LITERAL_NODES.has(ref.name)) literal.push({ from: ref.from, to: ref.to });
     const headingCls = HEADING_LINE_CLASS[ref.name];
     if (headingCls) {
@@ -445,6 +447,13 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
       return;
     }
     if (ref.name === "TableDelimiter") return;
+    // A formula is drawn until the caret is in it.
+    if (ref.name === "InlineMath") {
+      const open = state.selection.ranges.some((r) => (opts?.focused || !r.empty) && r.head >= ref.from && r.head <= ref.to);
+      if (open) marks.push({ from: ref.from, to: ref.to, cls: "wys-math" });
+      else swaps.push({ from: ref.from, to: ref.to, kind: "maths", text: state.sliceDoc(ref.from, ref.to) });
+      return;
+    }
     if (ref.name === "HorizontalRule") {
       // The rule line hides its `---`/`***` text; the line class draws
       // the visible rule, so the user sees a divider, never syntax.
@@ -616,31 +625,12 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
   layout.finish();
   for (let lineNo = firstLine; lineNo <= lastLine; lineNo++) {
     const line = state.doc.line(lineNo);
-    const extras = inlineExtras(line.text);
-    for (const [a, b] of extras.maths) {
+    for (const [a, b] of highlightsIn(line.text)) {
       const span = { from: line.from + a, to: line.from + b };
-      if (literal.some((l) => span.from < l.to && span.to > l.from && l.to - l.from < line.length) || maths.some((m) => span.from >= m.from && span.to <= m.to) || insideCode(tree, span.from + 1)) continue;
-      maths.push({ from: span.from + 1, to: span.to - 1 });
-      marks.push({ ...span, cls: "wys-math" });
-      ownedHides.push({ from: span.from, to: span.from + 1 }, { from: span.to - 1, to: span.to });
-    }
-    for (const [a, b] of extras.highlights) {
-      const span = { from: line.from + a, to: line.from + b };
-      if (insideCode(tree, span.from + 1) || maths.some((m) => span.from < m.to && span.to > m.from)) continue;
+      if (insideCode(tree, span.from + 1)) continue;
       ownedHides.push({ from: span.from, to: span.from + 2 }, { from: span.to - 2, to: span.to });
       marks.push({ from: span.from + 2, to: span.to - 2, cls: "wys-mark" });
     }
-  }
-  // Nothing in a formula is a mark.
-  if (maths.length > 0) {
-    const inMaths = (r: { from: number; to: number }): boolean => maths.some((m) => r.from >= m.from && r.to <= m.to);
-    const keep = <T extends { from: number; to: number; cls?: string }>(list: T[]): void => {
-      for (let i = list.length - 1; i >= 0; i--) if (inMaths(list[i]!) && state.sliceDoc(list[i]!.from, list[i]!.to) !== "$$" && !/^\s+$/.test(state.sliceDoc(list[i]!.from, list[i]!.to))) list.splice(i, 1);
-    };
-    keep(hideCandidates);
-    keep(ownedHides);
-    keep(swaps);
-    for (let i = marks.length - 1; i >= 0; i--) if (marks[i]!.cls !== "wys-math" && inMaths(marks[i]!)) marks.splice(i, 1);
   }
   // `%%comments%%` hide entirely (complete pairs only — unclosed stays
   // visible while typing). Comment bodies are plain text to the parser,
@@ -784,7 +774,7 @@ function mediaOnLine(lineText: string): EmbedRef[] {
 /** `code` that happens to look like a picture stays code. */
 function insideCode(tree: ReturnType<typeof syntaxTree>, pos: number): boolean {
   for (let node: SyntaxNode | null = tree.resolveInner(pos, 1); node; node = node.parent) {
-    if (node.name === "InlineCode" || node.name === "CodeBlock" || node.name === "FencedCode") return true;
+    if (node.name === "InlineCode" || node.name === "CodeBlock" || node.name === "FencedCode" || node.name === "BlockMath" || node.name === "InlineMath") return true;
   }
   return false;
 }
@@ -912,6 +902,12 @@ class SwapWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     if (this.kind === "image") return fileLabel("image", this.text);
     const el = document.createElement("span");
+    if (this.kind === "maths") {
+      el.className = "wys-formula";
+      drawInline(this.text, el, () => view.requestMeasure());
+      clickToEdit(el, view, this.pos + (/^(?:\$\$|\\)/.test(this.text) ? 2 : 1));
+      return el;
+    }
     if (this.kind === "break") el.append(document.createElement("br"));
     else if (this.kind === "bullet") { el.className = "wys-bullet"; el.textContent = BULLETS[0]!; }
     else if (this.kind === "cut") {
@@ -1224,7 +1220,7 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
     });
   }
   for (const w of ranges.swaps) {
-    ops.push({ from: w.from, to: w.to, value: Decoration.replace({ widget: new SwapWidget(w.kind, w.text, w.from) }) });
+    ops.push({ from: w.from, to: w.to, value: Decoration.replace({ widget: new SwapWidget(w.kind, w.text, w.from), opens: w.kind === "maths" }) });
   }
   for (const m of ranges.marks) {
     ops.push({ from: m.from, to: m.to, value: Decoration.mark({ class: m.cls, ...(m.title ? { attributes: { title: m.title } } : {}) }) });
@@ -1254,7 +1250,7 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
     text,
     cells: Decoration.set(ranges.cells.filter((c) => c.to > c.from).map((c) => Decoration.mark({ class: c.cls, ...(c.style ? { attributes: { style: c.style } } : {}) }).range(c.from, c.to)), true),
     skip: Decoration.set([
-      ...ops.filter((op) => op.to > op.from && op.value.spec.class === undefined).map((op) => hideDeco.range(op.from, op.to)),
+      ...ops.filter((op) => op.to > op.from && op.value.spec.class === undefined && !op.value.spec.opens).map((op) => hideDeco.range(op.from, op.to)),
       ...ranges.gone.map((g) => hideDeco.range(g.from, g.to)),
     ], true),
     boxes: BlockWrapper.set(ranges.tables.map((t) => BlockWrapper.create({ tagName: "div", attributes: { class: "wys-table", ...(t.outer ? { style: `--outer: ${t.outer}` } : {}) } }).range(t.from, t.to)), true),
@@ -1478,5 +1474,5 @@ export function wysiwyg(opts?: WysiwygOptions): Extension {
       ],
     },
   );
-  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled, opts?.pictures), rawClipboardHandlers(), ...(enabled ? [emptyLineHint(), tableEditing(), sourceJump()] : [])];
+  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled, opts?.pictures), rawClipboardHandlers(), ...(enabled ? [emptyLineHint(), tableEditing(), sourceJump(), drawnBlocks()] : [])];
 }

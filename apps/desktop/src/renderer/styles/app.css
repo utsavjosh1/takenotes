@@ -333,7 +333,16 @@ input, select, textarea { font: inherit; color: inherit; }
 .cm-line.wys-code-fence .wys-code-lang, .cm-line.wys-code-fence .tok-code { color: var(--muted); }
 .cm-line.wys-quote.wys-codeblock { border-inline-start: 3px solid var(--tone, var(--control)); }
 .wys-math { font-family: var(--font-mono); font-size: 0.9em; font-variant-ligatures: none; }
-.wys-math *, .wys-math-block .wys-sup, .wys-math-block .wys-sub { font-size: inherit; font-style: normal; vertical-align: baseline; color: inherit; }
+
+/* Drawings that stand where their text is (drawn-blocks.ts). */
+.wys-formula { cursor: text; }
+.wys-drawn { margin-inline: calc(6px + var(--outer, 0) * var(--li)) 2px; padding-block: 6px; cursor: text; }
+.wys-drawn.is-quoted { border-inline-start: 3px solid var(--control); padding-inline-start: 13px; }
+.wys-drawn-body { overflow-x: auto; overflow-y: hidden; }
+.wys-drawn-body.is-old { opacity: 0.5; }
+.wys-drawn pre { margin: 0; padding: 10px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; background: var(--code); border-radius: var(--r-in); }
+.wys-drawn-problem { padding-top: 4px; color: var(--muted); font-size: 13px; }
+.wys-drawn .katex-display { margin: 0; padding-block: 4px; }
 
 /* Tables: a grid of the note's own lines. Wide ones move sideways alone. */
 .wys-table {

@@ -10,7 +10,7 @@ import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
  */
 
 /** A piece of text shown as something else. */
-export type SwapRange = { from: number; to: number; kind: "break" | "entity" | "cut" | "image" | "bullet"; text: string };
+export type SwapRange = { from: number; to: number; kind: "break" | "entity" | "cut" | "image" | "bullet" | "maths"; text: string };
 /** A piece of text that gets a class. */
 export type MarkRange = { from: number; to: number; cls: string; title?: string };
 export type LineStyle = { line: number; style: string };
@@ -26,8 +26,6 @@ export type LayoutSink = {
   style(line: number, style: string): void;
   /** A line that takes no room, unless the caret is on it. */
   gone(line: number): void;
-  /** Code-like text in which no mark means anything. */
-  literal(from: number, to: number): void;
 };
 
 export type LayoutInput = {
@@ -285,17 +283,12 @@ export function pageLayout({ state, from, to, touched, sink }: LayoutInput): {
         code(ref, { open: false, close: false });
         return;
       }
-      case "Paragraph": {
-        if (ref.to - ref.from > 20_000 || state.sliceDoc(ref.from, ref.from + 2) !== "$$") return;
-        const text = state.sliceDoc(ref.from, ref.to).trimEnd();
-        if (text.length < 5 || !text.endsWith("$$")) return;
-        const openAlone = /^\$\$[ \t]*\n/.test(text);
-        const closeAlone = /\n[ \t>]*\$\$$/.test(text);
-        code({ from: ref.from, to: ref.from + text.length }, { open: openAlone, close: closeAlone, cls: "wys-math-block" });
-        sink.literal(ref.from, ref.to);
-        const end = ref.from + text.length;
-        if (!openAlone || !touched.has(lineNo(ref.from))) sink.own(ref.from, ref.from + 2);
-        if (!closeAlone || !touched.has(lineNo(end))) sink.own(end - 2, end);
+      case "BlockMath": {
+        // The text of a formula, seen while the caret is in it (drawn-blocks.ts).
+        const marks = ref.node.getChildren("MathMark");
+        const openLine = lineNo(ref.from);
+        const alone = (mark: SyntaxNode | undefined): boolean => mark !== undefined && doc.lineAt(mark.from).text.replace(/^[ \t>]*/, "").trimEnd().length === 2;
+        code(ref, { open: alone(marks[0]), close: lineNo(ref.to) > openLine && alone(marks[1]), cls: "wys-math-block" });
         return;
       }
       case "SetextHeading1":
@@ -450,11 +443,8 @@ export function pageLayout({ state, from, to, touched, sink }: LayoutInput): {
   return { enter, leave, finish };
 }
 
-/** `==highlight==` and `$maths$` inside one line. */
-export function inlineExtras(text: string): { highlights: Array<[number, number]>; maths: Array<[number, number]> } {
-  const spans = (re: RegExp): Array<[number, number]> => [...text.matchAll(re)].map((m) => [m.index, m.index + m[0].length]);
-  return {
-    highlights: text.includes("==") ? spans(/(?<!=)==(?=[^\s=])[^\n]*?[^\s=]==(?!=)|(?<!=)==[^\s=]==(?!=)/g) : [],
-    maths: text.includes("$") ? spans(/(?<![\\$\p{L}\p{N}])\$(?![\s$])[^$\n]*?(?<![\s\\])\$(?![$\p{L}\p{N}])/gu) : [],
-  };
+/** `==highlight==` inside one line. */
+export function highlightsIn(text: string): Array<[number, number]> {
+  if (!text.includes("==")) return [];
+  return [...text.matchAll(/(?<!=)==(?=[^\s=])[^\n]*?[^\s=]==(?!=)|(?<!=)==[^\s=]==(?!=)/g)].map((m) => [m.index, m.index + m[0].length]);
 }

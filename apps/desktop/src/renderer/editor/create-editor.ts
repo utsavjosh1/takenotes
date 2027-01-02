@@ -2,7 +2,7 @@ import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state"
 import type { Pictures } from "./pictures";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, ViewUpdate, keymap, lineNumbers, panels, placeholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
+import { markdownKeymap } from "@codemirror/lang-markdown";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { addBlockButton } from "./add-block";
 import { slashCompletionSource, wikilinkCompletionSource, type LinkCompleteDeps } from "./complete";
@@ -10,7 +10,8 @@ import { search, searchKeymap } from "@codemirror/search";
 import { createFindPanel } from "./find-panel";
 import { flashField } from "./flash";
 import { lineDirection } from "./direction";
-import { codeLanguage, codeStyles, keepCodeIndent } from "./code-colours";
+import { codeStyles, keepCodeIndent } from "./code-colours";
+import { noteLanguage } from "./maths";
 import { cmdBold, cmdCode, cmdItalic, cmdStrike, typingMarks } from "./typing-marks";
 import { hiddenBlockRanges, wysiwyg } from "./wysiwyg";
 import {
@@ -174,7 +175,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
 
   const extensions: Extension[] = [
     history(),
-    markdown({ base: markdownLanguage, ...(opts.plain ? {} : { codeLanguages: codeLanguage }) }),
+    noteLanguage(!opts.plain),
     keepCodeIndent,
     indentOnInput(),
     // Find + replace panel (replace/replace-all buttons ship inside the
