@@ -12,6 +12,7 @@ const { execFileSync } = await import("node:child_process");
 execFileSync("node", ["tools/scripts/build-main.mjs"], { stdio: "inherit" });
 execFileSync("node", ["tools/scripts/build-server.mjs"], { stdio: "inherit" });
 execFileSync("node", ["tools/scripts/build-helper.mjs"], { stdio: "inherit" });
+execFileSync("node", ["tools/scripts/build-mcp.mjs"], { stdio: "inherit" });
 
 const vite = run("npx", ["vite", "--host", "127.0.0.1"]);
 let electron = null;
