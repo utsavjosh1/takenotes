@@ -136,9 +136,6 @@ export const CONFORMANCE_VECTORS: ConformanceVector[] = [
     name: "fenced code",
     markdown: "```js\ncode here\n```\n",
     visible: ["code here"],
-    hidden: [],
-    // ADR-0015: fences stay editable source in the editor; renderMarkdown
-    // folds them into <pre>. Locked here so neither side drifts silently.
-    editorOnly: ["```"],
+    hidden: ["```"],
   },
 ];

@@ -3,6 +3,7 @@ import { extractAtxHeadings } from "../outline/extract.js";
 import { parseDocument, stringify } from "yaml";
 import { resolvePropertyType, updateFrontmatter, type PropertyRegistry } from "../index/properties.js";
 import { isExplicitDate } from "../index/document.js";
+import { plainLine } from "../search/hits.js";
 
 export type PanelHeading = { text: string; line: number; indent: number };
 
@@ -10,7 +11,7 @@ export type PanelHeading = { text: string; line: number; indent: number };
 export function panelHeadings(content: string, title: string): PanelHeading[] {
   const all = extractAtxHeadings(content);
   const dup = all.length > 0 && all[0]!.level === 1 && all[0]!.text.trim().toLowerCase() === title.trim().toLowerCase();
-  return (dup ? all.slice(1) : all).map((h) => ({ text: h.text, line: h.line, indent: Math.min(Math.max(h.level - 1, 0), 2) }));
+  return (dup ? all.slice(1) : all).map((h) => ({ text: plainLine(h.text), line: h.line, indent: Math.min(Math.max(h.level - 1, 0), 2) }));
 }
 
 /** The heading a line belongs to: the last one at or above it. */

@@ -4,6 +4,29 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Changed
+
+- Tables are a real grid, with columns that line up. Wide ones move sideways on
+  their own. Write in a cell as anywhere else: Tab and Enter go to the next cell
+  and the one below, and add a row at the end. An edit in one cell can't break
+  the row.
+- Code is one box with its language as a small label. The fence marks show only
+  while the caret is on their line, and wrapped lines keep their indent.
+- Lists of numbered sources and footnotes stand beside their numbers. Ctrl+click
+  on `[12]` or a footnote number goes to where it is explained. Long addresses
+  show their start and end, and in full while the caret is in them.
+- Quotes and coloured notes are one block from the first line to the last, and
+  warnings, tips and dangers have their own colour.
+- Wrapped lines in lists start under the first word.
+
+### Fixed
+
+- `[12]` and other words in brackets that lead nowhere no longer look like links.
+- HTML in a note (`<br>`, `<b>`, `<kbd>`, `<details>`, centred blocks), signs such
+  as `&amp;`, `\*`, `==highlight==`, underlined headings and `$maths$` read as
+  they are meant to instead of as code.
+- "On this page" shows headings without their marks.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added
