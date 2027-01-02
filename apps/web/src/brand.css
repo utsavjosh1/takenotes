@@ -1,22 +1,11 @@
 /* Marketing-only layer. Everything else on the site uses the product tokens
- * from @takenotes/ui. Raw colours are allowed in this file only. They are the
- * app's own violet, ink, cream and amber, used in large flat areas. */
+ * from @takenotes/ui. Raw colours are allowed in this file only. */
 :root, [data-theme] {
-  --brand-ink: #191817;
-  --brand-cream: #fffdf7;
-  --brand-cream-2: #d5cfc2;
-  --brand-amber: #ffdf8e;
-  --brand-violet: #4f41d6;
-  --brand-violet-2: #6154e0;
-  --brand-violet-soft: #e4e0ff;
-  --brand-day: #a79eff;
-  --brand-night: #191817;
-  --brand-night-2: #2a2825;
+  --brand-stage: #d6ceff; /* behind the app's pictures */
 }
 [data-theme="dark"] {
-  --brand-violet: #2f2591;
-  --brand-violet-2: #43389f;
-  --brand-day: #9388f0;
-  --brand-night: #24211d;
-  --brand-night-2: #332f29;
+  --brand-stage: #2f2a5c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --brand-stage: #2f2a5c; }
 }

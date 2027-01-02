@@ -6,9 +6,9 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
-The page is built round one line of text. The visitor types it at the top and picks a day, and the same line turns up below: in a note, on that day, in the file and in a terminal. Ticking it anywhere ticks it everywhere. What they type stays in the page.
+The page is calm and mostly text and pictures of the app. The first screen says what the app is, offers the installer for this computer and shows the whole app window on one flat violet ground. Below it, each part makes one point and proves it with a close picture of the app. The pictures are the only thing with colour behind them, so they are what people look at.
 
-It uses the app's own violet, ink, cream and amber in large flat areas, and very large type in place of cards and icons. Titles use Bricolage Grotesque, served from the site; everything else uses the app's font. It loads nothing from other companies.
+Everything uses one typeface, Instrument Sans, served from the site, and the app's own colours from `packages/ui`. `brand.css` adds one colour, the ground behind the pictures. The site loads nothing from other companies.
 
 It has two readers. The first screen, the everyday part and the download are for people who have never seen a .md file, so they use no technical words. Anything technical goes in the coders' part.
 
@@ -18,6 +18,7 @@ Do not add what made the first version look machine-made:
 - A serif headline with one word in italics and colour, or a hand-written font.
 - Cream paper with a grid or ruled lines behind the text.
 - Rows of matching cards with an icon each. Show the real app or a real file instead.
+- Gradients, glass, glows, and things that move by themselves.
 - Text that would fit any other notes app. Name the key, the file, the limit or the number.
 - "Not X, but Y", pairs of two-word sentences, words in threes, em dashes, questions nobody asked.
 
@@ -27,13 +28,13 @@ Do not add made-up customers or statistics, or claim a feature the released app 
 
 | Section | What it answers |
 |---|---|
-| Header | Brand, four links, GitHub, light or dark |
-| First screen | What it is, what it costs, the installer for this computer, and a line to type and put on a day |
-| The same line, twice | That a task in a note and on Today are one thing |
-| The app | Real pictures: Write, Today, Calendar |
-| For coders | The line as text in a file, then files, MCP, keys, changes from outside, WSL, the source |
-| Download | One button for each system, what to do next, what to know first |
-| Footer | Who made it, license, where to report a problem |
+| Header | Brand, four links, light or dark, Download |
+| First screen | What it is, what it costs, the installer for this computer, and the app: Write, Today, Calendar |
+| Features | A task in a note and on its day, the week, search, links, and the note as a file |
+| If you write code | Files, MCP, keys, changes from outside, WSL, the source |
+| Download | One button for each system, and what to do next |
+| Good to know | Price, phones, sync, the warning on first start, backups, leaving |
+| Footer | Who made it, the blog, the source, where to report a problem |
 
 Name Windows, Mac and Linux as equals. Say which Linux systems work inside WSL only as far as they have been tested.
 
@@ -41,16 +42,23 @@ Downloads start from the site's own address (`apps/web/vercel.json`). Never send
 
 ### Layout measurements
 
-- Widest content 1200px, with 24px at each side (20px on phones).
-- 128px between sections, 88px under 900px.
-- Headline 44 to 84px, section titles 32 to 52px, body 17px at 1.6.
+- Widest content 1200px, with at least 32px at each side (20px on phones). Blog text is 680px wide.
+- 144px between sections, 112px under 1000px, 88px under 760px.
+- Headline 38 to 64px, section titles 28 to 38px, body 17px at 1.6.
 - Body text at most 65 characters a line.
 
 ### Responsive behavior
 
-- 900px and under: two-column sections become one.
-- 760px and under: the menu replaces the links, pictures switch to the narrow window, touch targets are at least 44px.
+- 1000px and under: two-column sections become one.
+- 760px and under: the menu replaces the links, pictures switch to versions taken in a narrow window, touch targets are at least 44px.
 - No sideways scrolling at 320px.
+
+### Pages and addresses
+
+- Every page is a real address (`/`, `/blog`, `/blog/<name>`) and its own HTML file, written at build time by [`prerender.ts`](../../../apps/web/prerender.ts). The text and links work with scripts off or broken.
+- Each page has its own title, description, address, sharing picture and description for search engines. Put only facts there: no ratings, and no dates nobody wrote down.
+- Old `/#/blog/…` links go to the new addresses. Keep that working.
+- `apps/web/vercel.json` holds the security rules and how long files may be kept. The page allows one inline script, by its hash; `tests/web/site.test.ts` says what to change when that script changes.
 
 ## 3. Header and mobile navigation
 
@@ -63,10 +71,10 @@ Downloads start from the site's own address (`apps/web/vercel.json`). Never send
 
 ## 4. AppPreview: the real app, in pictures
 
-- Show screenshots of the real app with made-up notes, never a drawn imitation of it. The line a visitor types is plain text on the page and never dressed up as an app window.
+- Show screenshots of the real app with made-up notes, never a drawn imitation of it.
 - One picture at a time, chosen with the shared `Segment` switch: Write, Today, Calendar.
 - Pictures follow the site's theme. At 760px and narrower, use the narrow-window version so its text stays readable.
-- Every picture has a text description and a short caption.
+- Every picture has a text description. Close pictures are cut from the same screenshots.
 - How to retake them: `apps/web/ASSETS.md`.
 
 ## 5. Website visual/accessibility hardening

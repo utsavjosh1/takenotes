@@ -6,9 +6,11 @@ All notable changes to takenotes.
 
 ### Changed
 
-- The website is rewritten in plain words and redesigned in the app's
-  colours. Type a line, pick a day, and the same line turns up in every part of
-  the page, down to the text in the file. It no longer loads fonts from Google.
+- The website is rewritten in plain words and redesigned round pictures of the
+  app. Its pages load with their text in place, work without scripts, and no
+  longer fetch fonts from Google.
+- Blog posts have their own addresses, such as `/blog/your-notes-are-files`, and
+  show a picture and a summary when shared. Old links go to the new ones.
 - The website's download buttons start the right installer straight away and say
   what to do next, in place of a link to GitHub.
 

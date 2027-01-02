@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A free notes app for Windows, Mac and Linux, with tasks and a calendar. Your notes are ordinary files in a folder on your computer. No account." />
-    <meta name="theme-color" content="#4f41d6" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light dark" />
     <script>
       // Set the palette before first paint; storage can be unavailable.
@@ -17,19 +16,17 @@
         document.documentElement.dataset.theme = theme;
       })();
     </script>
-    <meta property="og:title" content="takenotes: notes, tasks and a calendar on your own computer" />
-    <meta property="og:description" content="Write, tick off tasks and plan your week. Free, for Windows, Mac and Linux, with no account." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://takenote.utsavjoshi.com/" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/instrument-sans.woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" />
-    <link rel="apple-touch-icon" href="/takenotes-app-icon-light.svg" />
-    <title>takenotes: notes, tasks and a calendar on your own computer</title>
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The build replaces the title with everything each page needs: see src/prerender.tsx. -->
+    <title>takenotes</title>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>takenotes is a free, open source notes app for Windows, Mac and Linux. This page needs JavaScript. Downloads: <a href="/download/windows">Windows</a>, <a href="/download/mac">Mac</a>, <a href="/download/linux">Linux</a>.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

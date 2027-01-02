@@ -19,7 +19,7 @@ Part of the [UI/UX guide](README.md). This is a delivery plan, not a completed-w
 | Settings | `components/settings.tsx`, `stores/settings.ts` | Target dimensions/theme controls; honor saved preferences |
 | Recovery / updates | `components/history-dialog.tsx`, `components/update-dialog.tsx`, `hooks/use-updates.ts` | Data-state-specific notices and reachable actions |
 | App composition | `apps/desktop/src/renderer/App.tsx` | Connect improved components to existing controllers, not a new parallel state model |
-| Website shell and content | `apps/web/src/App.tsx`, `App.css`, `site-content.ts` | Responsive/accessibility hardening; preserve truthful feature status |
+| Website shell and content | `apps/web/src/App.tsx`, `App.css`, `site-content.ts`; pages written by `apps/web/prerender.ts` | Responsive/accessibility hardening; preserve truthful feature status |
 | Website app pictures | `apps/web/src/components/AppPreview.tsx` | Real screenshots, one view at a time, both themes, a phone version of each |
 | Mobile entry | `apps/mobile/src/App.tsx`, `apps/mobile/README.md` | Implement only after capability gates; native screens/themes, not shared DOM markup |
 | Platform behavior | `packages/platform/src/` | Existing capabilities, keymaps, shortcut labels; consume rather than duplicate |

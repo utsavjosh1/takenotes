@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { prerender } from "./prerender";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), prerender()],
   publicDir: "../../public",
   build: {
     outDir: "../../dist/web",

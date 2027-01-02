@@ -54,7 +54,7 @@ describe("one theme switch", () => {
     expect(read("packages/ui/src/dom/theme-api.ts")).toContain("dataset.theme");
   });
   it("the app pictures on the web site follow the site's theme", () => {
-    expect(read("apps/web/src/components/AppPreview.tsx")).toContain("view.pictures[theme]");
+    expect(read("apps/web/src/components/AppPreview.tsx")).toMatch(/theme = useSiteTheme\(\)[\s\S]*picture\.wide\[shown\]/);
   });
 });
 

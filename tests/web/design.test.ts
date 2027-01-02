@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const dir = join(__dirname, "..", "..", "apps", "web", "src");
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
-const siteCss = ["App.css", "blog.css"].map((f) => [f, read(f)] as const);
+const siteCss = ["App.css"].map((f) => [f, read(f)] as const);
 const brand = read("brand.css");
 const tokens = readFileSync(join(__dirname, "..", "..", "packages", "ui", "src", "tokens.css"), "utf8");
 const tsx = readdirSync(join(dir, "components")).filter((f) => f.endsWith(".tsx")).map((f) => read(`components/${f}`)).concat(read("App.tsx"));
@@ -56,13 +56,14 @@ describe("web uses the product design", () => {
     }
   });
 
-  it("uses the shared buttons, and the system font for interface text", () => {
+  it("uses the shared buttons, and one typeface served from the site", () => {
     const all = tsx.join("\n");
     expect(all).toContain('from "@takenotes/ui/dom"');
     expect(all).not.toMatch(/className="[^"]*(?<![-\w])button(?![-\w])/);
     expect(all).toContain("tn-button");
     expect(readFileSync(join(dir, "..", "index.html"), "utf8")).not.toContain("family=Inter");
-    expect(read("App.css")).toMatch(/font-family:\s*var\(--font\)/);
+    expect(read("App.css")).toMatch(/font-family:\s*"Instrument Sans".*var\(--font\)/);
+    expect(read("App.css")).not.toMatch(/https?:/);
   });
 
   it("shows the app in pictures, in the site's theme", () => {
