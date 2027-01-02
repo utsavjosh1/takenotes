@@ -1,0 +1,58 @@
+# Measures the published Windows build. Never builds, releases or changes the app.
+name: Benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-gq0iyv]
+    paths: ["research/benchmark/suite/**", ".github/workflows/benchmark.yml"]
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: "0.2.0"
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: startup, args: "--suite startup --runs 10" }
+          - { name: editor, args: "--suite editor" }
+          - { name: workspace-100, args: "--suite workspace --notes 100" }
+          - { name: workspace-1000, args: "--suite workspace --notes 1000" }
+          - { name: workspace-5000, args: "--suite workspace --notes 5000" }
+          - { name: workspace-10000, args: "--suite workspace --notes 10000" }
+          - { name: soak, args: "--suite soak --notes 1000 --minutes 30" }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --no-audit --no-fund
+        working-directory: research/benchmark/suite
+      - name: Install the published app and check it
+        shell: pwsh
+        run: |
+          $base = "https://github.com/utsavjosh1/takenotes/releases/download/v$env:APP_VERSION"
+          $file = "takenotes-$env:APP_VERSION-win-x64.exe"
+          Invoke-WebRequest "$base/$file" -OutFile $file
+          Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
+          $want = ((Select-String -Path SHA256SUMS.txt -Pattern ([regex]::Escape($file))).Line -split "\s+")[0]
+          if ((Get-FileHash $file).Hash -ne $want) { throw "Checksum does not match" }
+          $t = Measure-Command { Start-Process ".\$file" -ArgumentList "/S", "/D=C:\bench\app" -Wait }
+          $size = (Get-ChildItem C:\bench\app -Recurse -File | Measure-Object Length -Sum).Sum
+          New-Item -ItemType Directory -Force out | Out-Null
+          @{ installSeconds = [math]::Round($t.TotalSeconds, 1); installedMB = [math]::Round($size / 1MB, 1); installerMB = [math]::Round((Get-Item $file).Length / 1MB, 1);
+             windows = (Get-CimInstance Win32_OperatingSystem).Caption; build = (Get-CimInstance Win32_OperatingSystem).BuildNumber;
+             antivirusOn = (Get-MpComputerStatus -ErrorAction SilentlyContinue).RealTimeProtectionEnabled } | ConvertTo-Json | Tee-Object out/install-${{ matrix.name }}.json
+      - name: Measure
+        run: node research/benchmark/suite/run.mjs --exe C:\bench\app\takenotes.exe --out out ${{ matrix.args }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmark-${{ matrix.name }}
+          path: out/
