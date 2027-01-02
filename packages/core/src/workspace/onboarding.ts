@@ -13,7 +13,7 @@ export function validateWorkspaceName(raw: string, existing: readonly string[]):
   return null;
 }
 
-export const WELCOME_NOTE = "# Welcome\n\nYour notes stay plain Markdown files.\n\nType / to add a heading, list or to-do.\n";
+export const WELCOME_NOTE = "This is your new workspace. Every note is a plain text file in one folder.\n\nType / on an empty line to add a heading, a list or a to-do.\n\n- [ ] Write your first note\n";
 
 /* ---------- sign-in lockout ---------- */
 

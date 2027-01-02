@@ -4,7 +4,9 @@ import {
   acceleratorsForCommand,
   commandForKeyEventWithOverrides,
   findOverrideCollisions,
+  isReleasedDefault,
   parseHotkeyOverrides,
+  shortcutProblem,
 } from "@takenotes/platform";
 import { acceleratorFor } from "@takenotes/platform/keymap";
 
@@ -33,6 +35,29 @@ describe("step2 hotkeys", () => {
     const unbound: Parameters<typeof commandForKeyEventWithOverrides>[2] = { "quickOpen.open": [] };
     expect(commandForKeyEventWithOverrides("windows", { key: "p", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }, unbound)).not.toBe("quickOpen.open");
     expect(commandForKeyEventWithOverrides("windows", { key: "s", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }, {})).toBe("editor.save");
+  });
+
+  it("a key that was taken away is known, so the app menu can be kept from using it", () => {
+    const ctrlN = { key: "n", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false };
+    expect(isReleasedDefault("windows", ctrlN, {})).toBe(false);
+    expect(isReleasedDefault("windows", ctrlN, { "note.new": [] })).toBe(true);
+    expect(isReleasedDefault("windows", ctrlN, { "note.new": ["F7"] })).toBe(true);
+    expect(isReleasedDefault("macos", { ...ctrlN, ctrlKey: false, metaKey: true }, { "note.new": [] })).toBe(true);
+    // Another command has it now, so it is not free.
+    expect(isReleasedDefault("windows", ctrlN, { "note.new": [], "graph.open": ["CommandOrControl+N"] })).toBe(false);
+    // A bare key still belongs to the text.
+    expect(isReleasedDefault("windows", { ...ctrlN, key: "Delete", ctrlKey: false }, { "tree.trash": [] })).toBe(false);
+  });
+
+  it("refuses keys that would get in the way of writing", () => {
+    expect(shortcutProblem("A")).toMatch(/Ctrl or Alt/);
+    expect(shortcutProblem("Shift+A")).toMatch(/Ctrl or Alt/);
+    expect(shortcutProblem("Delete")).toMatch(/Ctrl or Alt/);
+    expect(shortcutProblem("Delete", "tree.trash")).toBeNull();
+    expect(shortcutProblem("CommandOrControl+C")).toMatch(/copying/);
+    expect(shortcutProblem("CommandOrControl+Shift+Z")).toMatch(/undoing/);
+    expect(shortcutProblem("CommandOrControl+Alt+N")).toBeNull();
+    expect(shortcutProblem("F5")).toBeNull();
   });
 
   it("detects same-scope collisions", () => {

@@ -108,6 +108,32 @@ export function commandForKeyEventWithOverrides(
   return null;
 }
 
+/** The key a command came with, after that command got another one or none.
+ * The app menu still knows it, so somebody has to stop it. */
+export function isReleasedDefault(platform: DesktopPlatform, event: KeyEventLike, overrides: HotkeyOverrides): boolean {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey) return false;
+  const raw = keyEventToAccelerator(event);
+  if (!raw || commandForKeyEventWithOverrides(platform, event, overrides)) return false;
+  const pressed = normalizeAccelerator(raw);
+  return COMMANDS.some((command) => {
+    const acc = command.id in overrides ? acceleratorFor(command.id, platform) : undefined;
+    return acc !== undefined && normalizeAccelerator(acc.replace(/\bCommand\b/, "CommandOrControl")) === pressed;
+  });
+}
+
+const WRITING_KEYS = new Set(["A", "C", "V", "X", "Y", "Z", "Shift+Z", "Shift+V"].map((k) => normalizeAccelerator(`CommandOrControl+${k}`)));
+
+/** Why these keys can't be a shortcut, in plain words, or null when they can. */
+export function shortcutProblem(accelerator: string, id?: CommandId): string | null {
+  const parts = accelerator.split("+");
+  const held = parts.includes("CommandOrControl") || parts.includes("Alt");
+  if (!held && !/^F\d{1,2}$/.test(parts.at(-1) ?? "") && !(id === "tree.trash" && accelerator === "Delete")) {
+    return "Use Ctrl or Alt with another key, or a key such as F5.";
+  }
+  if (WRITING_KEYS.has(normalizeAccelerator(accelerator))) return "These keys are for copying, pasting and undoing. Choose others.";
+  return null;
+}
+
 export type OverrideCollision = {
   accelerator: string;
   commands: CommandId[];

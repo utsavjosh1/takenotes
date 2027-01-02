@@ -26,6 +26,11 @@
 | `↑ ↓`, `Enter` | In the template list and version history: move, choose |
 | `Esc` | Close topmost transient layer |
 
+Every command can get other keys, or none, in Settings, Hotkeys. Keys need
+`Ctrl` or `Alt`, or are a function key, and the ones for copying, pasting and
+undoing are refused. A key taken from a command does nothing any more, also
+through the app menu.
+
 Notes: `Ctrl+K` was considered for palette but conflicts with link insertion
 conventions; palette stays on `Ctrl+Shift+P`. `Ctrl+.` chosen for focus mode
 after checking VS Code (`breadcrumb`) and browser (no default) conflicts —
