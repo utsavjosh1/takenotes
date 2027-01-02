@@ -103,7 +103,7 @@ export function StatusBar({ doc, savedAt, connection, indexWarning, updateVersio
   updateVersion?: string | null;
   onReviewUpdate?: () => void;
   /** The note being shown. Null on a page, in Settings, or with nothing open. */
-  note: { words: number; onHistory: () => void } | null;
+  note: { words: number | null; onHistory: () => void } | null;
 }): JSX.Element {
   const save = saveLabel(doc, savedAt);
   const tip = doc === "clean" || doc === "error" ? undefined : SAVE_STATES[doc].tip;
@@ -125,7 +125,7 @@ export function StatusBar({ doc, savedAt, connection, indexWarning, updateVersio
       </>}
       end={note && <>
         <Button size="sm" variant="ghost" onClick={note.onHistory} title="Earlier versions of this note">History</Button>
-        <span>{note.words.toLocaleString()} {note.words === 1 ? "word" : "words"}</span>
+        {note.words !== null && <span>{note.words.toLocaleString()} {note.words === 1 ? "word" : "words"}</span>}
       </>}
     />
   );

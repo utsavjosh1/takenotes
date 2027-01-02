@@ -20,6 +20,9 @@
 | `↑ ↓ → ← Enter` | Tree + palette navigation |
 | Letters, `Home`, `End` | In the file list: jump to a name, the first row, the last row |
 | `↓` / `Enter` | In the search field: go to the results / open the first one |
+| `↑` `↓` `Home` `End` | In the lists on Tags, Collections and Details: move. The list is one Tab stop |
+| `↑ ↓ → ←`, `Enter` | On the graph: to the nearest note that way, open it. On a canvas: to the nearest card, choose it, and once more to edit or open it |
+| `Alt+↑ ↓ → ←`, `Delete`, `Esc` | On a canvas: move the card, remove it (with Undo), choose nothing |
 | `Esc` | Close topmost transient layer |
 
 Notes: `Ctrl+K` was considered for palette but conflicts with link insertion

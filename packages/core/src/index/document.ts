@@ -78,6 +78,20 @@ export function bodyLinePreview(entry: DocumentIndexEntry, fileLine: number, max
   return t.length > maxLen ? `${t.slice(0, maxLen - 1)}…` : t;
 }
 
+/** First line of writing in a note, for lists of notes: headings, rules, tables
+ * and empty lines are passed over. Empty when there is none near the top. */
+export function firstLine(entry: DocumentIndexEntry): string {
+  const head = entry.title === undefined ? [] : [entry.title];
+  const prefix = [...head, ...entry.aliases, ...entry.headings.map((h) => h.text), ...entry.tags].join("\n");
+  const body = entry.searchableText.slice(prefix.length, prefix.length + 4000).split("\n");
+  for (const raw of body) {
+    const t = raw.replace(/^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+)?(?:\[[ xX]\](?:\s+|$))?/, "").trim();
+    if (!t || /^(#{1,6}\s|[-*_=|`~]{3,}|\||<|!\[)/.test(t)) continue;
+    return t.replace(/@(due|scheduled|priority)\([^)]*\)/g, "").trim();
+  }
+  return "";
+}
+
 export type DocumentIndexEntry = {
   workspaceId: string;
   relativePath: string;

@@ -98,7 +98,7 @@ describe("dev-only Demo/Worst toggle (data boundary)", () => {
   });
 
   it("toggle lives outside production code (test/fixture/scripts only)", () => {
-    for (const file of ["App.tsx", "components/today-pane.tsx", "components/chrome.tsx"]) {
+    for (const file of ["App.tsx", "components/pages.tsx", "components/chrome.tsx"]) {
       expect(rendererSource(file)).not.toContain("TN_DATA");
     }
     const css = readFileSync(

@@ -32,5 +32,7 @@ export { CommandPalette } from "./command-palette";
 export type { CommandPaletteProps, PaletteItem, PaletteMode, PaletteSelect } from "./command-palette";
 export { Tabs } from "./tabs";
 export type { TabsProps, TabDef } from "./tabs";
+export { Segment } from "./segment";
+export type { SegmentProps } from "./segment";
 export { TreeRow, Rail, TitleBar, StatusBar, SaveStatePill } from "./shell";
 export type { TreeRowProps, RailItem } from "./shell";

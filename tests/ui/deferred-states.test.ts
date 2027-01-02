@@ -14,7 +14,7 @@ describe("deferred-surface states", () => {
   it("empty canvas guides instead of showing a blank svg", () => {
     const source = rendererSource("components", "canvas.tsx");
     expect(source).toContain("doc.nodes.length === 0");
-    expect(source).toContain("Empty canvas");
+    expect(source).toContain("An empty canvas");
   });
 
   it("import preview with zero notes disables confirm", () => {

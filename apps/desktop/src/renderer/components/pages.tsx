@@ -1,222 +1,181 @@
-/** Full-width pages (prototype: Today, Tasks, and wrappers for Calendar,
- * Tags, Properties, Collections, Graph). They open in the main column in
- * place of the editor; every row still opens its source note. */
-import { useMemo, useState, type JSX, type ReactNode } from "react";
-import { Button, Card, Chip, Select } from "@takenotes/ui/dom";
-import type { TodayGroups, TodayTaskItem } from "@takenotes/core/productivity/today";
+/** Full-width pages: Today and Tasks, plus the frame the other pages share.
+ * They open in place of the note; every row leads back to its note. */
+import { useMemo, useState, type DragEvent, type JSX, type ReactNode } from "react";
+import { Button, Checkbox, Chip, EmptyState, Segment, Select } from "@takenotes/ui/dom";
+import { collectCalendarRange } from "@takenotes/core/productivity/calendar";
+import { dayInText, longDay, plainInline, timeOf } from "@takenotes/core/productivity/labels";
+import { collectTodayTasks, taskKey, withoutRepeats, type TodayTaskItem } from "@takenotes/core/productivity/today";
 import type { DocumentIndexEntry } from "@takenotes/core/index/document";
+import type { TaskPlan } from "../hooks/use-task-writes";
+import { usePageMemory } from "../hooks/use-page-memory";
+import { DayPlan } from "./day-plan";
 import { Icon } from "./icons";
-import { displayPath, fileName } from "./types";
-import type { TodayDaily } from "./today-pane";
+import { startTaskDrag } from "./task-drag";
+import { displayPath, noteName } from "./types";
 
 export type PageView = "today" | "tasks" | "calendar" | "tags" | "properties" | "collections" | "graph";
 export const PAGE_VIEWS: readonly PageView[] = ["today", "tasks", "calendar", "tags", "properties", "collections", "graph"];
-export const PAGE_TITLES: Record<PageView, { title: string; sub: string }> = {
-  today: { title: "Today", sub: "An aggregated view, not the daily note" },
-  tasks: { title: "Tasks", sub: "Every task across this workspace" },
-  calendar: { title: "Calendar", sub: "Event notes and scheduled tasks" },
-  tags: { title: "Tags", sub: "Nested tags use slashes, for example #project/web" },
-  properties: { title: "Details", sub: "Fields you add at the top of your notes" },
-  collections: { title: "Collections", sub: "Saved queries shown as a table or a list" },
-  graph: { title: "Graph", sub: "Notes as nodes, links as edges" },
-};
+export type TodayDaily = { relativePath: string; exists: boolean };
 
-export function PageShell({ view, actions, children }: { view: PageView; actions?: ReactNode; children: ReactNode }): JSX.Element {
-  const meta = PAGE_TITLES[view];
+/** One heading row, then the page. `text` keeps lines short, `fill` hands the
+ * whole height to columns that scroll on their own. */
+export function PageShell({ title, label = title, note, actions, kind, children }: {
+  title: string;
+  /** Name of the page when the heading says something else, such as a date. */
+  label?: string;
+  /** Quiet words or a link right after the heading. */
+  note?: ReactNode;
+  actions?: ReactNode;
+  kind?: "text" | "fill";
+  children: ReactNode;
+}): JSX.Element {
   return (
-    <div className="page-scroll">
-      <div className="page" aria-label={meta.title}>
+    <div className={`page-scroll${kind === "fill" ? " page-scroll--fill" : ""}`}>
+      <section className={`page${kind ? ` page--${kind}` : ""}`} aria-label={label}>
         <header className="page-h">
-          <div>
-            <h1>{meta.title}</h1>
-            <p className="sub">{meta.sub}</p>
-          </div>
+          <h1>{title}</h1>
+          {note}
           {actions && <div className="page-a">{actions}</div>}
         </header>
         {children}
-      </div>
+      </section>
     </div>
   );
 }
 
-function fmtDay(today: string): string {
-  const [y, m, d] = today.split("-").map(Number);
-  const dt = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-  return Number.isNaN(dt.getTime()) ? today : dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-}
+const TONE = { due: "due", late: "priority", plan: "planned", plain: "neutral" } as const;
+type RowChip = { text: string; tone: keyof typeof TONE };
 
-function Cbx({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }): JSX.Element {
-  return <button className={`cbx${on ? " on" : ""}`} role="checkbox" aria-checked={on} aria-label={label} onClick={onClick} />;
-}
-
-const DRAG_TYPE = "takenotes/task";
-function dragStart(e: React.DragEvent, rel: string, line: number): void {
-  e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ rel, line }));
-  e.dataTransfer.effectAllowed = "move";
-}
-function readDrag(e: React.DragEvent): { rel: string; line: number } | null {
-  const raw = e.dataTransfer.getData(DRAG_TYPE);
-  if (!raw) return null;
-  try { return JSON.parse(raw) as { rel: string; line: number }; } catch { return null; }
-}
-const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-const hourLabel = (h: number): string => `${h > 12 ? h - 12 : h} ${h >= 12 ? "PM" : "AM"}`;
-
-function TaskRow({ task, meta, onOpen, onToggle }: { task: { relativePath: string; line: number; description: string }; meta: string; onOpen: (rel: string, line: number) => void; onToggle: (rel: string, line: number) => void }): JSX.Element {
+/** One line: time, tick, words, what matters about the date, and the note it lives in. */
+function Row({ time, tick, icon, text, done, chips = [], source, draggable, onOpen }: {
+  time?: string;
+  tick?: () => void;
+  icon?: ReactNode;
+  text: string;
+  done?: boolean;
+  chips?: RowChip[];
+  source: string;
+  draggable?: { relativePath: string; line: number };
+  onOpen: () => void;
+}): JSX.Element {
+  const words = plainInline(text);
   return (
-    <div className="trow" draggable onDragStart={(e) => dragStart(e, task.relativePath, task.line)}>
-      <Cbx on={false} label={`Mark done: ${task.description}`} onClick={() => onToggle(task.relativePath, task.line)} />
-      <div className="tr-t">
-        <span>{task.description}</span>
-        <small>{meta}</small>
-      </div>
-      <Button size="sm" variant="ghost" onClick={() => onOpen(task.relativePath, task.line)} title={`${displayPath(task.relativePath)}:${task.line}`}>Open</Button>
-    </div>
+    <li className={`trow${done ? " done" : ""}`} draggable={draggable !== undefined || undefined}
+      onDragStart={draggable && ((e: DragEvent) => startTaskDrag(e, draggable.relativePath, draggable.line))}>
+      {time !== undefined && <span className="tr-time">{time}</span>}
+      {tick ? <Checkbox aria-label={words} checked={done ?? false} onChange={tick} /> : <span className="tr-icon">{icon}</span>}
+      <span className="tr-body">
+        <span className="tr-text">{words}</span>
+        <span className="tr-more">{chips.map((c) => <Chip key={c.text} tone={TONE[c.tone]}>{c.text}</Chip>)}
+          <button type="button" className="tr-src" title={`Open ${displayPath(source)}`} aria-label={`Open ${noteName(source)}`} onClick={onOpen}>{noteName(source)}</button>
+        </span>
+      </span>
+    </li>
   );
 }
 
-function PageCard({ title, count, tone, children }: { title: ReactNode; count?: number; tone?: "bad"; children: ReactNode }): JSX.Element {
+function Group({ name, count, late, children }: { name: string; count?: number; late?: boolean; children: ReactNode }): JSX.Element {
   return (
-    <Card as="section" className="page-card">
-      <h3>{title}{count !== undefined && <Chip tone={tone === "bad" ? "priority" : "neutral"}>{count}</Chip>}</h3>
-      {children}
-    </Card>
+    <section className="tgroup">
+      <h2 className={late ? "late" : ""}>{name} {count !== undefined && <span className="count">{count}</span>}</h2>
+      <ul>{children}</ul>
+    </section>
   );
 }
 
-export function TodayPage({ groups, today, daily, recents, onOpen, onToggle, onSchedule, onNewNote, onNewTask, onOpenDaily }: {
-  groups: TodayGroups;
+export function TodayPage({ entries, today, daily, recents, onOpen, onToggle, onPlan, onNewTask, onOpenDaily }: {
+  entries: DocumentIndexEntry[];
   today: string;
   daily: TodayDaily;
   recents: string[];
   onOpen: (rel: string, line?: number) => void;
   onToggle: (rel: string, line: number) => void;
-  /** `null` clears `@scheduled`; a number sets it to that hour today. */
-  onSchedule: (rel: string, line: number, hour: number | null) => void;
-  onNewNote: () => void;
+  onPlan: (rel: string, line: number, plan: TaskPlan) => void;
   onNewTask: () => void;
   onOpenDaily: () => void;
 }): JSX.Element {
-  const none = <p className="muted">Nothing here.</p>;
-  const rows = (list: TodayTaskItem[], meta: (t: TodayTaskItem) => string): JSX.Element | JSX.Element[] =>
-    list.length === 0 ? none : list.map((t) => <TaskRow key={`${t.relativePath}:${t.line}`} task={t} meta={meta(t)} onOpen={onOpen} onToggle={onToggle} />);
-  return (
-    <div className="page-scroll">
-      <div className="page" aria-label={`Today, ${today}`}>
-        <header className="page-h">
-          <div>
-            <h1>Today</h1>
-            <p className="sub">{fmtDay(today)} · an aggregated view, not the daily note</p>
-          </div>
-          <div className="page-a">
-            <Button onClick={onNewTask}><Icon name="bolt" /> New task</Button>
-            <Button onClick={onNewNote}><Icon name="plus" /> New note</Button>
-          </div>
-        </header>
-        <div className="grid-2">
-          <PageCard title={<><Icon name="calendar" /> Daily note</>}>
-            {daily.exists ? (
-              <>
-                <p className="muted">{displayPath(daily.relativePath)} exists.</p>
-                <Button onClick={onOpenDaily}>Open today&rsquo;s note</Button>
-              </>
-            ) : (
-              <>
-                <p className="muted">Today&rsquo;s daily note doesn&rsquo;t exist yet. It is only created when you ask.</p>
-                <Button variant="primary" onClick={onOpenDaily}>Create today&rsquo;s note</Button>
-              </>
-            )}
-          </PageCard>
-          <PageCard title="Recent">
-            {recents.length === 0 ? <p className="muted">No recent notes yet.</p> : recents.map((r) => (
-              <button key={r} className="rp-item" onClick={() => onOpen(r)} title={displayPath(r)}>
-                <b>{fileName(r)}</b><small>{displayPath(r)}</small>
-              </button>
-            ))}
-          </PageCard>
-        </div>
-        <div className="grid-3">
-          <PageCard title="Overdue" count={groups.overdue.length} tone="bad">{rows(groups.overdue, (t) => `${fileName(t.relativePath)} · due ${t.due ?? ""}`)}</PageCard>
-          <PageCard title="Due today" count={groups.dueToday.length}>{rows(groups.dueToday, (t) => fileName(t.relativePath))}</PageCard>
-          <PageCard title="Scheduled today" count={groups.scheduledToday.length}>{rows(groups.scheduledToday, (t) => `${t.scheduled ?? ""} · ${fileName(t.relativePath)}`)}</PageCard>
-        </div>
-        <Timeline groups={groups} today={today} onSchedule={onSchedule} onOpen={onOpen} />
-      </div>
-    </div>
-  );
-}
+  const [planning, setPlanning] = usePageMemory("today.planning", false);
+  // Ticked here, so it stays in its place until the page is left.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const groups = useMemo(() => withoutRepeats(collectTodayTasks(entries, today, ticked)), [entries, today, ticked]);
+  const events = useMemo(() => collectCalendarRange(entries, today, today)[0]?.events ?? [], [entries, today]);
 
-function Timeline({ groups, today, onSchedule, onOpen }: {
-  groups: TodayGroups;
-  today: string;
-  onSchedule: (rel: string, line: number, hour: number | null) => void;
-  onOpen: (rel: string, line?: number) => void;
-}): JSX.Element {
-  const [over, setOver] = useState<number | "none" | null>(null);
-  const hourOf = (t: TodayTaskItem): number | null => {
-    const m = /T(\d{2}):/.exec(t.scheduled ?? "");
-    return m ? Number(m[1]) : null;
-  };
-  const unscheduled = [...groups.overdue, ...groups.dueToday].filter((t) => !groups.scheduledToday.some((s) => s.relativePath === t.relativePath && s.line === t.line));
-  const drop = (e: React.DragEvent, hour: number | null): void => {
-    e.preventDefault();
-    setOver(null);
-    const d = readDrag(e);
-    if (d) onSchedule(d.rel, d.line, hour);
-  };
-  const allow = (e: React.DragEvent, key: number | "none"): void => { e.preventDefault(); setOver(key); };
+  const row = (t: TodayTaskItem, more: { time?: string; chips?: RowChip[] }): JSX.Element => (
+    <Row key={taskKey(t)} {...more} text={t.description} done={t.completed ?? false} source={t.relativePath}
+      tick={() => { setTicked((s) => new Set(s).add(taskKey(t))); onToggle(t.relativePath, t.line); }}
+      {...(planning && !t.completed ? { draggable: t } : {})}
+      onOpen={() => onOpen(t.relativePath, t.line)} />
+  );
+  const dueChip = (t: TodayTaskItem): RowChip[] =>
+    t.due === undefined ? [] : [{ text: `Due ${dayInText(t.due, today)}`, tone: t.due < today ? "late" : "due" }];
+  const planned = [
+    ...events.map((e) => ({ at: e.start, el: (
+      <Row key={`e:${e.relativePath}`} time={timeOf(e.start) || "All day"} icon={<Icon name="calendar" />} text={e.title}
+        source={e.relativePath} onOpen={() => onOpen(e.relativePath)} />) })),
+    ...groups.scheduledToday.map((t) => ({ at: t.scheduled ?? "", el: row(t, { time: timeOf(t.scheduled) || "Any time", chips: dueChip(t) }) })),
+  ].sort((a, b) => a.at.localeCompare(b.at)).map((r) => r.el);
+  const nothing = planned.length + groups.overdue.length + groups.dueToday.length === 0;
+
   return (
-    <Card as="section" className="page-card" aria-label={`Timeline for ${today}`}>
-      <h3>Timeline</h3>
-      <p className="hint">Drag a task onto an hour to set @scheduled. @due is never changed.</p>
-      <div className="timeline">
-        {HOURS.map((h) => {
-          const here = groups.scheduledToday.filter((t) => hourOf(t) === h);
-          return (
-            <div key={h} className="tl-row">
-              <div className="tl-h">{hourLabel(h)}</div>
-              <div className={`tl-drop${over === h ? " over" : ""}`} onDragOver={(e) => allow(e, h)} onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, h)}>
-                {here.map((t) => (
-                  <div key={`${t.relativePath}:${t.line}`} className="blk" draggable onDragStart={(e) => dragStart(e, t.relativePath, t.line)}
-                    title="Dragging changes @scheduled only. @due is not changed.">
-                    <Button size="sm" variant="ghost" onClick={() => onOpen(t.relativePath, t.line)}>{t.description}</Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+    <PageShell title="Today" kind="text"
+      note={<>
+        <span className="page-note">{longDay(today)}</span>
+        <button type="button" className="linklike page-note" title={displayPath(daily.relativePath)} onClick={onOpenDaily}>
+          {daily.exists ? "Open today’s note" : "Create today’s note"}
+        </button>
+      </>}
+      actions={<>
+        <Button variant="ghost" aria-pressed={planning} className={planning ? "is-on" : ""} onClick={() => setPlanning(!planning)}>Plan the day</Button>
+        <Button onClick={onNewTask}><Icon name="plus" /> New task</Button>
+      </>}>
+      <div className={planning ? "today today--plan" : "today"}>
+        <div>
+          {nothing && (
+            <EmptyState className="page-empty" title="A clear day" description="Nothing is due and nothing is planned." />
+          )}
+          {groups.overdue.length > 0 && <Group name="Overdue" count={groups.overdue.length} late>{groups.overdue.map((t) => row(t, { chips: [{ text: `Due ${dayInText(t.due ?? "", today)}`, tone: "late" }] }))}</Group>}
+          {planned.length > 0 && <Group name="Planned" count={planned.length}>{planned}</Group>}
+          {groups.dueToday.length > 0 && <Group name="Due today" count={groups.dueToday.length}>{groups.dueToday.map((t) => row(t, {}))}</Group>}
+          {recents.length > 0 && (
+            <Group name="Recent notes">
+              {recents.map((r) => {
+                const at = displayPath(r).lastIndexOf("/");
+                return (
+                  <li key={r}><button type="button" className="note-row" title={displayPath(r)} onClick={() => onOpen(r)}>
+                    <span>{noteName(r)}</span><small>{at > 0 ? displayPath(r).slice(0, at) : ""}</small>
+                  </button></li>
+                );
+              })}
+            </Group>
+          )}
+        </div>
+        {planning && <DayPlan today={today} tasks={groups.scheduledToday} events={events} onPlan={onPlan} onOpen={onOpen} />}
       </div>
-      <div className={`card drop${over === "none" ? " drop-active" : ""}`} onDragOver={(e) => allow(e, "none")} onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, null)}>
-        <h3>Unscheduled</h3>
-        <p className="hint">Drag a timed task here to remove its @scheduled.</p>
-        {unscheduled.length === 0 ? <p className="muted">Every open task has a time.</p> : unscheduled.map((t) => (
-          <div key={`${t.relativePath}:${t.line}`} className="blk" draggable onDragStart={(e) => dragStart(e, t.relativePath, t.line)}>{t.description}</div>
-        ))}
-      </div>
-    </Card>
+    </PageShell>
   );
 }
 
 type TaskFilter = "all" | "open" | "done";
 const TASK_GROUPS = ["Overdue", "Today", "Upcoming", "No date", "Done"] as const;
 
-export function TasksPage({ entries, today, onOpen, onToggle }: {
-  entries: DocumentIndexEntry[] | null;
+export function TasksPage({ entries, today, onOpen, onToggle, onNewTask }: {
+  entries: DocumentIndexEntry[];
   today: string;
   onOpen: (rel: string, line?: number) => void;
   onToggle: (rel: string, line: number) => void;
+  onNewTask: () => void;
 }): JSX.Element {
-  const [filter, setFilter] = useState<TaskFilter>("all");
-  const [folder, setFolder] = useState("");
+  const [filter, setFilter] = usePageMemory<TaskFilter>("tasks.filter", "all");
+  const [chosen, setFolder] = usePageMemory("tasks.folder", "");
   const all = useMemo(
-    () => (entries ?? []).flatMap((e) => e.tasks.map((t) => ({ ...t, relativePath: e.relativePath }))),
+    () => entries.flatMap((e) => e.tasks.map((t) => ({ ...t, relativePath: e.relativePath }))),
     [entries],
   );
   const folders = useMemo(
     () => [...new Set(all.map((t) => (t.relativePath.includes("/") ? t.relativePath.slice(0, t.relativePath.lastIndexOf("/")) : "")))].filter(Boolean).sort(),
     [all],
   );
+  const folder = folders.includes(chosen) ? chosen : "";
   const groupOf = (t: (typeof all)[number]): (typeof TASK_GROUPS)[number] => {
     if (t.completed) return "Done";
     if (t.due && t.due < today) return "Overdue";
@@ -224,41 +183,41 @@ export function TasksPage({ entries, today, onOpen, onToggle }: {
     if (t.due || t.scheduled) return "Upcoming";
     return "No date";
   };
+  const chipsOf = (t: (typeof all)[number]): RowChip[] => [
+    ...(t.priority ? [{ text: t.priority[0]!.toUpperCase() + t.priority.slice(1), tone: "plain" as const }] : []),
+    ...(t.due ? [{ text: `Due ${dayInText(t.due, today)}`, tone: t.completed ? "plain" as const : t.due < today ? "late" as const : t.due === today ? "due" as const : "plain" as const }] : []),
+    ...(t.scheduled ? [{ text: `Planned ${[dayInText(t.scheduled.slice(0, 10), today), timeOf(t.scheduled)].filter(Boolean).join(", ")}`, tone: t.completed ? "plain" as const : "plan" as const }] : []),
+  ];
   const shown = all.filter((t) =>
     (filter === "all" || (filter === "open" ? !t.completed : t.completed)) &&
     (!folder || t.relativePath.startsWith(`${folder}/`)));
+  // The nearest day first; tasks without one keep their place in the note.
+  const dayOf = (t: (typeof all)[number]): string => [t.scheduled, t.due].filter((d) => d !== undefined).sort()[0] ?? "";
   return (
-    <PageShell view="tasks">
-      <div className="filters">
-        <div className="seg" role="group" aria-label="Task filter">
-          {(["all", "open", "done"] as const).map((f) => (
-            <button key={f} className={filter === f ? "active" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f[0]!.toUpperCase() + f.slice(1)}</button>
-          ))}
-        </div>
-        <Select className="filter-select" aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
+    <PageShell title="Tasks" kind="text" actions={<>
+      {all.length > 0 && <>
+        <Segment label="Which tasks" value={filter} onChange={setFilter} options={[{ id: "all", label: "All" }, { id: "open", label: "Open" }, { id: "done", label: "Done" }]} />
+        <Select aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
           <option value="">All folders</option>
           {folders.map((f) => <option key={f} value={f}>{f}</option>)}
         </Select>
-        <span className="muted">{all.length} {all.length === 1 ? "task" : "tasks"}</span>
-      </div>
-      {shown.length === 0 && <p className="muted">No tasks match these filters.</p>}
+      </>}
+      <Button onClick={onNewTask}><Icon name="plus" /> New task</Button>
+    </>}>
+      {all.length === 0 && <EmptyState className="page-empty" title="No tasks yet" description="Type [] and a space in any note to make a task, or add one here." />}
+      {all.length > 0 && shown.length === 0 && (
+        <EmptyState className="page-empty" title={filter === "done" ? "Nothing done yet" : "Nothing to do"} description={folder ? `There are no such tasks in ${folder}.` : "There are no such tasks in your notes."}
+          actions={<Button onClick={() => { setFilter("all"); setFolder(""); }}>Show all tasks</Button>} />
+      )}
       {TASK_GROUPS.map((g) => {
-        const items = shown.filter((t) => groupOf(t) === g);
-        if (items.length === 0) return null;
-        return (
-          <section key={g} className="tgroup">
-            <h3>{g} <span className="count">{items.length}</span></h3>
+        const items = shown.filter((t) => groupOf(t) === g).sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
+        return items.length > 0 && (
+          <Group key={g} name={g} count={items.length} late={g === "Overdue"}>
             {items.map((t) => (
-              <div key={`${t.relativePath}:${t.line}`} className={`trow${t.completed ? " done" : ""}`}>
-                <Cbx on={t.completed} label={`${t.completed ? "Mark not done" : "Mark done"}: ${t.description}`} onClick={() => onToggle(t.relativePath, t.line)} />
-                <div className="tr-t"><span>{t.description}</span><small>{displayPath(t.relativePath)}</small></div>
-                {t.priority && <Chip>{t.priority}</Chip>}
-                {t.due && <Chip tone="due">Due {t.due.slice(5)}</Chip>}
-                {t.scheduled && <Chip tone="planned">Scheduled {t.scheduled.slice(5, 10)}</Chip>}
-                <Button size="sm" variant="ghost" onClick={() => onOpen(t.relativePath, t.line)}>Open in note</Button>
-              </div>
+              <Row key={`${t.relativePath}:${t.line}`} text={t.description} done={t.completed} chips={chipsOf(t)} source={t.relativePath}
+                tick={() => onToggle(t.relativePath, t.line)} onOpen={() => onOpen(t.relativePath, t.line)} />
             ))}
-          </section>
+          </Group>
         );
       })}
     </PageShell>

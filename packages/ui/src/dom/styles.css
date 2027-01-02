@@ -25,6 +25,13 @@ a.tn-button { text-decoration: none; }
 .tn-icon-button > span { display: inline-flex; }
 .tn-icon-button svg { inline-size: 18px; block-size: 18px; }
 
+.ui-segment { display: inline-flex; flex: none; padding: 2px; gap: 2px; block-size: var(--control-h); border: 1px solid var(--line); border-radius: var(--r-in); }
+.ui-segment button { appearance: none; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: 13px; padding: 0 10px; border-radius: var(--r-ctl); cursor: pointer; white-space: nowrap; }
+.ui-segment button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.ui-segment button[aria-pressed="true"] { background: var(--selected); color: var(--text); font-weight: 500; }
+.ui-segment button:disabled { opacity: .45; cursor: default; }
+.ui-segment button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .tn-field { display: grid; gap: var(--space-2); min-inline-size: 0; color: var(--text); }
 .tn-field-label { font-size: var(--fs-ui); font-weight: 500; }
 .tn-field-control, .tn-setting-row select {

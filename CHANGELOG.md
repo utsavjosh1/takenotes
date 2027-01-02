@@ -33,11 +33,28 @@ All notable changes to takenotes.
 - "Edit as plain text" shows the file in one plain typeface, with the way back.
 - Focus mode says how to leave it. Asking for a panel or Search there ends it.
 - F2 while writing renames the open note.
+- Today is one list: overdue, planned and due today. "Plan the day" puts the
+  hours beside it. Each task shows once, events are included, and a ticked task
+  stays in place until the page is left.
+- Tasks are one line each, the nearest day first.
+- The calendar has hours. Dropping a task on an hour plans it for that hour, on
+  "Any time" for that day, and in a month the time stays.
+- Tags, Collections and Details show names on the left and their notes on the
+  right. Renaming a detail has its own button.
+- The graph fills the page and keeps linked notes together. Arrow keys move
+  between notes, and names never cover each other.
+- A canvas fills the page. Its tools are at the foot, and those for a card are
+  beside the card. Removing a card offers Undo, and notes and pictures are
+  picked from a list. Its file is written as before.
 - The file list is sorted by name or by last change. "Created" is gone, because
   it sorted by last change too.
 
 ### Fixed
 
+- Searching from a tag finds the notes under its nested tags too, as the list
+  does.
+- A web address on a canvas is checked before it is added.
+- Ticking a task in a read-only note says why nothing changed.
 - Find and "Replace all" leave alone words the page does not show, such as the
   details at the top of a note.
 - Lines in Hebrew, Arabic and other right-to-left scripts read from the right,

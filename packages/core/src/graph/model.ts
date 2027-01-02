@@ -22,8 +22,8 @@ import { isEmptyQuery, parseSearchQuery } from "../search/query";
  * - Filters reuse the Search grammar (`matchesContentEntry`); invalid
  *   queries surface honestly instead of filtering silently.
  * - Local graph is BFS over undirected adjacency with clamped depth.
- * - Layout is a deterministic circle (no force simulation in MVP) so
- *   two renders of the same model are byte-identical.
+ * - Layout is deterministic (`layoutSpread`): two renders of the same
+ *   model are byte-identical.
  */
 
 export type GraphNode = {
@@ -300,21 +300,75 @@ export function localSubgraph(model: GraphModel, center: string, depth: number):
   return { nodes, links };
 }
 
-/** Deterministic circle layout for the MVP read-only SVG (no force
- * simulation): nodes placed in id-sorted order around radius 120.
- * Single nodes sit at the origin; empty models yield an empty map. */
-export function layoutCircle(model: GraphModel): Map<string, { x: number; y: number }> {
+/** Work the layout may do: pairs of notes looked at, over all rounds. */
+const LAYOUT_BUDGET = 30_000_000;
+
+/** Places linked notes near each other and keeps the rest apart. No clock and
+ * no chance: the same model always gives the same picture. Bigger workspaces
+ * get fewer rounds, so it stays quick. Notes without links go around the rest. */
+export function layoutSpread(model: GraphModel): Map<string, { x: number; y: number }> {
+  const linked = new Set(model.links.filter((l) => l.source !== l.target).flatMap((l) => [l.source, l.target]));
+  const all = model.nodes.map((n) => n.id).sort();
+  const ids = all.filter((id) => linked.has(id));
+  const n = ids.length;
+  const at = new Map(ids.map((id, i) => [id, i]));
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const GAP = 90;
+  for (let i = 0; i < n; i++) {
+    // Sunflower order: even spacing with no two notes in one place.
+    const r = GAP * 0.7 * Math.sqrt(i);
+    const a = i * 2.399963229728653;
+    x[i] = r * Math.cos(a);
+    y[i] = r * Math.sin(a);
+  }
+  const pairs = model.links
+    .map((l) => [at.get(l.source), at.get(l.target)] as const)
+    .filter((p): p is readonly [number, number] => p[0] !== undefined && p[1] !== undefined && p[0] !== p[1]);
+  const rounds = n === 0 ? 0 : Math.min(200, Math.floor(LAYOUT_BUDGET / (n * n)));
+  const dx = new Float64Array(n);
+  const dy = new Float64Array(n);
+  for (let round = 0; round < rounds; round++) {
+    dx.fill(0);
+    dy.fill(0);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const ex = x[i]! - x[j]!;
+        const ey = y[i]! - y[j]!;
+        const push = (GAP * GAP) / Math.max(ex * ex + ey * ey, 1);
+        dx[i]! += ex * push; dy[i]! += ey * push;
+        dx[j]! -= ex * push; dy[j]! -= ey * push;
+      }
+      dx[i]! -= x[i]! * 0.35;
+      dy[i]! -= y[i]! * 0.35;
+    }
+    for (const [a, b] of pairs) {
+      const ex = x[a]! - x[b]!;
+      const ey = y[a]! - y[b]!;
+      const pull = Math.hypot(ex, ey) / GAP;
+      dx[a]! -= ex * pull; dy[a]! -= ey * pull;
+      dx[b]! += ex * pull; dy[b]! += ey * pull;
+    }
+    const step = GAP * 0.5 * (1 - round / rounds) + 0.5;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(dx[i]!, dy[i]!) || 1;
+      x[i]! += (dx[i]! / d) * Math.min(d, step);
+      y[i]! += (dy[i]! / d) * Math.min(d, step);
+    }
+  }
+  const mx = n === 0 ? 0 : x.reduce((a, b) => a + b, 0) / n;
+  const my = n === 0 ? 0 : y.reduce((a, b) => a + b, 0) / n;
   const out = new Map<string, { x: number; y: number }>();
-  const ids = model.nodes.map((n) => n.id).sort();
-  if (ids.length === 0) return out;
-  if (ids.length === 1) {
-    out.set(ids[0]!, { x: 0, y: 0 });
-    return out;
-  }
-  const R = 120;
-  for (let i = 0; i < ids.length; i++) {
-    const a = (2 * Math.PI * i) / ids.length - Math.PI / 2;
-    out.set(ids[i]!, { x: Math.round(R * Math.cos(a) * 100) / 100, y: Math.round(R * Math.sin(a) * 100) / 100 });
-  }
+  const put = (id: string, px: number, py: number): void => { out.set(id, { x: Math.round(px * 100) / 100, y: Math.round(py * 100) / 100 }); };
+  let edge = 0;
+  ids.forEach((id, i) => {
+    put(id, x[i]! - mx, y[i]! - my);
+    edge = Math.max(edge, Math.hypot(x[i]! - mx, y[i]! - my));
+  });
+  const inner = n === 0 ? 0 : edge + GAP * 0.8;
+  all.filter((id) => !linked.has(id)).forEach((id, i) => {
+    const r = Math.sqrt(inner * inner + (i * GAP * GAP) / 2);
+    put(id, r * Math.cos(i * 2.399963229728653), r * Math.sin(i * 2.399963229728653));
+  });
   return out;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@takenotes/core/index/document";
-import { collectTodayTasks } from "@takenotes/core/productivity/today";
+import { collectTodayTasks, taskKey, withoutRepeats } from "@takenotes/core/productivity/today";
 
 const TODAY = "2026-10-06";
 
@@ -28,6 +28,21 @@ describe("today view (fake clock)", () => {
     // Completed and dateless tasks appear nowhere.
     expect(JSON.stringify(groups)).not.toContain("done overdue");
     expect(JSON.stringify(groups)).not.toContain("plain task");
+  });
+
+  it("keeps a task that was ticked a moment ago in its place", () => {
+    const entries = [entry("n.md", "- [x] first @due(2026-10-06)\n- [ ] second @due(2026-10-06)\n- [x] old @due(2026-10-06)\n")];
+    const keep = new Set([taskKey({ relativePath: "n.md", line: 1, description: "first" })]);
+    expect(collectTodayTasks(entries, TODAY, keep).dueToday.map((t) => [t.description, t.completed ?? false]))
+      .toEqual([["first", true], ["second", false]]);
+  });
+
+  it("shows a task once, and planned wins over due", () => {
+    const entries = [entry("n.md", "- [ ] both @due(2026-10-06) @scheduled(2026-10-06T09:00)\n- [ ] late @due(2026-10-01) @scheduled(2026-10-06)\n- [ ] due @due(2026-10-06)\n")];
+    const g = withoutRepeats(collectTodayTasks(entries, TODAY));
+    expect(g.scheduledToday.map((t) => t.description)).toEqual(["late", "both"]);
+    expect(g.dueToday.map((t) => t.description)).toEqual(["due"]);
+    expect(g.overdue).toEqual([]);
   });
 
   it("sorts overdue oldest-first and scheduled by time", () => {

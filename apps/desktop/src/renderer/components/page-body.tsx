@@ -1,40 +1,31 @@
 import type { JSX } from "react";
+import { Skeleton } from "@takenotes/ui/dom";
 import type { CommandId } from "@takenotes/core/commands/registry";
 import type { DocumentIndexEntry } from "@takenotes/core/index/document";
 import type { Edge } from "@takenotes/core/index/edges";
 import type { PropertyRegistry } from "@takenotes/core/index/properties";
-import type { collectTodayTasks } from "@takenotes/core/productivity/today";
 import type { CollectionsApi } from "../hooks/use-collections";
-import { CalendarPane } from "./calendar-pane";
-import { CollectionsPane } from "./collections";
-import { GraphPane } from "./graph";
-import { PageShell, TasksPage, TodayPage, type PageView } from "./pages";
-import { PropertiesPane } from "./properties-view";
-import { TagsPane } from "./tags";
-import type { TodayDaily } from "./today-pane";
+import type { TaskPlan } from "../hooks/use-task-writes";
+import { CalendarPage } from "./calendar-pane";
+import { CollectionsPage } from "./collections";
+import { GraphPage } from "./graph";
+import { PageShell, TasksPage, TodayPage, type PageView, type TodayDaily } from "./pages";
+import { DetailsPage } from "./properties-view";
+import { TagsPage } from "./tags";
 
-export type TodayGroups = {
-  today: string;
-  groups: ReturnType<typeof collectTodayTasks>;
-  daily: TodayDaily;
-  recents: string[];
-};
 export type LinkGraph = { entries: DocumentIndexEntry[]; edges: Edge[] };
 
-/** What fills the note column when a page is open: Today, Tasks, Calendar, Tags, Collections, Graph, Details. */
+/** What fills the note column when a page is open. */
 export function PageBody({
-  page: v, entries: phase3Entries, linkGraph, todayGroups, todayKey, activePath, activeEntry: activeIndexEntry,
-  propertyRegistry, renamingProp, collections: collectionsApi, executeCommand, onLeavePage, onOpen: openFromPage,
-  onTickTask: toggleTask, onScheduleTask: scheduleTaskAt, onRescheduleTask: rescheduleTask,
-  onRenameProperty: renamePropertyEverywhere, runSearch: runSearchQuery,
+  page, linkGraph, today, daily, recents, activePath, propertyRegistry, renamingProp, collections, executeCommand, onLeavePage,
+  onOpen, onTickTask, onPlanTask, onMoveTask, onRenameProperty, runSearch,
 }: {
   page: PageView;
-  entries: DocumentIndexEntry[] | null;
   linkGraph: LinkGraph | null;
-  todayGroups: TodayGroups | null;
-  todayKey: string;
+  today: string;
+  daily: TodayDaily;
+  recents: string[];
   activePath: string | null;
-  activeEntry: DocumentIndexEntry | null;
   propertyRegistry: PropertyRegistry;
   renamingProp: boolean;
   collections: CollectionsApi;
@@ -42,72 +33,33 @@ export function PageBody({
   onLeavePage: () => void;
   onOpen: (rel: string, line?: number) => void;
   onTickTask: (rel: string, line: number) => Promise<void>;
-  onScheduleTask: (rel: string, line: number, hour: number | null) => Promise<void>;
-  onRescheduleTask: (rel: string, line: number, targetDate: string) => Promise<void>;
+  onPlanTask: (rel: string, line: number, plan: TaskPlan) => Promise<void>;
+  onMoveTask: (rel: string, line: number, date: string) => Promise<void>;
   onRenameProperty: (from: string, to: string) => Promise<void>;
   runSearch: (query: string) => void;
 }): JSX.Element {
-    const noIndex = <PageShell view={v}><p className="muted">No workspace index yet.</p></PageShell>;
-    if (v === "today") {
-      return todayGroups ? (
-        <TodayPage
-          groups={todayGroups.groups}
-          today={todayGroups.today}
-          daily={todayGroups.daily}
-          recents={todayGroups.recents}
-          onOpen={openFromPage}
-          onToggle={(rel, line) => void toggleTask(rel, line)}
-          onSchedule={(rel, line, hour) => void scheduleTaskAt(rel, line, hour)}
-          onNewNote={() => executeCommand("note.new")}
-          onNewTask={() => executeCommand("task.new")}
-          onOpenDaily={() => { onLeavePage(); executeCommand("note.openToday"); }}
-        />
-      ) : noIndex;
-    }
-    if (v === "tasks") return <TasksPage entries={phase3Entries} today={todayKey} onOpen={openFromPage} onToggle={(rel, line) => void toggleTask(rel, line)} />;
-    if (v === "calendar") {
-      return todayGroups && linkGraph ? (
-        <PageShell view={v}>
-          <CalendarPane
-            entries={linkGraph.entries}
-            today={todayGroups.today}
-            onOpenTask={(rel, line) => openFromPage(rel, line)}
-            onOpenNote={(rel) => openFromPage(rel)}
-            onReschedule={(rel, line, targetDate) => void rescheduleTask(rel, line, targetDate)}
-          />
-        </PageShell>
-      ) : noIndex;
-    }
-    if (v === "tags") return <PageShell view={v}><TagsPane entries={phase3Entries} runSearch={runSearchQuery} /></PageShell>;
-    if (v === "properties") {
-      return (
-        <PageShell view={v}>
-          <PropertiesPane
-            activeEntry={activeIndexEntry}
-            entries={phase3Entries}
-            registry={propertyRegistry}
-            runSearch={runSearchQuery}
-            onRename={(a, b) => renamePropertyEverywhere(a, b)}
-            renaming={renamingProp}
-          />
-        </PageShell>
-      );
-    }
-    if (v === "collections") {
-      return (
-        <PageShell view={v}>
-          <CollectionsPane collections={collectionsApi} entries={phase3Entries} onOpen={(rel) => openFromPage(rel)} runSearch={runSearchQuery} />
-        </PageShell>
-      );
-    }
-    return linkGraph ? (
-      <PageShell view={v}>
-        <GraphPane
-          entries={linkGraph.entries}
-          edges={linkGraph.edges}
-          activePath={activePath}
-          onOpen={(rel) => openFromPage(rel)}
-        />
-      </PageShell>
-    ) : noIndex;
+  if (!linkGraph) return <PageShell title="One moment"><Skeleton label="Reading your notes" /></PageShell>;
+  const { entries, edges } = linkGraph;
+  const open = (rel: string): void => onOpen(rel);
+  const newTask = (): void => executeCommand("task.new");
+  const newNote = (): void => { onLeavePage(); executeCommand("note.new"); };
+  switch (page) {
+    case "today":
+      return <TodayPage entries={entries} today={today} daily={daily} recents={recents} onOpen={onOpen}
+        onToggle={(rel, line) => void onTickTask(rel, line)} onPlan={(rel, line, plan) => void onPlanTask(rel, line, plan)}
+        onNewTask={newTask} onOpenDaily={() => { onLeavePage(); executeCommand("note.openToday"); }} />;
+    case "tasks":
+      return <TasksPage entries={entries} today={today} onOpen={onOpen} onToggle={(rel, line) => void onTickTask(rel, line)} onNewTask={newTask} />;
+    case "calendar":
+      return <CalendarPage entries={entries} today={today} onOpen={onOpen}
+        onPlan={(rel, line, plan) => void onPlanTask(rel, line, plan)} onMove={(rel, line, date) => void onMoveTask(rel, line, date)} />;
+    case "tags":
+      return <TagsPage entries={entries} today={today} onOpen={open} runSearch={runSearch} onNewNote={newNote} />;
+    case "collections":
+      return <CollectionsPage collections={collections} entries={entries} today={today} onOpen={open} runSearch={runSearch} />;
+    case "graph":
+      return <GraphPage entries={entries} edges={edges} activePath={activePath} onOpen={open} />;
+    default:
+      return <DetailsPage entries={entries} registry={propertyRegistry} onOpen={open} runSearch={runSearch} onRename={onRenameProperty} renaming={renamingProp} onNewNote={newNote} />;
+  }
 }

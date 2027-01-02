@@ -113,9 +113,11 @@ export function NoteArea({
             actions={<Button onClick={() => requestCloseTab(doc.key)}>Close tab</Button>} />
         ) : isCanvasPath(doc.relativePath) ? (
           <CanvasEditor
+            key={sessionOf(doc)}
             docKey={doc.key}
             content={doc.content}
             onEdit={docsApi.onEdit}
+            files={treeApi.allFiles.map((f) => f.relativePath)}
             onOpenNote={(rel) => { void docsApi.openFile(rel).then(() => void treeApi.reveal(rel)); }}
           />
         ) : (

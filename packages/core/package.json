@@ -41,6 +41,7 @@
     "./productivity/daily": "./src/productivity/daily.ts",
     "./productivity/templates": "./src/productivity/templates.ts",
     "./productivity/tasks": "./src/productivity/tasks.ts",
+    "./productivity/labels": "./src/productivity/labels.ts",
     "./productivity/today": "./src/productivity/today.ts",
     "./productivity/calendar": "./src/productivity/calendar.ts",
     "./search/query": "./src/search/query.ts",
