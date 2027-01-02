@@ -1,4 +1,5 @@
 import type { DocumentIndexEntry } from "../index/document";
+import { plainSearchError } from "../search/hits";
 import { matchesContentEntry } from "../search/search";
 import { isEmptyQuery, parseSearchQuery, type SearchQuery } from "../search/query";
 import type { CollectionDoc, CollectionSort, CollectionView } from "./store";
@@ -129,8 +130,7 @@ export function evaluateCollectionView(
   if (!view) return { ok: false, error: `Unknown view "${viewName}".` };
   const parsed = parseSearchQuery(doc.query);
   if (!parsed.ok) {
-    const op = (parsed.error as { operator?: string }).operator ?? doc.query;
-    return { ok: false, error: `Invalid collection query: ${op}.` };
+    return { ok: false, error: plainSearchError(parsed.error) };
   }
   const query: SearchQuery = parsed.query;
   if (isEmptyQuery(query)) return { ok: true, rows: [], truncated: false };

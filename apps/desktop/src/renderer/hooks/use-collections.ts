@@ -11,8 +11,9 @@ import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
 import {
   COLLECTIONS_DIR,
   addCollectionView as addViewPure,
-  collectionFileName,
+  editCollectionText,
   emptyCollectionDoc,
+  freeCollectionFile,
   parseCollectionDoc,
   removeCollectionView as removeViewPure,
   renameCollectionView as renameViewPure,
@@ -28,7 +29,11 @@ export type CollectionFile = {
   file: string;
   doc: CollectionDoc;
   revisionHash: string | null;
+  /** The file has a mistake in it, so the app leaves it alone. */
+  broken: boolean;
 };
+
+export type CollectionDetails = { name: string; query: string };
 
 export type CollectionsApi = {
   files: CollectionFile[];
@@ -36,9 +41,11 @@ export type CollectionsApi = {
   loadError: string | null;
   saving: boolean;
   reload: () => Promise<void>;
-  createCollection: (name: string) => Promise<void>;
+  /** Makes the file. Says what is wrong with the name, or gives the new file. */
+  createCollection: (details: CollectionDetails) => Promise<{ file: string } | { problem: string } | null>;
+  /** Changes the name and the search. Says what is wrong with the name; null when it could not be saved. */
+  editCollection: (file: string, details: CollectionDetails) => Promise<{ file: string } | { problem: string } | null>;
   deleteCollection: (file: string) => Promise<void>;
-  saveDoc: (file: string, doc: CollectionDoc) => Promise<void>;
   addView: (file: string, view: CollectionView) => Promise<void>;
   removeView: (file: string, viewName: string) => Promise<void>;
   renameView: (file: string, oldName: string, newName: string) => Promise<void>;
@@ -48,6 +55,8 @@ function stemOf(file: string): string {
   const base = file.slice(file.lastIndexOf("/") + 1);
   return base.endsWith(".yaml") ? base.slice(0, -5) : base;
 }
+
+const byName = (files: CollectionFile[]): CollectionFile[] => files.sort((a, b) => a.doc.name.localeCompare(b.doc.name, undefined, { numeric: true, sensitivity: "base" }));
 
 export function useCollections(workspace: WorkspaceInfo | null, notify: Notify): CollectionsApi {
   const ask = useAsk();
@@ -92,12 +101,12 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       const read = await bridge.file.read(workspace.workspaceId, e.relativePath);
       if (!read.ok) continue;
       const { doc, errors } = parseCollectionDoc(read.result.content, stemOf(e.relativePath));
-      if (errors.length > 0) toast(`Collection ${stemOf(e.relativePath)}: ${errors[0]}`);
-      out.push({ file: e.relativePath, doc, revisionHash: read.result.revision.hash });
+      const broken = editCollectionText(read.result.content, doc) === null;
+      if (errors.length > 0 && !broken) toast(`Collection ${stemOf(e.relativePath)}: ${errors[0]}`);
+      out.push({ file: e.relativePath, doc, revisionHash: read.result.revision.hash, broken });
       nextHashes[e.relativePath] = read.result.revision.hash;
     }
-    out.sort((a, b) => (a.doc.name < b.doc.name ? -1 : 1));
-    setFiles(out);
+    setFiles(byName(out));
     setHashes(nextHashes);
     setLoading(false);
     setLoadError(null);
@@ -108,11 +117,11 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
   }, [reload]);
 
   const writeFile = useCallback(
-    async (file: string, doc: CollectionDoc, expectedHash: string | null, exists: boolean) => {
+    async (file: string, doc: CollectionDoc, expectedHash: string | null, exists: boolean): Promise<boolean> => {
       const bridge = getBridge();
       if (!workspace || !bridge) {
         errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." });
-        return;
+        return false;
       }
       setSaving(true);
       try {
@@ -123,10 +132,10 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
             if (created.error.code === "ALREADY_EXISTS") {
               toast("The collection was changed somewhere else. Reading it again.");
               await reload();
-              return;
+              return false;
             }
             errToast(created.error);
-            return;
+            return false;
           }
           const written = await bridge.file.write({
             workspaceId: workspace.workspaceId,
@@ -138,7 +147,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
           });
           if (!written.ok) {
             errToast(written.error);
-            return;
+            return false;
           }
           setHashes((h) => ({ ...h, [file]: written.result.hash }));
         } else {
@@ -152,11 +161,12 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
           });
           if (!written.ok) {
             errToast(written.error);
-            return;
+            return false;
           }
           setHashes((h) => ({ ...h, [file]: written.result.hash }));
         }
-        setFiles((fs) => fs.map((f) => (f.file === file ? { ...f, doc } : f)).sort((a, b) => (a.doc.name < b.doc.name ? -1 : 1)));
+        setFiles((fs) => byName(fs.map((f) => (f.file === file ? { ...f, doc } : f))));
+        return true;
       } finally {
         setSaving(false);
       }
@@ -164,27 +174,51 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
     [workspace, errToast, toast, reload],
   );
 
+  const nameProblem = useCallback((name: string, except: string | null): string | null => {
+    if (!name.trim()) return "Give it a name.";
+    const same = files.some((f) => f.file !== except && f.doc.name.toLowerCase() === name.trim().toLowerCase());
+    return same ? "There is already a collection with this name." : null;
+  }, [files]);
+
   const createCollection = useCallback(
-    async (name: string) => {
-      if (!workspace) return;
-      const stem = collectionFileName(name);
-      if (!stem) {
-        toast("That name can’t be used for a collection.");
-        return;
-      }
-      const file = `${COLLECTIONS_DIR}/${stem}`;
-      if (files.some((f) => f.file === file)) {
-        toast("A collection with that name already exists.");
-        return;
-      }
-      setFiles((fs) => [...fs, { file, doc: emptyCollectionDoc(name), revisionHash: null }]);
-      await writeFile(file, emptyCollectionDoc(name), null, false);
+    async ({ name, query }: CollectionDetails) => {
+      const problem = nameProblem(name, null);
+      if (problem) return { problem };
+      const file = freeCollectionFile(name, files.map((f) => f.file));
+      if (!file) return { problem: "Names can’t contain / \\ : * ? \" < > |." };
+      const doc = emptyCollectionDoc(name, query);
+      if (!await writeFile(file, doc, null, false)) return null;
+      setFiles((fs) => byName([...fs, { file, doc, revisionHash: null, broken: false }]));
+      return { file };
     },
-    [workspace, files, toast, writeFile],
+    [files, nameProblem, writeFile],
+  );
+
+  const editCollection = useCallback(
+    async (file: string, details: CollectionDetails) => {
+      const problem = nameProblem(details.name, file);
+      if (problem) return { problem };
+      const bridge = getBridge();
+      if (!workspace || !bridge) return null;
+      // The file as it is now, so that nothing written there by hand is lost.
+      const read = await bridge.file.read(workspace.workspaceId, file);
+      if (!read.ok) { errToast(read.error, "Couldn’t save the collection"); return null; }
+      const { content: before, revision, newlineStyle, hadBom } = read.result;
+      const content = editCollectionText(before, details);
+      if (content === null) { toast("The file of this collection has a mistake in it, so it was left as it is.", "error"); return null; }
+      const written = await bridge.file.write({ workspaceId: workspace.workspaceId, relativePath: file, content, expectedHash: revision.hash, newlineStyle, hadBom });
+      if (!written.ok) { errToast(written.error, "Couldn’t save the collection"); return null; }
+      const { doc } = parseCollectionDoc(content, stemOf(file));
+      setHashes((h) => ({ ...h, [file]: written.result.hash }));
+      setFiles((fs) => byName(fs.map((f) => (f.file === file ? { file, doc, revisionHash: written.result.hash, broken: false } : f))));
+      return { file };
+    },
+    [workspace, nameProblem, errToast, toast],
   );
 
   const deleteCollection = useCallback(
     async (file: string) => {
+      const name = files.find((f) => f.file === file)?.doc.name ?? stemOf(file);
       if (!workspace) return;
       const bridge = getBridge();
       if (!bridge) {
@@ -193,7 +227,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       }
       if (!await ask({
         title: "Delete this collection?", confirm: "Delete collection", destructive: true,
-        body: `“${stemOf(file)}” goes away. The notes in it stay where they are.`,
+        body: `“${name}” goes away. The notes in it stay where they are.`,
       })) return;
       const res = await bridge.file.trash(workspace.workspaceId, file);
       if (!res.ok) {
@@ -202,7 +236,7 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
       }
       setFiles((fs) => fs.filter((f) => f.file !== file));
     },
-    [workspace, errToast, ask],
+    [workspace, files, errToast, ask],
   );
 
   const saveDoc = useCallback(
@@ -217,11 +251,12 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
     async (file: string, fn: (doc: CollectionDoc) => CollectionDoc) => {
       const known = files.find((f) => f.file === file);
       if (!known) return;
+      if (known.broken) { toast("The file of this collection has a mistake in it, so it was left as it is.", "error"); return; }
       const next = fn(known.doc);
       if (next === known.doc) return;
       await saveDoc(file, next);
     },
-    [files, saveDoc],
+    [files, saveDoc, toast],
   );
 
   const addView = useCallback((file: string, view: CollectionView) => mutateViews(file, (d) => addViewPure(d, view)), [mutateViews]);
@@ -231,5 +266,5 @@ export function useCollections(workspace: WorkspaceInfo | null, notify: Notify):
     [mutateViews],
   );
 
-  return { files, loading, loadError, saving, reload, createCollection, deleteCollection, saveDoc, addView, removeView, renameView };
+  return { files, loading, loadError, saving, reload, createCollection, editCollection, deleteCollection, addView, removeView, renameView };
 }

@@ -9,6 +9,9 @@ All notable changes to takenotes.
 - "Move to folder…" in a note's menu and in the menu of the file list, for a
   note, a folder or everything chosen. Type to find the folder. It says when a
   name is taken there or a link would stop working, and offers Undo.
+- A collection gets its name and its search in one dialog, which counts the
+  notes that match. Both can be changed later. Before, the search had to be
+  written into a file by hand. Comments and anything else in that file stay.
 
 ### Changed
 
@@ -90,6 +93,8 @@ All notable changes to takenotes.
 - In a short window, or at 200% zoom, Settings is no longer cut off.
 - Undo after deleting or moving a note puts the keyboard back on that note.
 - A folder that was open stays open when it is moved.
+- A collection whose file has a mistake in it says so, and the file is left as
+  it is. Before, adding a view replaced the file.
 - Screen readers hear a name for the text of a note, and the names of buttons
   match the words on them. Hints in empty fields are easier to read.
 - Copy text, Copy path and Copy details did nothing and said "copied". They now
