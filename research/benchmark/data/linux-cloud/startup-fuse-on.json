@@ -1,0 +1,426 @@
+{
+ "suite": "startup",
+ "machine": {
+  "when": "2027-01-02T11:52:35.983Z",
+  "system": "#1 SMP PREEMPT_DYNAMIC @0 6.18.44-fc-v5796",
+  "processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memoryGB": 15.7,
+  "node": "v22.24.0",
+  "exeSha256": "e08ee40252f92778c3a6fe8de04ad657fbf72a7c67f89bb7b13992ccb43241fa"
+ },
+ "summary": {
+  "cold": {
+   "firstPaintMs": {
+    "n": 5,
+    "min": 502,
+    "median": 515,
+    "p95": 535,
+    "max": 535
+   },
+   "firstScreenMs": {
+    "n": 5,
+    "min": 519,
+    "median": 525,
+    "p95": 551,
+    "max": 551
+   },
+   "editorReadyMs": {
+    "n": 5,
+    "min": 807,
+    "median": 820,
+    "p95": 846,
+    "max": 846
+   },
+   "everythingReadyMs": {
+    "n": 5,
+    "min": 850,
+    "median": 892,
+    "p95": 906,
+    "max": 906
+   },
+   "documentStartMs": {
+    "n": 5,
+    "min": 295,
+    "median": 318,
+    "p95": 322,
+    "max": 322
+   },
+   "cpuMsToFirstScreen": {
+    "n": 5,
+    "min": 530,
+    "median": 550,
+    "p95": 600,
+    "max": 600
+   }
+  },
+  "warm": {
+   "firstPaintMs": {
+    "n": 10,
+    "min": 299,
+    "median": 320,
+    "p95": 337,
+    "max": 337
+   },
+   "firstScreenMs": {
+    "n": 10,
+    "min": 311,
+    "median": 343,
+    "p95": 391,
+    "max": 391
+   },
+   "editorReadyMs": {
+    "n": 10,
+    "min": 594,
+    "median": 643,
+    "p95": 722,
+    "max": 722
+   },
+   "everythingReadyMs": {
+    "n": 10,
+    "min": 647,
+    "median": 700,
+    "p95": 783,
+    "max": 783
+   },
+   "documentStartMs": {
+    "n": 10,
+    "min": 123,
+    "median": 142,
+    "p95": 165,
+    "max": 165
+   },
+   "cpuMsToFirstScreen": {
+    "n": 10,
+    "min": 460,
+    "median": 470,
+    "p95": 540,
+    "max": 540
+   }
+  }
+ },
+ "windowVisible": null,
+ "cacheCleared": true,
+ "memory": {
+  "startScreen": {
+   "total": {
+    "processes": 6,
+    "workingSetMB": 514.6,
+    "privateMB": 123.9,
+    "peakWorkingSetMB": 518.2,
+    "pssMB": 239.6
+   },
+   "byType": {
+    "main": {
+     "processes": 1,
+     "workingSetMB": 149.2,
+     "privateMB": 59.7,
+     "pssMB": 86.8
+    },
+    "zygote": {
+     "processes": 2,
+     "workingSetMB": 109,
+     "privateMB": 1.4,
+     "pssMB": 29.9
+    },
+    "gpu": {
+     "processes": 1,
+     "workingSetMB": 62.8,
+     "privateMB": 3,
+     "pssMB": 22.6
+    },
+    "utility": {
+     "processes": 1,
+     "workingSetMB": 74.1,
+     "privateMB": 13,
+     "pssMB": 27.3
+    },
+    "renderer": {
+     "processes": 1,
+     "workingSetMB": 119.5,
+     "privateMB": 46.8,
+     "pssMB": 73.1
+    }
+   }
+  },
+  "oneNoteOpen": {
+   "total": {
+    "processes": 6,
+    "workingSetMB": 554.6,
+    "privateMB": 143.7,
+    "peakWorkingSetMB": 568.8,
+    "pssMB": 268.8
+   },
+   "byType": {
+    "main": {
+     "processes": 1,
+     "workingSetMB": 154.9,
+     "privateMB": 60,
+     "pssMB": 89.7
+    },
+    "zygote": {
+     "processes": 2,
+     "workingSetMB": 109,
+     "privateMB": 1.4,
+     "pssMB": 29.8
+    },
+    "gpu": {
+     "processes": 1,
+     "workingSetMB": 67.7,
+     "privateMB": 3.4,
+     "pssMB": 25.1
+    },
+    "utility": {
+     "processes": 1,
+     "workingSetMB": 74.1,
+     "privateMB": 13,
+     "pssMB": 27.2
+    },
+    "renderer": {
+     "processes": 1,
+     "workingSetMB": 148.8,
+     "privateMB": 65.9,
+     "pssMB": 97
+    }
+   }
+  }
+ },
+ "idleCpu": {
+  "wallMs": 30014,
+  "cpuMs": 360,
+  "cpuPercent": 1.2,
+  "cpuMsByType": {
+   "main": 200,
+   "zygote": 0,
+   "gpu": 0,
+   "utility": 0,
+   "renderer": 160
+  },
+  "readMB": 0.04,
+  "readOps": 485,
+  "writeMB": 0
+ },
+ "runs": [
+  {
+   "kind": "first run, new profile",
+   "pageSeenMs": 132,
+   "firstScreenMs": 291,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 124,
+   "firstPaintMs": 288,
+   "cpuMsToFirstScreen": 420,
+   "openAndTypeMs": 277,
+   "editorReadyMs": 568,
+   "everythingReadyMs": 613
+  },
+  {
+   "kind": "cold",
+   "pageSeenMs": 314,
+   "firstScreenMs": 523,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 304,
+   "firstPaintMs": 508,
+   "cpuMsToFirstScreen": 530,
+   "openAndTypeMs": 291,
+   "editorReadyMs": 814,
+   "everythingReadyMs": 867
+  },
+  {
+   "kind": "cold",
+   "pageSeenMs": 331,
+   "firstScreenMs": 551,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 319,
+   "firstPaintMs": 535,
+   "cpuMsToFirstScreen": 600,
+   "openAndTypeMs": 288,
+   "editorReadyMs": 839,
+   "everythingReadyMs": 906
+  },
+  {
+   "kind": "cold",
+   "pageSeenMs": 329,
+   "firstScreenMs": 519,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 318,
+   "firstPaintMs": 502,
+   "cpuMsToFirstScreen": 550,
+   "openAndTypeMs": 288,
+   "editorReadyMs": 807,
+   "everythingReadyMs": 850
+  },
+  {
+   "kind": "cold",
+   "pageSeenMs": 332,
+   "firstScreenMs": 536,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 322,
+   "firstPaintMs": 518,
+   "cpuMsToFirstScreen": 530,
+   "openAndTypeMs": 310,
+   "editorReadyMs": 846,
+   "everythingReadyMs": 903
+  },
+  {
+   "kind": "cold",
+   "pageSeenMs": 305,
+   "firstScreenMs": 525,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 295,
+   "firstPaintMs": 515,
+   "cpuMsToFirstScreen": 570,
+   "openAndTypeMs": 295,
+   "editorReadyMs": 820,
+   "everythingReadyMs": 892
+  },
+  {
+   "kind": "warm-up, not counted",
+   "pageSeenMs": 131,
+   "firstScreenMs": 304,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 124,
+   "firstPaintMs": 276,
+   "cpuMsToFirstScreen": 430,
+   "openAndTypeMs": 271,
+   "editorReadyMs": 575,
+   "everythingReadyMs": 629
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 142,
+   "firstScreenMs": 348,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 134,
+   "firstPaintMs": 326,
+   "cpuMsToFirstScreen": 510,
+   "openAndTypeMs": 298,
+   "editorReadyMs": 646,
+   "everythingReadyMs": 708
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 164,
+   "firstScreenMs": 350,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 159,
+   "firstPaintMs": 323,
+   "cpuMsToFirstScreen": 460,
+   "openAndTypeMs": 287,
+   "editorReadyMs": 637,
+   "everythingReadyMs": 694
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 170,
+   "firstScreenMs": 366,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 165,
+   "firstPaintMs": 337,
+   "cpuMsToFirstScreen": 540,
+   "openAndTypeMs": 305,
+   "editorReadyMs": 671,
+   "everythingReadyMs": 735
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 148,
+   "firstScreenMs": 326,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 142,
+   "firstPaintMs": 302,
+   "cpuMsToFirstScreen": 470,
+   "openAndTypeMs": 317,
+   "editorReadyMs": 643,
+   "everythingReadyMs": 700
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 151,
+   "firstScreenMs": 391,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 144,
+   "firstPaintMs": 320,
+   "cpuMsToFirstScreen": 510,
+   "openAndTypeMs": 306,
+   "editorReadyMs": 697,
+   "everythingReadyMs": 751
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 145,
+   "firstScreenMs": 321,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 139,
+   "firstPaintMs": 299,
+   "cpuMsToFirstScreen": 460,
+   "openAndTypeMs": 283,
+   "editorReadyMs": 604,
+   "everythingReadyMs": 662
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 151,
+   "firstScreenMs": 345,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 142,
+   "firstPaintMs": 322,
+   "cpuMsToFirstScreen": 520,
+   "openAndTypeMs": 308,
+   "editorReadyMs": 653,
+   "everythingReadyMs": 718
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 149,
+   "firstScreenMs": 343,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 143,
+   "firstPaintMs": 323,
+   "cpuMsToFirstScreen": 480,
+   "openAndTypeMs": 379,
+   "editorReadyMs": 722,
+   "everythingReadyMs": 783
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 129,
+   "firstScreenMs": 311,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 123,
+   "firstPaintMs": 299,
+   "cpuMsToFirstScreen": 460,
+   "openAndTypeMs": 283,
+   "editorReadyMs": 594,
+   "everythingReadyMs": 647
+  },
+  {
+   "kind": "warm",
+   "pageSeenMs": 146,
+   "firstScreenMs": 342,
+   "loadedFrom": "file",
+   "failedLoads": 0,
+   "documentStartMs": 137,
+   "firstPaintMs": 313,
+   "cpuMsToFirstScreen": 470,
+   "openAndTypeMs": 292,
+   "editorReadyMs": 634,
+   "everythingReadyMs": 683
+  }
+ ]
+}

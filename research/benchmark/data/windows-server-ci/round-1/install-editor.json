@@ -1,0 +1,8 @@
+{
+  "build": "26100",
+  "antivirusOn": false,
+  "windows": "Microsoft Windows Server 2025 Datacenter",
+  "installerMB": 137.5,
+  "installSeconds": 20.0,
+  "installedMB": 479.7
+}

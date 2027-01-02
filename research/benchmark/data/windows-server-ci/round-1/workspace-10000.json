@@ -1,0 +1,47 @@
+{
+ "suite": "workspace",
+ "machine": {
+  "when": "2027-01-02T11:50:28.757Z",
+  "system": "Windows Server 2025 Datacenter 10.0.26100",
+  "processor": "AMD EPYC 7763 64-Core Processor                ",
+  "cores": 4,
+  "memoryGB": 16,
+  "node": "v24.19.0",
+  "exeSha256": "e888596d2424d389cd146a312579911adadd8b30aadada6ea96e869f01dcc6e6"
+ },
+ "result": {
+  "notes": 10000,
+  "startScreen": {
+   "total": {
+    "processes": 4,
+    "workingSetMB": 326.7,
+    "privateMB": 149.1,
+    "peakWorkingSetMB": 335.4
+   },
+   "byType": {
+    "main": {
+     "processes": 1,
+     "workingSetMB": 112.2,
+     "privateMB": 77.6
+    },
+    "gpu": {
+     "processes": 1,
+     "workingSetMB": 64.1,
+     "privateMB": 17.8
+    },
+    "utility": {
+     "processes": 1,
+     "workingSetMB": 43,
+     "privateMB": 11
+    },
+    "renderer": {
+     "processes": 1,
+     "workingSetMB": 107.4,
+     "privateMB": 42.7
+    }
+   }
+  },
+  "filesListedMs": 98.9,
+  "error": "TimeoutError: page.waitForFunction: Timeout 300000ms exceeded."
+ }
+}
