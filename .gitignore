@@ -3,6 +3,7 @@ dist/
 dist-electron/
 dist-helper/
 dist-server/
+dist-mcp/
 release/
 coverage/
 test-results/
@@ -28,3 +29,12 @@ packages/ui/storybook-static/
 # local agent tooling
 .agents/
 .claude/
+
+# one-off reports and design prompts: kept on the maintainer's machine only
+/REVIEW.md
+/MIGRATION_AUDIT.md
+/docs/skills-prompt.md
+/docs/design/FIGMA-PROMPT.md
+/docs/design/MASTER-DESIGN-PROMPT.md
+/docs/design/UX-AUDIT-AND-PLAN.md
+/docs/research/TAKENOTE-DESIGN-SKILL-RESEARCH.md

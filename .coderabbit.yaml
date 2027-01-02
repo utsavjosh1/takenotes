@@ -6,11 +6,9 @@ reviews:
       - ".*"
   path_filters:
     - "!design/**"
-    - "!new/**"
     - "!docs/**"
     - "!reference/**"
     - "!**/generated.ts"
     - "!**/tokens.css"
     - "!package-lock.json"
-    - "!MIGRATION_AUDIT.md"
     - "!tests/**/__snapshots__/**"
