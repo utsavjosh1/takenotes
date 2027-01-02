@@ -1,8 +1,8 @@
 {
   "name": "takenotes",
-  "version": "0.1.10",
+  "version": "0.2.0",
   "private": true,
-  "description": "takenotes \u2014 filesystem-first local Markdown notebook for Windows with WSL awareness.",
+  "description": "takenotes — filesystem-first local Markdown notebook for Windows with WSL awareness.",
   "author": {
     "name": "Utsav Joshi",
     "email": "utsav304joshi@gmail.com"
