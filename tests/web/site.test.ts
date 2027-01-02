@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { blogPosts, findPost, readingMinutes } from "../../apps/web/src/blog-content";
+import { blogPosts, findPost } from "../../apps/web/src/blog-content";
 import { Blog, BlogArticle, BlogNotFound } from "../../apps/web/src/components/Blog";
 import { pageFromHash, postHref } from "../../apps/web/src/navigation";
+import { appViews, downloads, features, limits, sampleFile, site } from "../../apps/web/src/site-content";
 import { parseTheme, resolveTheme } from "../../apps/web/src/theme";
 
 describe("web navigation", () => {
-  it("keeps landing-page anchors separate from journal routes", () => {
+  it("keeps landing-page anchors separate from blog routes", () => {
     for (const hash of ["", "#top", "#features", "#faq", "#download"]) {
       expect(pageFromHash(hash)).toEqual({ kind: "home" });
     }
@@ -47,21 +49,19 @@ describe("website theme preference", () => {
   });
 });
 
-describe("journal content and rendering", () => {
-  it("has unique routable articles, readable bodies, and real reading estimates", () => {
+describe("blog content and rendering", () => {
+  it("has unique routable articles, and readable bodies", () => {
     expect(new Set(blogPosts.map((post) => post.slug)).size).toBe(blogPosts.length);
     for (const post of blogPosts) {
       expect(findPost(post.slug)).toBe(post);
       expect(pageFromHash(postHref(post.slug))).toMatchObject({ kind: "post", slug: post.slug });
-      expect(readingMinutes(post)).toBeGreaterThan(0);
       expect(post.sections.length).toBeGreaterThan(0);
       expect(post.sections.every((section) => section.heading && section.paragraphs.length)).toBe(true);
     }
   });
 
-  it("renders the listing with discoverable article links and filter labels", () => {
+  it("renders the listing with discoverable article links", () => {
     const html = renderToStaticMarkup(createElement(Blog));
-    expect(html).toContain('aria-label="Filter articles by category"');
     for (const post of blogPosts) expect(html).toContain(`href="${postHref(post.slug)}"`);
     expect((html.match(/<h1[ >]/g) ?? []).length).toBe(1);
   });
@@ -81,6 +81,32 @@ describe("journal content and rendering", () => {
   it("offers a recovery path for missing stories", () => {
     const html = renderToStaticMarkup(createElement(BlogNotFound));
     expect(html).toContain('href="#/blog"');
-    expect(html).toContain("Back to the journal");
+    expect(html).toContain("See all posts");
+  });
+});
+
+describe("website wording", () => {
+  const words = [
+    JSON.stringify([features, limits, blogPosts, appViews.map(({ caption, alt }) => [caption, alt])]),
+    ...[createElement(Blog), createElement(BlogNotFound)].map((page) => renderToStaticMarkup(page)),
+    readFileSync(new URL("../../apps/web/src/App.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8"),
+  ].join("\n");
+
+  // The habits that made the first version read as machine-written.
+  it("keeps out em dashes, decorative marks and stock phrases", () => {
+    expect(words).not.toMatch(/[—✳✨]/);
+    expect(words).not.toMatch(/\b(seamless|effortless|elevate|unlock|empower|delve|thoughtful(ly)?|a little|quiet(er)? home|walled garden|peace of mind|out of (the|your) way)\b/i);
+  });
+
+  it("shows the same note on disk as in the picture", () => {
+    expect(sampleFile.path).toContain("Kitchen garden.md");
+    for (const line of ["Measure the beds", "Order tomato and basil seeds", "Mend the cold frame", "Turn the compost"]) expect(sampleFile.text).toContain(line);
+  });
+
+  it("names the files the release workflow builds", () => {
+    expect(downloads.map(({ file }) => file.replace(site.version, "X"))).toEqual([
+      "takenotes-X-win-x64.exe", "takenotes-X-win-x64.zip", "takenotes-X-mac-arm64.dmg", "takenotes-X-mac-x64.dmg", "takenotes-X-linux-amd64.deb", "takenotes-X-linux-x86_64.AppImage",
+    ]);
   });
 });

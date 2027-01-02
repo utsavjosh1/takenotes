@@ -6,85 +6,93 @@ import { Blog, BlogArticle, BlogNotFound } from "./components/Blog";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { findPost } from "./blog-content";
 import { pageFromHash, useLocationHash } from "./navigation";
-import { navigation, questions, site } from "./site-content";
+import { downloads, features, limits, navigation, sampleFile, site } from "./site-content";
+import { useSiteTheme } from "./theme";
 import "./App.css";
 import "./blog.css";
-import "./theme.css";
 
 function Brand() {
-  return <a className="brand" href="#top" aria-label="takenotes home"><img src="/takenotes-symbol-violet.svg" alt="" width="34" height="34" /><span>takenotes<span className="brand-period">.</span></span></a>;
+  return <a className="brand" href="#top" aria-label="takenotes home"><img src="/takenotes-symbol-violet.svg" alt="" width="26" height="26" /><span>takenotes</span></a>;
 }
 
 function Header({ blogActive }: { blogActive: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const current = (href: string) => href === "#/blog" && blogActive ? "page" : undefined;
   return <header className="site-header" onKeyDown={(event) => {
     if (event.key === "Escape" && menuOpen) { setMenuOpen(false); toggle.current?.focus(); }
   }}>
     <div className="header-inner container">
       <Brand />
-      <nav className="desktop-nav" aria-label="Main navigation">{navigation.map((item) => <a key={item.href} href={item.href} aria-current={item.href === "#/blog" && blogActive ? "page" : undefined}>{item.label}</a>)}</nav>
-      <div className="header-actions"><ThemeToggle /><a className="github-link" href={site.repository} aria-label="takenotes on GitHub"><Icon name="github" size={19} /></a><a className="tn-button tn-button--primary" href="#download">Get takenotes <Icon name="arrowUp" size={15} /></a><IconButton ref={toggle} className="menu-toggle" aria-expanded={menuOpen} aria-controls="mobile-navigation" label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} /></IconButton></div>
+      <nav className="desktop-nav" aria-label="Main navigation">{navigation.map((item) => <a key={item.href} href={item.href} aria-current={current(item.href)}>{item.label}</a>)}<a href={site.repository}>GitHub</a></nav>
+      <div className="header-actions"><ThemeToggle /><IconButton ref={toggle} className="menu-toggle" aria-expanded={menuOpen} aria-controls="mobile-navigation" label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} /></IconButton></div>
     </div>
-    <nav id="mobile-navigation" className="mobile-nav" aria-label="Mobile navigation" hidden={!menuOpen}>{navigation.map((item) => <a key={item.href} href={item.href} aria-current={item.href === "#/blog" && blogActive ? "page" : undefined} onClick={() => { setMenuOpen(false); toggle.current?.focus(); }}>{item.label}<Icon name="arrowUp" size={16} /></a>)}<a href={site.repository}>Explore the source <Icon name="github" size={16} /></a></nav>
+    <nav id="mobile-navigation" className="mobile-nav container" aria-label="Mobile navigation" hidden={!menuOpen}>{navigation.map((item) => <a key={item.href} href={item.href} aria-current={current(item.href)} onClick={() => { setMenuOpen(false); toggle.current?.focus(); }}>{item.label}</a>)}<a href={site.repository}>GitHub</a></nav>
   </header>;
 }
 
 function Hero() {
   return <section className="hero container" aria-labelledby="hero-title">
-    <a href="#roadmap" className="release-badge"><span className="status-dot" /><span>A little notebook. A fresh start.</span><span className="badge-version">v{site.version}</span><Icon name="chevron" size={13} /></a>
-    <h1 id="hero-title">Less noise.<br />More room to <em>think.</em></h1>
-    <p className="hero-description">A quiet home for your notes, ideas, and everything in between.<br className="desktop-break" /> Plain Markdown. Local files. Completely yours.</p>
-    <div className="hero-actions"><a className="tn-button tn-button--primary tn-button--lg" href="#download"><Icon name="windows" size={17} /> Explore early builds <Icon name="arrow" size={17} /></a><a className="tn-button tn-button--ghost tn-button--lg" href="#preview">Take a look inside <Icon name="down" size={16} /></a></div>
+    <h1 id="hero-title">A notes app for a folder of plain text files</h1>
+    <p className="lead">Open a folder in takenotes and you can write in it, see what’s due today and plan your week. Every note stays a .md file that any text editor can open.</p>
+    <div className="hero-actions"><a className="tn-button tn-button--primary tn-button--lg" href="#download">Download</a><span>Free and open source. Built for Windows 11 first, with Mac and Linux builds.</span></div>
     <div id="preview" className="preview-stage"><AppPreview /></div>
   </section>;
 }
 
-function Features() {
-  return <section className="features section-space container" id="features" aria-labelledby="features-title">
-    <div className="section-intro"><span className="eyebrow">THOUGHTFULLY SIMPLE</span><h2 id="features-title">Good tools get<br />out of your <em>way.</em></h2><p>Less managing your notebook.<br />More doing something with what's inside it.</p></div>
-    <div className="feature-grid">
-      <article className="feature-card feature-files"><div className="feature-copy"><span className="feature-icon"><Icon name="file" /></span><h3>Notes, not a walled garden.</h3><p>Just Markdown files in a folder you choose. Open them in another editor. Put them in Git. Keep them long after you leave us.</p></div><div className="file-art" aria-hidden="true"><div className="file-art-back"><Icon name="folder" size={27} /><span>My notebook</span></div><div className="file-art-paper"><div><Icon name="file" size={17} /> a-good-idea.md <span>.md</span></div><strong># Start somewhere.</strong><p>A thought worth keeping.<br />A file that's always yours.</p><span className="art-code">plain text. endless possibility.</span></div><div className="ownership-stamp"><Icon name="check" size={14} /> Yours. Always.</div></div></article>
-      <article className="feature-card feature-wsl"><div className="feature-copy"><span className="feature-icon"><Icon name="terminal" /></span><h3>At home on both sides.</h3><p>A Windows notebook with Linux in mind. Work toward your WSL folders without losing your familiar writing space.</p></div><div className="terminal-art" aria-label="Illustrative Linux workspace path"><div className="terminal-top"><span><i /><i /><i /></span> ubuntu · workspace</div><div className="terminal-body"><p><span>~</span> /home/you/notes</p><p className="terminal-muted">├── ideas/</p><p className="terminal-muted">├── projects/</p><p>└── a-fresh-start.md<span className="terminal-cursor" /></p><div className="terminal-tag"><span className="status-dot" /> WSL2 runtime · in development</div></div></div></article>
-      <article className="feature-card small-feature"><span className="feature-icon"><Icon name="search" /></span><h3>Find the thought.</h3><p>Search filenames and note content. Pick up a thread without digging through every folder.</p><div className="mini-search"><Icon name="search" size={15} /><span>that one good idea</span><kbd>↵</kbd></div></article>
-      <article className="feature-card small-feature"><span className="feature-icon"><Icon name="keyboard" /></span><h3>Stay in your flow.</h3><p>Quick open and a command palette keep the next action close to your fingertips.</p><div className="keyboard-art" aria-label="Control Shift P opens the command palette"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>P</kbd></div></article>
-      <article className="feature-card small-feature"><span className="feature-icon"><Icon name="lock" /></span><h3>A little peace of mind.</h3><p>Conflict-aware saves and draft recovery help protect the words you put time into.</p><div className="recovery-art"><span className="recovery-check"><Icon name="check" size={13} /></span> Careful with your words.</div></article>
+function OnDisk() {
+  return <section className="on-disk container" aria-labelledby="on-disk-title">
+    <div>
+      <h2 id="on-disk-title">The same note, on disk</h2>
+      <p>This is the Kitchen garden note from the picture above, as a text editor shows it. The dates and links are typed text.</p>
+      <p>takenotes reads files like this one to fill Today and the calendar. When you tick a task, it changes that line in the file.</p>
+      <p>There’s no account and no database. If you uninstall takenotes, the folder stays as it is.</p>
     </div>
+    <figure><figcaption>{sampleFile.path}</figcaption><pre>{sampleFile.text}</pre></figure>
   </section>;
 }
 
-const steps = [
-  { title: "Bring a folder.", text: "Start fresh or open an existing Markdown workspace. Your files don't need a new home.", icon: "folder" },
-  { title: "Follow a thought.", text: "Write a note, sketch a plan, collect a little inspiration. Keep your attention on the page.", icon: "file" },
-  { title: "Make it your own.", text: "Organize with folders and find things with search. Build a rhythm that works for you.", icon: "heart" },
-] as const;
-
-function Workflow() {
-  return <section className="workflow-section" id="workflow" aria-labelledby="workflow-title"><div className="container workflow-inner"><div className="workflow-heading"><span className="eyebrow">NO BIG SETUP. NO NEW SYSTEM.</span><h2 id="workflow-title">Start with a folder.<br />See where it <em>goes.</em></h2><p>Your notebook should fit your life.<br />Not the other way around.</p><a className="text-link" href="#preview">Meet your next blank page <Icon name="arrow" size={17} /></a><div className="workflow-decoration" aria-hidden="true"><span className="decor-folder"><Icon name="folder" size={54} /></span><span className="dotted-trail" /><span className="decor-file"><Icon name="file" size={34} /></span><span className="handwritten">a small beginning</span></div></div><ol className="workflow-steps">{steps.map((step, index) => <li key={step.title}><span className="step-number">0{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div><span className="step-icon"><Icon name={step.icon} size={22} /></span></li>)}</ol></div></section>;
+function Features() {
+  const theme = useSiteTheme();
+  return <section className="features container" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">What it does</h2>
+    <div className="feature-list">{features.map(({ title, text, picture }) => <div key={title} className="feature">
+      <h3>{title}</h3>
+      <p>{text.split("`").map((part, i) => i % 2 ? <code key={i}>{part}</code> : part)}</p>
+      {picture && <img src={picture.src[theme]} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" />}
+    </div>)}</div>
+  </section>;
 }
 
-function Roadmap() {
-  return <section id="roadmap" className="roadmap container section-space" aria-labelledby="roadmap-title"><div className="roadmap-heading"><div><span className="eyebrow">A NOTE ON WHERE WE ARE</span><h2 id="roadmap-title">Small beginnings.<br /><em>Thoughtful</em> next steps.</h2></div><p>We're building the foundation first.<br />Here's what works today, and what still needs proof.</p></div><div className="roadmap-grid"><article className="roadmap-card"><span className="roadmap-status"><span className="status-dot" /> THE FOUNDATION</span><h3>Words first. Files always.</h3><p>Markdown editing, workspace search, tabs, conflict checks, and draft recovery form the desktop foundation.</p><span className="roadmap-note">Early development · v{site.version}</span></article><article className="roadmap-card"><span className="roadmap-status"><span className="status-dot" /> NEW IN THE APP</span><h3>A little more perspective.</h3><p>Today, tasks, a calendar, daily notes, and Collections. All of it is read from your notes and written back to them.</p><span className="roadmap-note">Early development · v{site.version}</span></article><article className="roadmap-card"><span className="roadmap-status status-purple"><span className="status-dot" /> IN PROGRESS</span><h3>Across the Windows–WSL line.</h3><p>A first-class Linux host runtime and authenticated transport. Real Windows 11 + WSL2 validation is still needed.</p><span className="roadmap-note">Being built and validated</span></article></div><a className="text-link roadmap-link" href={site.repository}>Follow along on GitHub <Icon name="arrowUp" size={15} /></a></section>;
-}
-
-function FAQ() {
-  return <section className="faq-section container" id="faq" aria-labelledby="faq-title"><div className="faq-intro"><span className="eyebrow">A FEW THINGS YOU MIGHT WONDER</span><h2 id="faq-title">Good<br /><em>questions.</em></h2><p>Still curious about something?</p><a className="text-link" href={site.issues}>Let's talk on GitHub <Icon name="arrowUp" size={16} /></a></div><div className="faq-list">{questions.map((item, index) => <details key={item.question}><summary><span className="faq-number">0{index + 1}</span><span>{item.question}</span><Icon name="plus" size={19} /></summary><p>{item.answer}</p></details>)}</div></section>;
+function Limits() {
+  return <section className="limits container" id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">What it doesn’t do yet</h2>
+    <dl>{limits.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
+  </section>;
 }
 
 function Download() {
-  return <section id="download" className="download-section container" aria-labelledby="download-title"><div className="download-card"><div className="download-doodle" aria-hidden="true">✳</div><span className="eyebrow">YOUR NEXT IDEA DESERVES A HOME</span><h2 id="download-title">A little less noise.<br />A little more <em>you.</em></h2><p>Come help shape a notebook that feels like your own.</p><div className="download-actions"><a className="tn-button tn-button--primary tn-button--lg" href={site.releases}><Icon name="windows" size={18} /> Explore Windows builds <Icon name="arrowUp" size={16} /></a><a className="tn-button tn-button--lg" href={site.repository}><Icon name="github" size={18} /> Explore the source</a></div><p className="download-platform">Target: Windows 11 x64 · WSL2 · Ubuntu 22.04 / 24.04</p><div className="prerelease-notice"><span className="notice-dot" /><p><strong>A work in progress, not a finished promise.</strong> Pre-release builds are unsigned. Windows + WSL validation is ongoing. Please back up your notes and explore with a test workspace.</p></div></div></section>;
+  return <section id="download" className="download container" aria-labelledby="download-title">
+    <div>
+      <h2 id="download-title">Download version {site.version}</h2>
+      <p>The files are on GitHub. Pick the one for your computer.</p>
+      <a className="tn-button tn-button--primary tn-button--lg" href={site.releases}>Open the download page</a>
+      <p>The installers aren’t signed, so your computer will warn you. On Windows, choose “More info”, then “Run anyway”. On a Mac, allow the app in System Settings, under Privacy & Security.</p>
+      <p>This is an early version. Back up your notes before you try it on them. If something breaks, <a href={site.issues}>report it on GitHub</a>.</p>
+    </div>
+    <table><thead><tr><th scope="col">Your computer</th><th scope="col">File</th></tr></thead><tbody>{downloads.map(({ system, file }) => <tr key={file}><th scope="row">{system}</th><td><code>{file}</code></td></tr>)}</tbody></table>
+  </section>;
 }
 
 function Home() {
-  return <><Hero /><div className="principles-strip container" aria-label="Our principles"><span><Icon name="file" size={17} /> Plain Markdown</span><span><Icon name="folder" size={17} /> Files you own</span><span><Icon name="lock" size={17} /> Local-first by design</span><span><Icon name="github" size={17} /> Open source, open doors</span></div><Features /><Workflow /><Roadmap /><FAQ /><Download /></>;
+  return <><Hero /><OnDisk /><Features /><Limits /><Download /></>;
 }
 
 function Footer() {
-  return <footer className="site-footer container"><div className="footer-main"><div><Brand /><p>A quiet place for a busy mind.</p></div><nav aria-label="Footer navigation"><a href="#/blog">Journal</a><a href={site.repository}>GitHub <Icon name="arrowUp" size={13} /></a><a href={`${site.repository}/blob/main/CONTRIBUTING.md`}>Contribute</a><a href={site.releases}>Releases</a><a href="#faq">FAQs</a></nav></div><div className="footer-bottom"><span>Independent software. Thoughtfully built.</span><span>Open source · MIT license <span className="footer-flower" aria-hidden="true">✳</span></span><a href="#top" onClick={(event) => {
-    event.preventDefault();
-    document.querySelector<HTMLAnchorElement>(".brand")?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }}>Back to the top <Icon name="arrowUp" size={13} /></a></div></footer>;
+  return <footer className="site-footer container">
+    <p>Made by <a href={site.author.href}>{site.author.name}</a>. The code is under the MIT license.</p>
+    <nav aria-label="Footer navigation"><a href={site.repository}>GitHub</a><a href={`${site.repository}/blob/main/CONTRIBUTING.md`}>Contribute</a><a href={site.issues}>Report a problem</a><a href="#/blog">Blog</a></nav>
+  </footer>;
 }
 
 export function App() {
@@ -96,8 +104,8 @@ export function App() {
   useLayoutEffect(() => {
     const currentPage = pageFromHash(hash);
     const article = currentPage.kind === "post" ? findPost(currentPage.slug) : undefined;
-    document.title = currentPage.kind === "home" ? "takenotes — filesystem-first Markdown notebook" : currentPage.kind === "blog" ? "Journal — takenotes" : article ? `${article.title} — takenotes journal` : "Story not found — takenotes";
-    document.querySelector('meta[name="description"]')?.setAttribute("content", article?.excerpt ?? (currentPage.kind === "home" ? "takenotes is a quiet, local-first Markdown notebook. Plain files, Windows + WSL workflows, open source." : "Notes on thoughtful tools, plain Markdown files, and building takenotes in the open."));
+    document.title = currentPage.kind === "home" ? "takenotes: a notes app for a folder of plain text files" : currentPage.kind === "blog" ? "Blog | takenotes" : article ? `${article.title} | takenotes` : "Page not found | takenotes";
+    document.querySelector('meta[name="description"]')?.setAttribute("content", article?.excerpt ?? (currentPage.kind === "home" ? "A free, open source notes app for Windows, Mac and Linux. Notes stay .md files in a folder on your computer, with tasks and a calendar read from them." : "How takenotes works and why it is built the way it is."));
     const initial = previousHash.current === null;
     previousHash.current = hash;
     if (initial && !hash) return;

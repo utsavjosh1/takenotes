@@ -6,8 +6,9 @@ All notable changes to takenotes.
 
 ### Changed
 
-- The website shows real pictures of the app (Write, Today, Calendar) in light
-  and dark, in place of the drawn sample notebook.
+- The website is rewritten in plain words and redesigned to look like the app.
+  It shows real pictures of the app and the text of a real note, lists what the
+  app doesn't do yet, and no longer loads fonts from Google.
 
 ### Fixed
 

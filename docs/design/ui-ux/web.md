@@ -6,51 +6,43 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
-The visual baseline already provides:
+The site is set like a note in the app: the app's own typeface and colours, one left edge, and lines and space in place of cards. It loads nothing from other companies, fonts included.
 
-- Paper (`#faf6ee`), ink (`#191817`), violet, and amber.
-- Fraunces display headings and Inter body copy.
-- A concise promise: “Less noise. More room to think.”
-- Feature descriptions centered on ownership, files, writing, and WSL work in progress.
-- A small interactive sample with an explicit non-persistence disclaimer.
-- Early-build and unsigned-release disclosures.
+Do not add what made the first version look machine-made:
 
-Do not redesign this into a generic SaaS dashboard, add fake customer logos/statistics, or claim available mobile/sync/WSL features that are still planned or unverified.
+- Small capital labels over headings, pills, status dots, numbered steps, arrows on links, doodles.
+- A serif headline with one word in italics and colour, or a hand-written font.
+- Rows of matching cards with an icon each. Show the real app or a real file instead.
+- Text that would fit any other notes app. Name the key, the file, the limit or the number.
+- "Not X, but Y", pairs of two-word sentences, words in threes, em dashes, questions nobody asked.
+
+Do not add made-up customers or statistics, or claim a feature the released app does not have.
 
 ## 2. Website page specification
 
-| Section | User question | Required layout and behavior |
-|---|---|---|
-| Header | Where can I go? | Brand, short section navigation, GitHub, one download/build CTA. Responsive disclosure menu. |
-| Hero | What is it, and why should I care? | One H1; short plain-language explanation; one primary build CTA, secondary preview link; Windows-first status. |
-| Notebook preview | What does using it feel like? | Interactive sample with unmistakable concept/demo label and volatile-data disclosure. |
-| Principles | What does it value? | Short text/icon list, not a second dense navigation bar. |
-| Features | What can it actually do? | File ownership, editing/search/commands, conflict/recovery; distinguish work in progress. |
-| Workflow | How would I start? | Three concrete steps: choose folder, write, organize/find. |
-| Roadmap | What is ready versus planned? | Clearly labeled foundation / in progress / planned; claims tied to current evidence. |
-| FAQ | What might stop me? | Files, platforms, privacy, builds, and limitations. Native details/summary behavior. |
-| Download | How do I try it responsibly? | Actual releases/source destinations; platform requirements and unsigned/pre-release warning beside the CTA. |
-| Footer | Where is supporting information? | Real repository/contribution/release links and truthful license/status. |
+| Section | What it answers |
+|---|---|
+| Header | Brand, four links, GitHub, light or dark |
+| First screen | What it is, what it costs, which computers, one button |
+| Pictures | What it looks like: Write, Today, Calendar |
+| The same note, on disk | The real text of the note in the picture |
+| What it does | One row for each feature, with a picture where it helps |
+| What it doesn't do yet | Sync, phone, WSL testing, backup |
+| Download | One button, the file for each computer, the warning to expect |
+| Footer | Who made it, license, where to report a problem |
 
 ### Layout measurements
 
-- Main max width: **1180px**; inline gutters 20px desktop, 16–20px mobile.
-- Desktop section spacing: **80–88px**; mobile **48–56px**.
-- Hero display size: fluid **52–116px** on large layouts; allow down to **40px** at 320px/reflow widths when necessary. Never shrink body copy to make a hero fit.
-- Section headings: **40–76px** desktop, **32–44px** mobile; body 16–18px with line height 1.6–1.7.
-- Cards use 20–28px radii and subtle shadows. These marketing values do not apply to desktop file rows.
-- Feature grids collapse by available width; preserve meaningful reading order, not alternating CSS order disconnected from DOM order.
-- Keep body-copy lines approximately 45–75 characters. Avoid long centered paragraphs and huge blank gaps between a claim and its evidence.
+- Widest content 1120px, with 24px at each side (20px on phones).
+- 128px between sections, 88px under 860px.
+- Headline 36 to 60px, section titles 26 to 34px, body 17px at 1.6.
+- Body text at most 65 characters a line.
 
 ### Responsive behavior
 
-Existing breakpoints are **1020px** and **760px**; retain them unless content testing justifies a change.
-
-- `>1020`: full header nav, richer feature grids, two-column explanatory sections.
-- `761–1020`: simplify grids, remove decorative hero papers/doodles, stack sections where text becomes cramped.
-- `≤760`: collapse nav, stack hero actions and content sections, make all touch targets at least 48px.
-- `320–390`: release badge wraps, titlebar demo label wraps, toolbars move to two rows, long headings remain inside the viewport.
-- No page-wide horizontal overflow. Intentional code/demo regions may have their own labeled scroll region.
+- 860px and under: two-column sections become one.
+- 760px and under: the menu replaces the links, pictures switch to the narrow window, touch targets are at least 44px.
+- No sideways scrolling at 320px.
 
 ## 3. Header and mobile navigation
 

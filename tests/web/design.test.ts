@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const dir = join(__dirname, "..", "..", "apps", "web", "src");
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
-const siteCss = ["App.css", "theme.css", "blog.css"].map((f) => [f, read(f)] as const);
+const siteCss = ["App.css", "blog.css"].map((f) => [f, read(f)] as const);
 const brand = read("brand.css");
 const tokens = readFileSync(join(__dirname, "..", "..", "packages", "ui", "src", "tokens.css"), "utf8");
 const tsx = readdirSync(join(dir, "components")).filter((f) => f.endsWith(".tsx")).map((f) => read(`components/${f}`)).concat(read("App.tsx"));
@@ -44,8 +44,6 @@ describe("web uses the product design", () => {
     const defined = new Set([...tokens.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]));
     for (const m of brand.matchAll(/(--[a-z0-9-]+):/g)) defined.add(m[1]!);
     for (const [, css] of siteCss) for (const m of css.matchAll(/(--[a-z0-9-]+):/g)) defined.add(m[1]!);
-    // Set inline by ThemeToggle for the reveal animation.
-    for (const v of ["--theme-x", "--theme-y", "--theme-radius"]) defined.add(v);
     const missing = new Set<string>();
     for (const [, css] of siteCss) for (const m of css.matchAll(/var\((--[a-z0-9-]+)/g)) if (!defined.has(m[1]!)) missing.add(m[1]!);
     expect([...missing]).toEqual([]);

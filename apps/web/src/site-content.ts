@@ -3,35 +3,96 @@ import { version } from "../../../package.json";
 export const site = {
   version,
   repository: "https://github.com/utsavjosh1/takenotes",
-  releases: "https://github.com/utsavjosh1/takenotes/releases",
+  releases: "https://github.com/utsavjosh1/takenotes/releases/latest",
   issues: "https://github.com/utsavjosh1/takenotes/issues",
+  author: { name: "Utsav Joshi", href: "https://github.com/utsavjosh1" },
 };
 
 export const navigation = [
-  { label: "The little details", href: "#features" },
-  { label: "How it works", href: "#workflow" },
-  { label: "What's next", href: "#roadmap" },
-  { label: "FAQs", href: "#faq" },
-  { label: "Journal", href: "#/blog" },
+  { label: "Features", href: "#features" },
+  { label: "Limits", href: "#limits" },
+  { label: "Download", href: "#download" },
+  { label: "Blog", href: "#/blog" },
 ];
 
-export const questions = [
-  { question: "What makes takenotes different?", answer: "Your notebook is a folder, not a proprietary database. takenotes puts a focused writing interface around ordinary Markdown files, with Windows and WSL workflows in mind. You can still open, back up, or edit your notes with other tools." },
-  { question: "Where do my notes live?", answer: "In the workspace folder you choose on your computer, or in a Linux folder reached through WSL. The desktop notebook is local-first. The pictures of the app on this page show made-up notes." },
-  { question: "Is it ready for everyday use?", answer: "Not yet. takenotes is in foundation / pre-release development. Early builds are unsigned, and the Windows-to-WSL runtime still needs real Windows 11 + WSL2 validation. Back up your notes and use a test workspace when exploring early builds." },
-  { question: "Which platforms are supported?", answer: "The target is Windows 11 x64 with WSL2 and Ubuntu 22.04 or 24.04 x64. macOS, native Linux desktop, ARM, WSL1, and other distributions are not currently claimed as supported. A browser host is part of the longer-term direction." },
-  { question: "Does it include tasks, calendars, or cloud sync?", answer: "Tasks and calendars, yes. Today, Tasks, Calendar, daily notes, and Collections are in the app, and they read from and write to your note files. There is no managed cloud-sync service. You control your files and your backup strategy." },
-  { question: "Can I contribute?", answer: "Absolutely. The project is open source under the MIT license. Explore the code, report a reproducible issue, or help validate early builds on Windows 11 and WSL2. The repository's contribution guide is the best place to start." },
+/** The note in the Write picture, as it is on disk. Keep the two the same. */
+export const sampleFile = {
+  path: "Notes/Projects/Kitchen garden.md",
+  text: `---
+tags: [garden]
+---
+
+# Kitchen garden
+
+Four raised beds along the south wall. Start small, water early, and plant only what we like to eat.
+
+## This month
+
+- [x] Measure the beds @due(2026-12-30)
+- [ ] Order tomato and basil seeds @due(2027-01-02)
+- [ ] Mend the cold frame @scheduled(2027-01-02T16:00)
+- [ ] Turn the compost @due(2027-01-04)
+
+## What goes where
+
+The sunny bed gets tomatoes and basil. Peas climb the fence, and lettuce stays in the shade behind them. The full list is in [[Planting plan]].
+
+## Keep in mind
+
+Rain barrel first, hose second. Notes on the soil are in [[Soil test]].`,
+};
+
+type Themed<T> = Record<"light" | "dark", T>;
+type Detail = { src: Themed<string>; width: number; height: number; alt: string };
+export type Feature = { title: string; text: string; picture?: Detail };
+
+// Say only what the released app does. Check each line against the app before changing it.
+export const features: readonly Feature[] = [
+  { title: "Tasks, from any note", text: "Start a line with `- [ ]` and give it a date. It shows up in Today and Tasks with the name of the note it came from. Tick it there and the line in the note is ticked too." },
+  { title: "A calendar", text: "An event is a note with a start and an end time. Drag a task onto an hour to plan it for then." },
+  {
+    title: "Links between notes", text: "Type `[[` and pick a note. The panel beside each note lists what it links to, and which notes link back to it.",
+    picture: {
+      src: { light: new URL("./assets/links-light.webp", import.meta.url).href, dark: new URL("./assets/links-dark.webp", import.meta.url).href },
+      width: 596, height: 656, alt: "The panel beside the Kitchen garden note: its three headings, three notes that link to it, and two it links to.",
+    },
+  },
+  {
+    title: "Search", text: "Ctrl+P opens a note by name and forgives small typos. Ctrl+Shift+F looks inside the notes, up to 10,000 of them.",
+    picture: {
+      src: { light: new URL("./assets/search-light.webp", import.meta.url).href, dark: new URL("./assets/search-dark.webp", import.meta.url).href },
+      width: 492, height: 560, alt: "A search for tomato, with four matches in three notes and the word marked in each line.",
+    },
+  },
+  { title: "Changes from outside", text: "If Git or another editor changes a note while you have unsaved edits in it, takenotes stops and asks which one to keep. You can compare them first. Older versions stay on your computer for 7 days." },
+  { title: "AI tools, if you want them", text: "Claude Code and other tools that use MCP can read and change notes, once you approve each one in Settings. Until then they can’t see anything." },
+  { title: "Linux folders on Windows", text: "On Windows, takenotes can open a folder inside WSL 2 with Ubuntu 22.04 or 24.04." },
 ];
 
-type ThemedPicture = Record<"light" | "dark", { wide: string; small: string }>;
+export const limits: readonly { title: string; text: string }[] = [
+  { title: "No sync", text: "Notes stay on one computer, unless you sync the folder yourself." },
+  { title: "No phone app", text: "One is started, but there is nothing to install." },
+  { title: "WSL needs more testing", text: "It hasn’t been tried enough on real Windows machines. Start with a copy of your notes." },
+  { title: "No backup", text: "The 7 days of older versions are on the same disk as your notes. Keep a backup somewhere else." },
+];
+
+export const downloads: readonly { system: string; file: string }[] = [
+  { system: "Windows 11", file: `takenotes-${version}-win-x64.exe` },
+  { system: "Windows 11, without installing", file: `takenotes-${version}-win-x64.zip` },
+  { system: "Mac with Apple silicon", file: `takenotes-${version}-mac-arm64.dmg` },
+  { system: "Mac with Intel", file: `takenotes-${version}-mac-x64.dmg` },
+  { system: "Ubuntu or Debian", file: `takenotes-${version}-linux-amd64.deb` },
+  { system: "Other Linux", file: `takenotes-${version}-linux-x86_64.AppImage` },
+];
+
+type ThemedPicture = Themed<{ wide: string; small: string }>;
 export type AppView = { id: "write" | "today" | "calendar"; label: string; caption: string; alt: string; pictures: ThemedPicture };
 
 // Screenshots of the desktop app showing made-up notes. How to retake them: ASSETS.md.
 export const appViews: readonly AppView[] = [
   {
     id: "write", label: "Write",
-    caption: "A quiet page, saved as a file you own.",
+    caption: "A note open for writing.",
     alt: "A note called Kitchen garden open in takenotes, with headings, a short task list with dates, and a link to another note.",
     pictures: {
       light: { wide: new URL("./assets/write-light.webp", import.meta.url).href, small: new URL("./assets/write-light-small.webp", import.meta.url).href },
@@ -40,7 +101,7 @@ export const appViews: readonly AppView[] = [
   },
   {
     id: "today", label: "Today",
-    caption: "Your day, gathered from the notes you already have.",
+    caption: "Everything dated today, from all your notes.",
     alt: "The Today page in takenotes, listing four planned events and tasks in time order, then two tasks due today.",
     pictures: {
       light: { wide: new URL("./assets/today-light.webp", import.meta.url).href, small: new URL("./assets/today-light-small.webp", import.meta.url).href },
@@ -49,7 +110,7 @@ export const appViews: readonly AppView[] = [
   },
   {
     id: "calendar", label: "Calendar",
-    caption: "Events and planned tasks, side by side.",
+    caption: "Events in green, planned tasks in violet.",
     alt: "The Calendar page in takenotes, with events such as Garden club and planned tasks placed on their hours.",
     pictures: {
       light: { wide: new URL("./assets/calendar-light.webp", import.meta.url).href, small: new URL("./assets/calendar-light-small.webp", import.meta.url).href },

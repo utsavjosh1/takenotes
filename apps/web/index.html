@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="takenotes is a quiet, local-first Markdown notebook. Plain files, Windows + WSL workflows, open source." />
+    <meta name="description" content="A free, open source notes app for Windows, Mac and Linux. Notes stay .md files in a folder on your computer, with tasks and a calendar read from them." />
     <meta name="theme-color" content="#faf6ee" />
     <meta name="color-scheme" content="light dark" />
     <script>
@@ -18,20 +18,19 @@
         document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#191613" : "#faf6ee";
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,600&family=Caveat:wght@500;600&display=swap"
-    />
+    <meta property="og:title" content="takenotes: a notes app for a folder of plain text files" />
+    <meta property="og:description" content="Free and open source, for Windows, Mac and Linux. Notes stay .md files on your computer." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://takenote.utsavjoshi.com/" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" />
     <link rel="apple-touch-icon" href="/takenotes-app-icon-light.svg" />
-    <title>takenotes — filesystem-first Markdown notebook</title>
+    <title>takenotes: a notes app for a folder of plain text files</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>takenotes is a free, open source notes app for Windows, Mac and Linux. This page needs JavaScript. The downloads are at https://github.com/utsavjosh1/takenotes/releases/latest</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

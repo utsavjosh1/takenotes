@@ -84,9 +84,8 @@ Verify every actual text/background pair, including hover, selection, banners, s
 | App UI | OS-native system sans stack | Windows Segoe UI; Apple system font; native Android font. No remote font request. |
 | Editor | Existing system sans default; optional existing monospace preference only where supported | Preserve CodeMirror behavior. Default desktop 16px, mobile 17sp/pt. |
 | Code and paths requiring alignment | Platform monospace stack | Paths in lists can remain sans; never use mono for all chrome. |
-| Public website headings | Existing Fraunces with Georgia fallback | Brand/display role, not navigation or dense controls. |
+| Public website headings | The same system font as the app, 650 to 700 weight | Website only at these sizes. |
 | Public website body | Existing Inter with system fallback | Bundle/self-host appropriately licensed fonts before relying on them. |
-| Handwritten decoration | Existing Caveat, website only | Decorative content; not instructions, buttons, or errors. |
 
 App reading view headings may use a **bundled** display face in a later slice, but the first migration uses system fonts and adds no font dependency. A serif title is not a requirement to add a reading-mode feature.
 
