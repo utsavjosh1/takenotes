@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { noteLanguage } from "../../apps/desktop/src/renderer/editor/maths";
 import { collectWysiwygRanges } from "../../apps/desktop/src/renderer/editor/wysiwyg";
-import { inlineExtras, shortAddress, sourceAt } from "../../apps/desktop/src/renderer/editor/page-layout";
+import { highlightsIn, shortAddress, sourceAt } from "../../apps/desktop/src/renderer/editor/page-layout";
 
 const stateOf = (doc: string, caret = 0): EditorState =>
-  EditorState.create({ doc, selection: { anchor: caret }, extensions: [markdown({ base: markdownLanguage })] });
+  EditorState.create({ doc, selection: { anchor: caret }, extensions: [noteLanguage(false)] });
 const read = (doc: string) => {
   const state = stateOf(doc);
   return collectWysiwygRanges(state, 0, doc.length);
@@ -102,12 +102,6 @@ describe("web tags and small marks", () => {
   });
   it("reads escapes, signs and highlights", () => {
     expect(page("\\*a\\* &amp; ==b==\n")).toBe("*a* ‹entity› b\n");
-    expect(inlineExtras("a == b == c ==x== ===").highlights).toEqual([[12, 17]]);
-  });
-  it("tells maths from money", () => {
-    expect(inlineExtras("$E=mc^2$").maths).toEqual([[0, 8]]);
-    for (const money of ["$5 and $10", "US$5-$6", "$HOME and $PATH", "$a,$b"]) expect(inlineExtras(money).maths).toEqual([]);
-    expect(page("x $a_1 * b_1 * \\, c$\n")).toBe("x a_1 * b_1 * \\, c\n");
-    expect(page("$$\na^1 x^2\n$$\n")).toBe("\na^1 x^2\n\n");
+    expect(highlightsIn("a == b == c ==x== ===")).toEqual([[12, 17]]);
   });
 });

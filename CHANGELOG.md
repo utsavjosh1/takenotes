@@ -8,6 +8,9 @@ All notable changes to takenotes.
 
 - Code has colours, for about 150 languages. Name the language on the first
   fence line, as in ```` ```python ````.
+- Formulas are drawn: `$x$` in a sentence, `$$` on lines of its own, and the
+  `\(x\)` and `\[x\]` that AI chats write. Put the caret in one to change its text,
+  with the drawing under it as you type.
 
 ### Changed
 
