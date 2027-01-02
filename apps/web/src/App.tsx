@@ -1,18 +1,19 @@
 import { IconButton } from "@takenotes/ui/dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./components/Icon";
-import { AppPreview } from "./components/AppPreview";
+import { AppPicture, Compare } from "./components/AppPreview";
 import { Blog, BlogArticle, BlogNotFound } from "./components/Blog";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { findPost } from "./blog-content";
 import { pageFromHash, useLocationHash } from "./navigation";
-import { downloads, features, limits, navigation, sampleFile, site } from "./site-content";
-import { useSiteTheme } from "./theme";
+import { detectSystem, everyday, forCoders, limits, navigation, openTasks, pictures, site, systems, type SystemId } from "./site-content";
 import "./App.css";
 import "./blog.css";
 
+type DownloadState = { system: SystemId | null; started: SystemId | null; onDownload: (id: SystemId) => void };
+
 function Brand() {
-  return <a className="brand" href="#top" aria-label="takenotes home"><img src="/takenotes-symbol-violet.svg" alt="" width="26" height="26" /><span>takenotes</span></a>;
+  return <a className="brand" href="#top" aria-label="takenotes home"><img src="/takenotes-symbol-paper.svg" alt="" width="26" height="26" /><span>takenotes</span></a>;
 }
 
 function Header({ blogActive }: { blogActive: boolean }) {
@@ -31,61 +32,76 @@ function Header({ blogActive }: { blogActive: boolean }) {
   </header>;
 }
 
-function Hero() {
-  return <section className="hero container" aria-labelledby="hero-title">
-    <h1 id="hero-title">A notes app for a folder of plain text files</h1>
-    <p className="lead">Open a folder in takenotes and you can write in it, see what’s due today and plan your week. Every note stays a .md file that any text editor can open.</p>
-    <div className="hero-actions"><a className="tn-button tn-button--primary tn-button--lg" href="#download">Download</a><span>Free and open source. Built for Windows 11 first, with Mac and Linux builds.</span></div>
-    <div id="preview" className="preview-stage"><AppPreview /></div>
-  </section>;
-}
+const isSystem = (id: SystemId | null) => systems.find((s) => s.id === id);
 
-function OnDisk() {
-  return <section className="on-disk container" aria-labelledby="on-disk-title">
-    <div>
-      <h2 id="on-disk-title">The same note, on disk</h2>
-      <p>This is the Kitchen garden note from the picture above, as a text editor shows it. The dates and links are typed text.</p>
-      <p>takenotes reads files like this one to fill Today and the calendar. When you tick a task, it changes that line in the file.</p>
-      <p>There’s no account and no database. If you uninstall takenotes, the folder stays as it is.</p>
+function Hero({ system, started, onDownload }: DownloadState) {
+  const mine = isSystem(system);
+  return <section className="hero" aria-labelledby="hero-title">
+    <div className="container">
+      <div className="hero-words">
+        <h1 id="hero-title">Notes that stay on your own computer</h1>
+        <div>
+          <p className="lead">Write things down, tick off tasks and plan your week. It’s free, and you don’t need an account.</p>
+          <div className="hero-actions">
+            {mine ? <a className="tn-button tn-button--primary tn-button--lg" href={mine.main.href} onClick={() => onDownload(mine.id)}>{mine.main.label}</a>
+              : <a className="tn-button tn-button--primary tn-button--lg" href="#download">See the downloads</a>}
+            <p role="status">{mine && started === mine.id ? <>Your download is starting. <a href="#download">What to do next</a></>
+              : mine ? <>For {mine.needs}. <a href="#download">Another computer?</a></> : "For Windows, Mac and Linux computers."}</p>
+          </div>
+        </div>
+      </div>
+      <div id="preview"><Compare /></div>
     </div>
-    <figure><figcaption>{sampleFile.path}</figcaption><pre>{sampleFile.text}</pre></figure>
   </section>;
 }
 
-function Features() {
-  const theme = useSiteTheme();
-  return <section className="features container" id="features" aria-labelledby="features-title">
-    <h2 id="features-title">What it does</h2>
-    <div className="feature-list">{features.map(({ title, text, picture }) => <div key={title} className="feature">
-      <h3>{title}</h3>
-      <p>{text.split("`").map((part, i) => i % 2 ? <code key={i}>{part}</code> : part)}</p>
-      {picture && <img src={picture.src[theme]} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" />}
-    </div>)}</div>
+function Everyday() {
+  return <section className="everyday container" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Good for shopping lists, school, work and the garden</h2>
+    {everyday.map(({ id, title, text }) => <figure key={id} className={`shot shot--${id}`}>
+      <figcaption><h3>{title}</h3><p>{text}</p></figcaption>
+      <AppPicture picture={pictures[id]} />
+    </figure>)}
   </section>;
 }
 
-function Limits() {
-  return <section className="limits container" id="limits" aria-labelledby="limits-title">
-    <h2 id="limits-title">What it doesn’t do yet</h2>
-    <dl>{limits.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
+function ForCoders() {
+  return <section className="coders" id="code" aria-labelledby="code-title">
+    <div className="container">
+      <div className="coders-top">
+        <h2 id="code-title">If you write code, it’s a folder of .md files</h2>
+        <figure><figcaption>Open tasks, from a terminal</figcaption><pre><b>$ grep -rn &quot;\[ \]&quot; Notes/Projects</b>{"\n"}{openTasks}</pre></figure>
+      </div>
+      <dl>{forCoders.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text.split("`").map((part, i) => i % 2 ? <code key={i}>{part}</code> : part)}</dd></div>)}</dl>
+      <p className="coders-links"><a href={site.repository}>Read the source</a> (MIT license)</p>
+    </div>
   </section>;
 }
 
-function Download() {
+function Download({ system, started, onDownload }: DownloadState) {
+  const next = isSystem(started ?? system) ?? systems[0]!;
   return <section id="download" className="download container" aria-labelledby="download-title">
-    <div>
-      <h2 id="download-title">Download version {site.version}</h2>
-      <p>The files are on GitHub. Pick the one for your computer.</p>
-      <a className="tn-button tn-button--primary tn-button--lg" href={site.releases}>Open the download page</a>
-      <p>The installers aren’t signed, so your computer will warn you. On Windows, choose “More info”, then “Run anyway”. On a Mac, allow the app in System Settings, under Privacy & Security.</p>
-      <p>This is an early version. Back up your notes before you try it on them. If something breaks, <a href={site.issues}>report it on GitHub</a>.</p>
+    <h2 id="download-title">Download takenotes {site.version}</h2>
+    <div className="systems">{systems.map(({ id, name, needs, main, other }) => <div key={id} className="system">
+      <h3>{name}</h3>
+      <p>{needs}</p>
+      <a className={`tn-button tn-button--lg${id === (system ?? "windows") ? " tn-button--primary" : ""}`} href={main.href} onClick={() => onDownload(id)}>{main.label}</a>
+      <a href={other.href} onClick={() => onDownload(id)}>{other.label}</a>
+    </div>)}</div>
+    <div className="after">
+      <div role="status"><h3>{started ? `Your download is starting. Next, on ${next.name}` : `After the download, on ${next.name}`}</h3>
+        <ol>{next.steps.map((step) => <li key={step}>{step}</li>)}</ol></div>
+      <div><h3>Before you start</h3>{limits.map((text) => <p key={text}>{text}</p>)}
+        <p>If something breaks, <a href={site.issues}>tell us about it</a>. To check a file, compare it with the <a href="/download/checksums">checksums</a>.</p></div>
     </div>
-    <table><thead><tr><th scope="col">Your computer</th><th scope="col">File</th></tr></thead><tbody>{downloads.map(({ system, file }) => <tr key={file}><th scope="row">{system}</th><td><code>{file}</code></td></tr>)}</tbody></table>
   </section>;
 }
 
 function Home() {
-  return <><Hero /><OnDisk /><Features /><Limits /><Download /></>;
+  const [system] = useState(() => detectSystem(navigator.userAgent, navigator.maxTouchPoints));
+  const [started, setStarted] = useState<SystemId | null>(null);
+  const state = { system, started, onDownload: setStarted };
+  return <><Hero {...state} /><Everyday /><ForCoders /><Download {...state} /></>;
 }
 
 function Footer() {
@@ -104,8 +120,8 @@ export function App() {
   useLayoutEffect(() => {
     const currentPage = pageFromHash(hash);
     const article = currentPage.kind === "post" ? findPost(currentPage.slug) : undefined;
-    document.title = currentPage.kind === "home" ? "takenotes: a notes app for a folder of plain text files" : currentPage.kind === "blog" ? "Blog | takenotes" : article ? `${article.title} | takenotes` : "Page not found | takenotes";
-    document.querySelector('meta[name="description"]')?.setAttribute("content", article?.excerpt ?? (currentPage.kind === "home" ? "A free, open source notes app for Windows, Mac and Linux. Notes stay .md files in a folder on your computer, with tasks and a calendar read from them." : "How takenotes works and why it is built the way it is."));
+    document.title = currentPage.kind === "home" ? "takenotes: notes that stay on your own computer" : currentPage.kind === "blog" ? "Blog | takenotes" : article ? `${article.title} | takenotes` : "Page not found | takenotes";
+    document.querySelector('meta[name="description"]')?.setAttribute("content", article?.excerpt ?? (currentPage.kind === "home" ? "A free notes app for Windows, Mac and Linux, with tasks and a calendar. Your notes are ordinary files in a folder on your computer. No account." : "How takenotes works and why it is built the way it is."));
     const initial = previousHash.current === null;
     previousHash.current = hash;
     if (initial && !hash) return;

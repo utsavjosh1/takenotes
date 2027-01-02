@@ -6,12 +6,15 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
-The site is set like a note in the app: the app's own typeface and colours, one left edge, and lines and space in place of cards. It loads nothing from other companies, fonts included.
+The site is a legal pad: a violet binding for the header, a yellow first page with a red margin line, then plain pages and one dark page for people who write code. Titles use Bricolage Grotesque, served from the site; everything else uses the app's font and colours. It loads nothing from other companies.
+
+It has two readers. The first screen, the everyday part and the download are for people who have never seen a .md file, so they use no technical words. Anything technical goes in the coders' part.
 
 Do not add what made the first version look machine-made:
 
 - Small capital labels over headings, pills, status dots, numbered steps, arrows on links, doodles.
 - A serif headline with one word in italics and colour, or a hand-written font.
+- Cream paper with a grid or ruled lines behind the text.
 - Rows of matching cards with an icon each. Show the real app or a real file instead.
 - Text that would fit any other notes app. Name the key, the file, the limit or the number.
 - "Not X, but Y", pairs of two-word sentences, words in threes, em dashes, questions nobody asked.
@@ -23,24 +26,25 @@ Do not add made-up customers or statistics, or claim a feature the released app 
 | Section | What it answers |
 |---|---|
 | Header | Brand, four links, GitHub, light or dark |
-| First screen | What it is, what it costs, which computers, one button |
-| Pictures | What it looks like: Write, Today, Calendar |
-| The same note, on disk | The real text of the note in the picture |
-| What it does | One row for each feature, with a picture where it helps |
-| What it doesn't do yet | Sync, phone, WSL testing, backup |
-| Download | One button, the file for each computer, the warning to expect |
+| First screen | What it is, what it costs, and the installer for this computer |
+| One note, two ways | The note in the app and the same note as a file, either side of a line to drag |
+| Everyday part | Today, search and the calendar, in pictures |
+| For coders | Files, MCP, keys, changes from outside, WSL, the source |
+| Download | One button for each system, what to do next, what to know first |
 | Footer | Who made it, license, where to report a problem |
+
+Downloads start from the site's own address (`apps/web/vercel.json`). Never send people to a GitHub page to find a file.
 
 ### Layout measurements
 
-- Widest content 1120px, with 24px at each side (20px on phones).
-- 128px between sections, 88px under 860px.
-- Headline 36 to 60px, section titles 26 to 34px, body 17px at 1.6.
+- Widest content 1200px, with 24px at each side (20px on phones).
+- 128px between sections, 88px under 900px.
+- Headline 44 to 84px, section titles 32 to 52px, body 17px at 1.6.
 - Body text at most 65 characters a line.
 
 ### Responsive behavior
 
-- 860px and under: two-column sections become one.
+- 900px and under: two-column sections become one.
 - 760px and under: the menu replaces the links, pictures switch to the narrow window, touch targets are at least 44px.
 - No sideways scrolling at 320px.
 
@@ -56,9 +60,9 @@ Do not add made-up customers or statistics, or claim a feature the released app 
 ## 4. AppPreview: the real app, in pictures
 
 - Show screenshots of the real app with made-up notes, never a drawn imitation of it.
-- One picture at a time, chosen with the shared `Segment` switch: Write, Today, Calendar.
+- The first picture shares its frame with the note's file. The line between them is a range input, so arrow keys move it, and a button at each end shows one side whole.
 - Pictures follow the site's theme. At 760px and narrower, use the narrow-window version so its text stays readable.
-- Every picture has a text description and a one-line caption. Keep anything else out of this section.
+- Every picture has a text description and a short caption.
 - How to retake them: `apps/web/ASSETS.md`.
 
 ## 5. Website visual/accessibility hardening

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/download/windows",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-win-x64.exe",
+      "permanent": false
+    },
+    {
+      "source": "/download/windows-zip",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-win-x64.zip",
+      "permanent": false
+    },
+    {
+      "source": "/download/mac",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-mac-arm64.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/download/mac-intel",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-mac-x64.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/download/linux",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-linux-amd64.deb",
+      "permanent": false
+    },
+    {
+      "source": "/download/linux-appimage",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/takenotes-0.2.0-linux-x86_64.AppImage",
+      "permanent": false
+    },
+    {
+      "source": "/download/checksums",
+      "destination": "https://github.com/utsavjosh1/takenotes/releases/download/v0.2.0/SHA256SUMS.txt",
+      "permanent": false
+    }
+  ]
+}

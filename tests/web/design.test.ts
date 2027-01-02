@@ -65,9 +65,9 @@ describe("web uses the product design", () => {
     expect(read("App.css")).toMatch(/font-family:\s*var\(--font\)/);
   });
 
-  it("shows the app in pictures, with the shared view switch", () => {
+  it("shows the app in pictures, in the site's theme", () => {
     const preview = read("components/AppPreview.tsx");
-    expect(preview).toContain("<Segment");
+    expect(preview).toContain("<Button");
     expect(preview).toContain("useSiteTheme()");
   });
 

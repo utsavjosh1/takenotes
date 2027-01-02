@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A free, open source notes app for Windows, Mac and Linux. Notes stay .md files in a folder on your computer, with tasks and a calendar read from them." />
-    <meta name="theme-color" content="#faf6ee" />
+    <meta name="description" content="A free notes app for Windows, Mac and Linux, with tasks and a calendar. Your notes are ordinary files in a folder on your computer. No account." />
+    <meta name="theme-color" content="#4335b8" />
     <meta name="color-scheme" content="light dark" />
     <script>
       // Set the palette before first paint; storage can be unavailable.
@@ -15,22 +15,21 @@
           ? preference
           : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#191613" : "#faf6ee";
       })();
     </script>
-    <meta property="og:title" content="takenotes: a notes app for a folder of plain text files" />
-    <meta property="og:description" content="Free and open source, for Windows, Mac and Linux. Notes stay .md files on your computer." />
+    <meta property="og:title" content="takenotes: notes that stay on your own computer" />
+    <meta property="og:description" content="Write, tick off tasks and plan your week. Free, for Windows, Mac and Linux, with no account." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://takenote.utsavjoshi.com/" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" />
     <link rel="apple-touch-icon" href="/takenotes-app-icon-light.svg" />
-    <title>takenotes: a notes app for a folder of plain text files</title>
+    <title>takenotes: notes that stay on your own computer</title>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>takenotes is a free, open source notes app for Windows, Mac and Linux. This page needs JavaScript. The downloads are at https://github.com/utsavjosh1/takenotes/releases/latest</noscript>
+    <noscript>takenotes is a free, open source notes app for Windows, Mac and Linux. This page needs JavaScript. Downloads: <a href="/download/windows">Windows</a>, <a href="/download/mac">Mac</a>, <a href="/download/linux">Linux</a>.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

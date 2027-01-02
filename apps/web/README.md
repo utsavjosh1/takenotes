@@ -1,6 +1,6 @@
 # takenotes website
 
-Public marketing site and journal, built with React + Vite. The interactive notebook is a concept preview, not a connected workspace; its edits are not persisted.
+Public website and blog, built with React + Vite. The app is shown in real screenshots.
 
 ## Run and verify
 
@@ -16,7 +16,13 @@ npx vitest run tests/web/site.test.ts
 
 Development: `http://127.0.0.1:5174`. Production output: `dist/web/`.
 
-## Journal
+## Downloads
+
+The buttons link to `/download/windows`, `/download/mac` and so on, which `vercel.json` sends straight to the installer, so nobody has to find a file on GitHub. The installers are over 100 MB each, so the files themselves stay in GitHub Releases.
+
+After a release is published, change the version in every address in `vercel.json`. The page reads its version and file names from there. Until then the site keeps offering the previous version, which still works. `npm run dev:web` doesn't follow these links; try them on a Vercel preview.
+
+## Blog
 
 - Listing: `/#/blog`
 - Article: `/#/blog/your-notes-are-files`
@@ -32,11 +38,9 @@ Add/edit posts in `src/blog-content.ts`. Each post has a unique lowercase hyphen
 - The header sun/moon button stores an explicit preference in `localStorage` under `takenotes.web.theme`.
 - A small head script resolves the theme before first paint. Keep its storage key/palette values consistent with `src/theme.ts`.
 - OS changes are followed until the user chooses a theme; clearing the storage preference restores system behavior. Preference changes synchronize across tabs.
-- View Transition support produces a circular reveal from the toggle. Other browsers use CSS color transitions. Reduced-motion users receive an immediate change.
 - If storage is denied, the toggle still works for that session.
-- The notebook concept follows the site theme until its own preview-only toggle is used.
 
-`src/theme.css` owns website dark/light adaptations and transitions; `src/blog.css` owns journal layouts. Existing marketing composition remains in `src/App.css`.
+`src/brand.css` holds the website's own colours, light and dark. `src/App.css` lays out the page and `src/blog.css` the blog.
 
 ## Manual browser checks
 

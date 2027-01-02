@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { blogPosts, findPost } from "../../apps/web/src/blog-content";
 import { Blog, BlogArticle, BlogNotFound } from "../../apps/web/src/components/Blog";
 import { pageFromHash, postHref } from "../../apps/web/src/navigation";
-import { appViews, downloads, features, limits, sampleFile, site } from "../../apps/web/src/site-content";
+import { detectSystem, everyday, forCoders, limits, openTasks, pictures, sampleFile, site, systems } from "../../apps/web/src/site-content";
+import hosting from "../../apps/web/vercel.json";
 import { parseTheme, resolveTheme } from "../../apps/web/src/theme";
 
 describe("web navigation", () => {
@@ -87,7 +88,7 @@ describe("blog content and rendering", () => {
 
 describe("website wording", () => {
   const words = [
-    JSON.stringify([features, limits, blogPosts, appViews.map(({ caption, alt }) => [caption, alt])]),
+    JSON.stringify([everyday, forCoders, limits, blogPosts, systems, Object.values(pictures).map(({ alt }) => alt)]),
     ...[createElement(Blog), createElement(BlogNotFound)].map((page) => renderToStaticMarkup(page)),
     readFileSync(new URL("../../apps/web/src/App.tsx", import.meta.url), "utf8"),
     readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8"),
@@ -104,9 +105,39 @@ describe("website wording", () => {
     for (const line of ["Measure the beds", "Order tomato and basil seeds", "Mend the cold frame", "Turn the compost"]) expect(sampleFile.text).toContain(line);
   });
 
-  it("names the files the release workflow builds", () => {
-    expect(downloads.map(({ file }) => file.replace(site.version, "X"))).toEqual([
+  it("lists the open tasks as grep would", () => {
+    const lines = sampleFile.text.split("\n");
+    expect(openTasks.split("\n")).toHaveLength(3);
+    for (const task of openTasks.split("\n")) {
+      const [, number, text] = task.match(/\.md:(\d+):(.*)$/)!;
+      expect(lines[Number(number) - 1]).toBe(text);
+    }
+  });
+});
+
+describe("downloads", () => {
+  it("start from the site's own address and name the files the release workflow builds", () => {
+    const links = systems.flatMap(({ main, other }) => [main, other]);
+    expect(links.map(({ file }) => file.replace(site.version, "X"))).toEqual([
       "takenotes-X-win-x64.exe", "takenotes-X-win-x64.zip", "takenotes-X-mac-arm64.dmg", "takenotes-X-mac-x64.dmg", "takenotes-X-linux-amd64.deb", "takenotes-X-linux-x86_64.AppImage",
     ]);
+    for (const { href } of links) expect(hosting.redirects.some(({ source }) => source === href), href).toBe(true);
+  });
+
+  it("go straight to a file of one release, never to a GitHub page", () => {
+    for (const { destination, permanent } of hosting.redirects) {
+      expect(destination).toMatch(new RegExp(`^https://github\\.com/utsavjosh1/takenotes/releases/download/v${site.version.replaceAll(".", "\\.")}/[\\w.-]+$`));
+      expect(permanent).toBe(false);
+    }
+  });
+
+  it("suggest the right system, and nothing on phones and tablets", () => {
+    expect(detectSystem("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("windows");
+    expect(detectSystem("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe("mac");
+    expect(detectSystem("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBeNull();
+    expect(detectSystem("Mozilla/5.0 (X11; Linux x86_64)")).toBe("linux");
+    expect(detectSystem("Mozilla/5.0 (Linux; Android 15; Pixel 9)")).toBeNull();
+    expect(detectSystem("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBeNull();
+    expect(detectSystem("")).toBeNull();
   });
 });

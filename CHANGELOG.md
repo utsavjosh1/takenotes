@@ -6,9 +6,12 @@ All notable changes to takenotes.
 
 ### Changed
 
-- The website is rewritten in plain words and redesigned to look like the app.
-  It shows real pictures of the app and the text of a real note, lists what the
-  app doesn't do yet, and no longer loads fonts from Google.
+- The website is rewritten in plain words and redesigned as a yellow notepad.
+  Drag a line to see the same note in the app and as a file. One part is for
+  everyone and one is for people who write code. It no longer loads fonts from
+  Google.
+- The website's download buttons start the right installer straight away and say
+  what to do next, in place of a link to GitHub.
 
 ### Fixed
 
