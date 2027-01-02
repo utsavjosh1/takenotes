@@ -254,23 +254,14 @@ input, select, textarea { font: inherit; color: inherit; }
  * editable source — never a replaced second surface. */
 .cm-line.wys-h1, .cm-line.wys-h2, .cm-line.wys-h3,
 .cm-line.wys-h4, .cm-line.wys-h5, .cm-line.wys-h6 { font-weight: 700; }
-.cm-line.wys-quote { border-inline-start: 3px solid var(--line); padding-inline-start: 16px; color: var(--text2); }
-.cm-line.wys-callout { border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; background: var(--selected); }
-.cm-line.wys-table-head { font-weight: 650; background: var(--side); }
-.cm-line.wys-table-row { background: color-mix(in srgb, var(--side) 45%, transparent); }
-.cm-line.wys-table-delim { color: var(--muted); }
-.cm-line.wys-codeblock { font-family: var(--font-mono); font-size: 0.9em; background: var(--code); }
 .cm-line.wys-hr { color: transparent; position: relative; }
 .cm-line.wys-hr::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--control); }
 .cm-line.wys-media { color: var(--text2); }
-.cm-line.wys-footnote-def { color: var(--text2); font-size: 0.92em; }
 /* Rendered list markers: bullets cycle with depth, numbers are computed.
  * They replace the `-`/`1.` source markers — deleting one removes the
  * marker from the source, turning the line into a paragraph. */
-.wys-bullet { color: var(--text2); padding-inline-end: 6px; }
-.wys-olist-num { color: var(--text2); padding-inline-end: 6px; font-variant-numeric: tabular-nums; }
-/* Table cell divider: replaces one source `|` so cells read as structure. */
-.wys-pipe { display: inline-block; width: 9px; margin: 0 5px; height: 1em; border-left: 1px solid var(--control); vertical-align: -2px; }
+.wys-bullet, .wys-olist-num { display: inline-block; min-width: var(--li); padding-inline-end: 6px; color: var(--text2); text-indent: 0; }
+.wys-olist-num { font-variant-numeric: tabular-nums; }
 /* Callout type chip: replaces `!type` inside the (hidden) brackets. */
 .wys-callout-chip { display: inline-block; font-size: 0.72em; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: var(--r-in); padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
 /* Footnote reference: replaces `[^id]` with a superscript label. */
@@ -285,7 +276,108 @@ input, select, textarea { font: inherit; color: inherit; }
 .wys-file-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .wys-media-preview img { max-width: 100%; max-height: 70vh; object-fit: contain; object-position: left; border-radius: var(--r-in); display: block; }
 .wys-task { accent-color: var(--accent); width: 14px; height: 14px; margin: 0 6px 0 1px; vertical-align: -2px; cursor: pointer; }
-.wys-bullet, .wys-olist-num, .wys-pipe, .wys-callout-chip, .wys-fnref, .wys-embed { cursor: text; }
+.wys-bullet, .wys-olist-num, .wys-callout-chip, .wys-fnref, .wys-embed { cursor: text; }
+
+/* ---------- How a note is laid out (page-layout.ts, tables.ts) ----------
+ * 6px is the room CodeMirror keeps beside each line for the caret. */
+.cm-editor { --li: 24px; --pad: 6px; }
+.cm-editor .cm-content { min-width: 0; }
+.cm-line > * { text-indent: 0; }
+
+/* Lists: wrapped lines start under the first word, and nesting has guides. */
+.cm-line.wys-li {
+  padding-inline-start: calc(var(--pad) + var(--depth) * var(--li));
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px var(--li)) no-repeat calc(var(--pad) + 6px) 0 / calc((var(--depth) - 1) * var(--li)) 100%;
+}
+.cm-line.wys-li[dir="rtl"] { background-position: right calc(var(--pad) + 6px) top 0; }
+.cm-line.wys-li-first { text-indent: calc(-1 * var(--li)); }
+/* Boxes start where the words of a line start. */
+.cm-line.wys-in, .cm-line.wys-quote, .cm-line.wys-codeblock { margin-inline: calc(6px + var(--outer, 0) * var(--li)) 2px; }
+
+/* Quotes, and notes in a colour: one block from the first line to the last. */
+.cm-line.wys-quote { --pad: 16px; padding-inline-start: var(--pad); border-inline-start: 3px solid var(--control); color: var(--text2); }
+.cm-line.wys-quote-deep:not(.wys-callout) {
+  --pad: calc(16px + (var(--quote) - 1) * 18px); padding-inline-start: var(--pad);
+  background: repeating-linear-gradient(to right, var(--control) 0 3px, transparent 3px 18px) no-repeat 13px 0 / calc((var(--quote) - 1) * 18px) 100%;
+}
+.cm-line.wys-quote.wys-li { padding-inline-start: calc(var(--pad) + var(--depth) * var(--li)); }
+.cm-line.wys-callout { --tone: var(--accent); --tone-bg: var(--selected); border-inline-start-color: var(--tone); background: color-mix(in srgb, var(--tone-bg) 60%, transparent); color: var(--text); }
+.cm-line.wys-tone-ok { --tone: var(--ok); --tone-bg: var(--ok-bg); }
+.cm-line.wys-tone-warn { --tone: var(--warn); --tone-bg: var(--warn-bg); }
+.cm-line.wys-tone-bad { --tone: var(--bad); --tone-bg: var(--bad-bg); }
+.wys-callout .wys-callout-chip { color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.cm-line.wys-callout-first { padding-top: 8px; font-weight: 600; border-start-end-radius: var(--r-in); }
+.cm-line.wys-callout-last { padding-bottom: 8px; border-end-end-radius: var(--r-in); }
+.wys-callout .tok-quote, .wys-callout .tok-meta { color: inherit; opacity: 1; }
+
+/* Code: one box. Wrapped lines keep their indent. */
+.cm-line.wys-codeblock {
+  padding-inline: calc(14px + var(--hang) * 1ch) 12px; text-indent: calc(var(--hang) * -1ch);
+  font-family: var(--font-mono); font-size: 0.86em; font-style: normal; font-weight: 400; font-variant-ligatures: none; line-height: 1.6;
+  color: var(--text); background: var(--code); tab-size: 4; direction: ltr; text-align: left;
+}
+.cm-line.wys-codeblock .tok-code { padding: 0; font-size: inherit; background: none; border-radius: 0; }
+.cm-line.wys-codeblock .tok-quote, .cm-line.wys-codeblock .tok-meta { color: inherit; opacity: 1; }
+.cm-line.wys-code-first { padding-top: 10px; border-start-start-radius: var(--r-in); border-start-end-radius: var(--r-in); }
+.cm-line.wys-code-last { padding-bottom: 10px; border-end-start-radius: var(--r-in); border-end-end-radius: var(--r-in); }
+.cm-line.wys-code-fence { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cm-line.wys-code-fence.wys-code-first { padding-top: 6px; }
+.cm-line.wys-code-fence.wys-code-bare { padding-top: 0; line-height: 0.85; }
+.cm-line.wys-code-fence.wys-code-last { padding-bottom: 0; line-height: 1; }
+.cm-line.wys-code-fence .wys-code-lang, .cm-line.wys-code-fence .tok-code { color: var(--muted); }
+.cm-line.wys-quote.wys-codeblock { border-inline-start: 3px solid var(--tone, var(--control)); }
+.wys-math { font-family: var(--font-mono); font-size: 0.9em; font-variant-ligatures: none; }
+.wys-math *, .wys-math-block .wys-sup, .wys-math-block .wys-sub { font-size: inherit; font-style: normal; vertical-align: baseline; color: inherit; }
+
+/* Tables: a grid of the note's own lines. Wide ones move sideways alone. */
+.wys-table {
+  margin-inline: calc(6px + var(--outer, 0) * var(--li)) 2px; overflow-x: auto; width: fit-content; max-width: calc(100% - 8px - var(--outer, 0) * var(--li));
+  border: 1px solid var(--line); border-radius: var(--r-in); border-collapse: collapse;
+}
+.wys-table > .cm-line { display: table-row; }
+.wys-table > .cm-line.wys-table-delim:not(.wys-gone) { display: block; padding-inline: 12px; color: var(--muted); font-family: var(--font-mono); font-size: 0.86em; }
+.wys-table > .wys-table-head { font-weight: 600; background: var(--side); }
+.wys-table > .wys-table-row { border-top: 1px solid var(--line); }
+.wys-cell {
+  display: table-cell; min-width: 3ch; padding: 6px 12px; vertical-align: top; text-align: start; text-indent: 0;
+  font-size: 0.94em; line-height: 1.5; overflow-wrap: break-word; word-break: normal; font-variant-numeric: tabular-nums;
+}
+.wys-cell ~ .wys-cell { border-inline-start: 1px solid var(--line); }
+.wys-cell-right { text-align: end; }
+.wys-cell-center { text-align: center; }
+.wys-table > .cm-line > .cm-widgetBuffer, .wys-table > .cm-line > br, .wys-gone .wys-pipe { display: none; }
+
+/* Sources and footnotes: the number stands beside its text. */
+.cm-line.wys-source, .cm-line.wys-footnote-def {
+  --num: 2.9em; padding-inline-start: calc(6px + var(--num)); padding-block: 3px; text-indent: calc(-1 * var(--num));
+  font-size: 0.92em; line-height: 1.55; color: var(--text2);
+}
+.cm-line.wys-footnote-more { text-indent: 0; }
+.wys-source-number, .wys-footnote-number { display: inline-block; min-width: var(--num); padding-inline-end: 6px; text-indent: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cm-line.wys-link-note { font-size: 0.86em; color: var(--muted); }
+.cm-editor .wys-nolink .tok-meta, .cm-editor .wys-source-number .tok-meta { color: inherit; opacity: 1; }
+.cm-editor .wys-nolink, .cm-editor .wys-nolink .tok-link, .cm-editor .wys-source-number .tok-link, .cm-editor .wys-footnote-number .tok-link { color: inherit; text-decoration: none; }
+.cm-editor .wys-cite, .cm-editor .wys-nolink .wys-cite .tok-link, .cm-editor .wys-nolink .wys-cite, .cm-editor .wys-cite .wys-nolink .tok-link { color: var(--accent); }
+.wys-cut { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Small marks, written in either way. */
+.wys-b { font-weight: 700; }
+.wys-i { font-style: italic; }
+.wys-u { text-decoration: underline; text-underline-offset: 2px; }
+.wys-s { text-decoration: line-through; color: var(--text2); }
+.wys-sub, .wys-sup { font-size: 0.75em; line-height: 0; }
+.wys-sub { vertical-align: sub; }
+.wys-sup { vertical-align: super; }
+.wys-small { font-size: 0.86em; }
+.wys-mark { background: var(--highlight); color: var(--text); border-radius: var(--r-in); padding: 0 2px; }
+.wys-c { font-family: var(--font-mono); font-size: 0.86em; background: var(--code); border-radius: var(--r-in); padding: 0 3px; }
+.wys-kbd { font-family: var(--font-mono); font-size: 0.8em; background: var(--side); border: 1px solid var(--control); border-bottom-width: 2px; border-radius: var(--r-in); padding: 1px 5px; }
+.wys-a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.cm-line.wys-centre { text-align: center; }
+
+/* No height rather than `display: none`: the editor measures where every line is. */
+.cm-editor .cm-line.wys-gone { height: 0; padding: 0; border: 0; overflow: hidden; font-size: 0; line-height: 0; visibility: hidden; }
+.wys-table > .cm-line.wys-gone .tok-meta { display: none; }
 
 /* Floating format bubble: selection formatting without visible syntax. */
 .fmt-bubble {
@@ -657,7 +749,7 @@ textarea.c-card { width: auto; resize: none; font: inherit; font-size: 13px; lin
 /* Prototype note surface: round accent checkboxes, calm callouts, soft links. */
 .wys-task {
   appearance: none; -webkit-appearance: none; position: relative;
-  width: 18px; height: 18px; margin: 0; margin-inline: 1px 8px; vertical-align: -3px;
+  width: 18px; height: 18px; margin: 0; margin-inline: 0 6px; vertical-align: -3px;
   border: 1.5px solid var(--control); border-radius: var(--r-in); background: transparent; cursor: pointer;
   transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
 }

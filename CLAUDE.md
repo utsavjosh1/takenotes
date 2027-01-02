@@ -6,7 +6,7 @@ Local-first Markdown notes app. Notes are plain `.md` files the user owns; the a
 
 - Desktop: Electron 44 (`apps/desktop`: `main/`, `preload/`, `renderer/`), React 19.
 - Also: `apps/web` (browser renderer), `apps/server` (host runtime + MCP over HTTP), `apps/mobile` (Expo / React Native).
-- Editor: CodeMirror 6 page editor (`apps/desktop/src/renderer/editor/`). The file text is the single source of truth, so saving without edits cannot change a byte. `wysiwyg.ts` hides Markdown marks and renders tasks, chips and links in place. (TipTap was considered and dropped; `packages/core/src/markdown/blocks.ts` stays as the lossless block model.)
+- Editor: CodeMirror 6 page editor (`apps/desktop/src/renderer/editor/`). The file text is the single source of truth, so saving without edits cannot change a byte. `wysiwyg.ts` hides Markdown marks and renders tasks, chips and links in place; `page-layout.ts` lays out lists, quotes, code, sources and web tags; `tables.ts` draws and edits tables. Lines and the boxes around them must not have vertical margins, and hidden lines need a height of 0 instead of `display: none`, or the editor measures the page wrongly. (TipTap was considered and dropped; `packages/core/src/markdown/blocks.ts` stays as the lossless block model.)
 - Tests: Vitest (`tests/**`). Language: TypeScript, ESM, Node >=24.
 
 ## Folder map

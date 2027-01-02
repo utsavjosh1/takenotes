@@ -154,17 +154,19 @@ describe("single-surface wysiwyg rich constructs", () => {
     expect(visible).toContain("Title");
   });
 
-  it("fenced code fences stay visible and the span earns a code class", () => {
+  it("code fences hide, and show again on the caret's line", () => {
     const doc = "```js\ncode here\n```\n";
     const r = ranges(doc);
-    for (const h of r.hide) {
-      expect(doc.slice(h.from, h.to)).not.toContain("```");
-    }
+    expect(visibleText(doc, r)).toBe("js\ncode here\n\n");
+    expect(r.marks).toContainEqual({ from: 3, to: 5, cls: "wys-code-lang" });
     const classes = r.lineClasses.filter((l) => l.cls === "wys-codeblock").map((l) => l.line);
     expect(classes).toEqual([1, 2, 3]);
+    const state = EditorState.create({ doc, selection: { anchor: 1 }, extensions: [markdown({ base: markdownLanguage })] });
+    const on = collectWysiwygRanges(state, 0, doc.length, { focused: true });
+    expect(visibleText(doc, on)).toBe("```js\ncode here\n\n");
   });
 
-  it("inline code-span backticks still hide (only fences stay visible)", () => {
+  it("inline code-span backticks hide", () => {
     const doc = "a `code` b\n";
     const { hide } = ranges(doc);
     expect(hide).toContainEqual({ from: 2, to: 3 });

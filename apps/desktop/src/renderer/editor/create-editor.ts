@@ -54,10 +54,10 @@ export type EditorOptions = {
   onSelectionActivity?: (view: EditorView) => void;
 };
 
-/** Indent guides (Step 1 editor basics): one hairline per 2-column
- * indentation level, drawn on the whitespace itself so guides track
- * wrapping and variable fonts without layout math. A tab always ends a
- * level. Pure decoration — never touches the document. */
+/** Indent guides: one hairline per 2-column indentation level, drawn on the
+ * whitespace itself. On the page the lists draw their own, so this is for the
+ * plain text of a file. A tab always ends a level. Pure decoration — never
+ * touches the document. */
 function indentGuides(): Extension {
   const guide = Decoration.mark({ class: "cm-indent-guide" });
   const build = (view: EditorView) => {
@@ -100,8 +100,7 @@ function indentGuides(): Extension {
 export function createEditor(parent: HTMLElement, initialContent: string, opts: EditorOptions): EditorSession {
   // Single-surface clean source: markdown works behind the text while the
   // surface reads like normal prose. Inline marks (#, *, -, >, [, ]) hide
-  // via wysiwyg.ts replace decorations; fenced code fences always stay
-  // visible so code blocks remain editable as code. Content carries the
+  // via wysiwyg.ts replace decorations. Content carries the
   // emphasis (sized headings, bold, italic, links, quotes, code).
   const highlight = HighlightStyle.define([
     { tag: tags.heading1, class: "tok-heading tok-h1" },
@@ -163,7 +162,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
         padding: "0 3px",
       },
       ".tok-link": { color: "var(--accent)", textDecoration: "underline", textUnderlineOffset: "2px" },
-      ".tok-quote": { color: "var(--text2)", fontStyle: "italic" },
+      ".tok-quote": { color: "var(--text2)" },
       ".tok-strong": { fontWeight: "700" },
       ".tok-em": { fontStyle: "italic" },
       ".tok-strike": { textDecoration: "line-through", color: "var(--text2)" },
@@ -213,8 +212,7 @@ export function createEditor(parent: HTMLElement, initialContent: string, opts: 
     flashField,
     addBlockButton(),
     closeBrackets(),
-    // Indent guides for nested lists/tasks (Step 1 editor basics).
-    indentGuides(),
+    ...(opts.livePreview === false ? [indentGuides()] : []),
     lineDirection(),
     placeholder("Write, or type / to add"),
     ...(opts.plain ? [EditorView.editorAttributes.of({ class: "is-plain" })] : [syntaxHighlighting(highlight)]),

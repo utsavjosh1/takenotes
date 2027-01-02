@@ -1,12 +1,14 @@
 import { iconMarkup } from "@takenotes/ui/dom";
 import { EditorSelection, StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
-import { RangeSetBuilder } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
+import { RangeSet, RangeSetBuilder } from "@codemirror/state";
+import { BlockWrapper, Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { classifyAttachment } from "@takenotes/core/attachments/import";
 import { embedsOnLine, type EmbedRef, type PictureFile } from "@takenotes/core/attachments/pictures";
 import { parseEmbedFragment, parseEmbedSize } from "@takenotes/core/links/embed-params";
+import { CALLOUT_OPEN, inlineExtras, isRealLink, lineFinder, pageLayout, sourceAt, type LineStyle, type MarkRange, type SwapRange } from "./page-layout";
+import { cellPadding, readAlign, readRow, tableEditing } from "./tables";
 import { PICTURE_PROBLEMS, type PictureProblem, type Pictures } from "./pictures";
 
 /**
@@ -26,8 +28,10 @@ import { PICTURE_PROBLEMS, type PictureProblem, type Pictures } from "./pictures
  * `[^id]` refs (superscript) + definition prefixes, setext underlines
  * (`HeaderMark`), thematic breaks (rule styling).
  *
- * Always visible and editable as code: fenced code fences (``` / ~~~)
- * and code block content. Code spans hide only their backticks.
+ * Code fences (``` / ~~~) hide too, and the language becomes a small label.
+ * They show again while the caret is on their line. Tables are a real grid
+ * (`tables.ts`). Everything about where a line stands on the page, and the
+ * smaller marks, is in `page-layout.ts`.
  *
  * Every widget dispatches a CodeMirror transaction — never a direct
  * filesystem write — so undo/redo, selection mapping, dirty, and
@@ -60,7 +64,10 @@ export type HiddenRange = { from: number; to: number };
 export type LineClass = { line: number; cls: string };
 export type TaskRange = { markerFrom: number; markerTo: number; checked: boolean; lineNo: number };
 /** List marker replaced by a rendered bullet/number (task lines hide it). */
-export type BulletRange = { from: number; to: number; ordered: boolean; number: number; depth: number };
+export type BulletRange = { from: number; to: number; ordered: boolean; number: number; depth: number; after?: string };
+/** A table in view: the grid around its lines, and its cells. */
+export type TableRange = { from: number; to: number; outer: number };
+export type CellRange = { from: number; to: number; cls: string; style?: string };
 /** Single table `|` rendered as a cell divider widget. */
 export type PipeRange = { from: number; to: number };
 /** Callout `!type` text replaced by a type chip (`[`/`]` already hide). */
@@ -88,6 +95,13 @@ export type WysiwygRanges = {
   wikilinks: WikilinkRange[];
   /** 1-based source lines carrying an image/media reference. */
   mediaLines: Set<number>;
+  tables: TableRange[];
+  cells: CellRange[];
+  swaps: SwapRange[];
+  marks: MarkRange[];
+  lineStyles: LineStyle[];
+  /** Lines that take no room and the room between cells: the caret steps over them. */
+  gone: HiddenRange[];
 };
 
 export type WysiwygCollectOptions = {
@@ -97,9 +111,11 @@ export type WysiwygCollectOptions = {
   activeLines?: ReadonlySet<number>;
   /** Whether `[[target]]` resolves to a note; unresolved links render amber. */
   linkExists?: (target: string) => boolean;
+  /** The note has focus: fences and hidden lines show where the caret is. */
+  focused?: boolean;
 };
 
-export const EMPTY_WYSIWYG_RANGES: WysiwygRanges = {
+const emptyRanges = (): WysiwygRanges => ({
   hide: [],
   lineClasses: [],
   tasks: [],
@@ -111,7 +127,15 @@ export const EMPTY_WYSIWYG_RANGES: WysiwygRanges = {
   chips: [],
   wikilinks: [],
   mediaLines: new Set<number>(),
-};
+  tables: [],
+  cells: [],
+  swaps: [],
+  marks: [],
+  lineStyles: [],
+  gone: [],
+});
+
+export const EMPTY_WYSIWYG_RANGES: WysiwygRanges = emptyRanges();
 
 /** 1-based lines touched by any selection range (cursor-line reveal input). */
 export function selectionActiveLines(state: EditorState): Set<number> {
@@ -122,6 +146,20 @@ export function selectionActiveLines(state: EditorState): Set<number> {
     for (let l = first; l <= last; l++) out.add(l);
   }
   return out;
+}
+
+/** Whether a range overlaps any of these, which are in order and apart. */
+function overlapCheck(spans: readonly { from: number; to: number }[]): (from: number, to: number) => boolean {
+  return (from, to) => {
+    let low = 0;
+    let high = spans.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (spans[mid]!.to <= from) low = mid + 1;
+      else high = mid;
+    }
+    return low < spans.length && spans[low]!.from < to;
+  };
 }
 
 /** Clipboard text for the current selection: raw markdown source, never the
@@ -136,9 +174,6 @@ export function rawCopyText(state: EditorState): string {
 
 /** Task bullets stay visible; only the `[ ]` marker becomes a widget. */
 const TASK_LINE = /^(\s*(?:[-*+] |\d+[.)] )\[)([^\]])(\])/;
-
-/** `> [!type]` callout opener (case-insensitive, `+`/`-` fold optional). */
-const CALLOUT_OPEN = /^\s*>\s*\[!([A-Za-z0-9_-]+)\]/;
 
 /** Media extensions rendered with an in-editor preview chip (see below). */
 const MEDIA_EXT = /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|mp4|webm|mov|mkv|ogv|m4v|pdf|png|jpe?g|gif|webp|svg|bmp|avif)(?:[?#]|$)/i;
@@ -255,7 +290,7 @@ export function chipLabel(kind: ChipRange["kind"], value: string): string | null
  * never hide source, so they apply on all lines. */
 export function collectWysiwygRanges(state: EditorState, from: number, to: number, opts?: WysiwygCollectOptions): WysiwygRanges {
   if (opts?.livePreview === false) {
-    return { hide: [], lineClasses: [], tasks: [], bullets: [], pipes: [], callouts: [], footnoteRefs: [], embeds: [], chips: [], wikilinks: [], mediaLines: new Set<number>() };
+    return emptyRanges();
   }
   const active = opts?.activeLines;
   const touchesActive = (rfrom: number, rto: number): boolean => {
@@ -277,117 +312,184 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
   const embeds: EmbedRange[] = [];
   const chips: ChipRange[] = [];
   const wikilinks: WikilinkRange[] = [];
+  const tables: TableRange[] = [];
+  const cells: CellRange[] = [];
+  const swaps: SwapRange[] = [];
+  const marks: MarkRange[] = [];
+  const lineStyles: LineStyle[] = [];
+  const goneLines = new Set<number>();
+  const gaps: HiddenRange[] = [];
+  const touched = opts?.focused ? selectionActiveLines(state) : new Set<number>();
+  const carets = opts?.focused ? state.selection.ranges.map((r) => r.head) : [];
+  const ownedHides: HiddenRange[] = [];
   const tree = ensureSyntaxTree(state, to, 200) ?? syntaxTree(state);
-  const lineOf = (pos: number): number => state.doc.lineAt(Math.max(0, Math.min(pos, state.doc.length))).number;
+  const lineOf = lineFinder(state.doc);
   const literal: { from: number; to: number }[] = [];
   const fenced: { from: number; to: number }[] = [];
   const inFenced = (pos: number): boolean => fenced.some((r) => pos >= r.from && pos < r.to);
+  const maths: HiddenRange[] = [];
   const listMarks: { from: number; to: number; text: string }[] = [];
   /** ListMark start → rendered item number (ordered lists). */
   const orderedNumbers = new Map<number, number>();
+  const readTable = (table: SyntaxNode): void => {
+    const head = table.firstChild;
+    const dashes = table.getChild("TableDelimiter");
+    if (!head || !dashes) return;
+    const align = readAlign(state.sliceDoc(dashes.from, dashes.to));
+    let outer = 0;
+    for (let up = table.parent; up; up = up.parent) if (up.name === "ListItem") outer += 1;
+    tables.push({ from: state.doc.lineAt(table.from).from, to: table.to, outer });
+    const { widths, long } = columnWidths(state, table);
+    let stop = -1;
+    for (let node: SyntaxNode | null = head; node && node.from <= to; node = node.nextSibling) {
+      if (node.to < from) continue;
+      const line = state.doc.lineAt(node.from);
+      if (node === dashes || node.name === "TableDelimiter") {
+        lineClasses.push({ line: line.number, cls: "wys-table-delim" });
+        goneLines.add(line.number);
+        const text = state.sliceDoc(node.from, node.to);
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === "|") pipes.push({ from: node.from + i, to: node.from + i + 1 });
+          else hideCandidates.push({ from: node.from + i, to: node.from + i + 1 });
+        }
+        continue;
+      }
+      if (node.name !== "TableHeader" && node.name !== "TableRow") continue;
+      lineClasses.push({ line: line.number, cls: node.name === "TableHeader" ? "wys-table-head" : "wys-table-row" });
+      if (stop < 0) stop = line.from;
+      const indent = /^[ \t]+/.exec(line.text)?.[0].length ?? 0;
+      if (indent > 0) ownedHides.push({ from: line.from, to: line.from + indent });
+      const row = readRow(state.sliceDoc(node.from, line.to), node.from);
+      // A row typed by hand: the caret is past its last divider, so that shows.
+      const written = carets.includes(line.to) ? (row.cells[row.cells.length - 1]?.to ?? node.from) : Infinity;
+      for (const edge of row.edges) {
+        if (edge.from >= written) continue;
+        if (state.sliceDoc(edge.from, edge.to) === "|") pipes.push(edge);
+        else ownedHides.push(edge);
+      }
+      if (row.cells.length === 0) cells.push({ from: line.from, to: line.to, cls: "wys-cell" });
+      row.cells.forEach((cell, i) => {
+        const text = state.sliceDoc(cell.from, cell.to);
+        const side = align[i];
+        const width = widths[i] ?? 0;
+        // A short column never wraps, whatever stands beside it.
+        const style = [...(long ? [`width: ${width}ch`] : []), ...(width <= 12 ? ["white-space: nowrap"] : [])].join("; ");
+        // The box reaches to the next one, so nothing in the row is outside
+        // a cell. Odd and even differ, or two boxes side by side become one.
+        cells.push({
+          from: i === 0 ? line.from : cell.from,
+          to: row.cells[i + 1]?.from ?? line.to,
+          cls: `wys-cell wys-cell-${i % 2 ? "even" : "odd"}${side === "right" || side === "center" ? ` wys-cell-${side}` : ""}`,
+          ...(style ? { style } : {}),
+        });
+        const caret = carets.find((c) => c >= cell.from && c <= cell.to) ?? null;
+        const pads = cellPadding(text, cell, caret);
+        for (const pad of pads) ownedHides.push(pad);
+        // Between the words of two cells there is nowhere for the caret to be.
+        const first = pads.find((p) => p.from === cell.from)?.to ?? cell.from;
+        gaps.push({ from: stop, to: text.trim() === "" ? cell.from + Math.min(1, text.length) : first });
+        stop = text.trim() === "" ? (pads[0]?.from ?? cell.to) : (pads.find((p) => p.to === cell.to && p.from > cell.from)?.from ?? cell.to);
+        for (const m of text.matchAll(/\\\|/g)) ownedHides.push({ from: cell.from + m.index, to: cell.from + m.index + 1 });
+      });
+    }
+    if (stop >= 0) gaps.push({ from: stop, to: Math.min(table.to, state.doc.lineAt(Math.min(table.to, to)).to) });
+  };
+  const layout = pageLayout({
+    state, from, to, touched,
+    sink: {
+      hide: (a, b) => { if (b > a) hideCandidates.push({ from: a, to: b }); },
+      own: (a, b) => { if (b > a) ownedHides.push({ from: a, to: b }); },
+      mark: (a, b, cls, title) => { if (b > a) marks.push({ from: a, to: b, cls, ...(title ? { title } : {}) }); },
+      swap: (a, b, kind, text) => swaps.push({ from: a, to: b, kind, text }),
+      line: (line, cls) => lineClasses.push({ line, cls }),
+      style: (line, style) => lineStyles.push({ line, style }),
+      gone: (line) => goneLines.add(line),
+      literal: (a, b) => maths.push({ from: a, to: b }),
+    },
+  });
+  const collect = (ref: SyntaxNodeRef): void => {
+    if (ref.from >= ref.to) return;
+    // Literal ranges gate regex-based hiding; fenced ranges gate
+    // CodeMark hiding so ``` fences stay visibly editable as code.
+    if (ref.name === "FencedCode") fenced.push({ from: ref.from, to: ref.to });
+    if (LITERAL_NODES.has(ref.name)) literal.push({ from: ref.from, to: ref.to });
+    const headingCls = HEADING_LINE_CLASS[ref.name];
+    if (headingCls) {
+      lineClasses.push({ line: lineOf(ref.from), cls: headingCls });
+      return;
+    }
+    // Ordered lists: number items among direct ListItem siblings so
+    // `1. 1. 1.` sources still render 1. 2. 3. Start parses from the
+    // first marker (`3.` starts at 3); nested lists recurse naturally.
+    if (ref.name === "OrderedList") {
+      const items = ref.node.getChildren("ListItem");
+      const firstMark = items[0]?.getChildren("ListMark")[0];
+      const start = firstMark ? Number(/^\d+/.exec(state.sliceDoc(firstMark.from, firstMark.to))?.[0] ?? 1) : 1;
+      items.forEach((item, i) => {
+        const mark = item.getChildren("ListMark")[0];
+        if (mark) orderedNumbers.set(mark.from, start + i);
+      });
+      return;
+    }
+    // List markers render as bullets/numbers below (task lines hide
+    // theirs — the checkbox is the marker). Collected here, resolved
+    // against task lines in the line pass.
+    if (ref.name === "ListMark") {
+      listMarks.push({ from: ref.from, to: ref.to, text: state.sliceDoc(ref.from, ref.to) });
+      return;
+    }
+    // Tables: each line is a row of a grid and each cell stays text. The
+    // dividers and the line of dashes under the head don't show.
+    if (ref.name === "Table") {
+      readTable(ref.node);
+      return;
+    }
+    if (ref.name === "TableDelimiter") return;
+    if (ref.name === "HorizontalRule") {
+      // The rule line hides its `---`/`***` text; the line class draws
+      // the visible rule, so the user sees a divider, never syntax.
+      lineClasses.push({ line: lineOf(ref.from), cls: "wys-hr" });
+      hideCandidates.push({ from: ref.from, to: ref.to });
+      return;
+    }
+    // Images/media: the markdown line earns a class; the label shows
+    // (bracket marks + URL hide like links) and the picture renders as
+    // an additive block widget beside the line — source never replaced.
+    if (ref.name === "Image") {
+      lineClasses.push({ line: lineOf(ref.from), cls: "wys-media" });
+    }
+    if (!HIDDEN_MARKS.has(ref.name)) return;
+    // Fence backticks/tilde rows are structural code syntax: keep them.
+    if (ref.name === "CodeMark" && inFenced(ref.from)) return;
+    if (ref.name === "LinkMark") {
+      const link = ref.node.parent;
+      // `[12]` and `[x]:` are words in brackets, not links.
+      if (link && (link.name === "LinkReference" || !isRealLink(state, link))) return;
+    }
+    // A bare/GFM-autolinked URL is itself the visible text — hide a URL
+    // only when its link also carries bracket marks to hide.
+    // ("URL" is in HIDDEN_MARKS so this branch is reachable; the guard
+    // below keeps bare URLs visible.)
+    if (ref.name === "URL") {
+      const parent = ref.node.parent;
+      if (!parent || (parent.name !== "Link" && parent.name !== "Image")) return;
+      if (parent.getChildren("LinkMark").length === 0) return;
+    }
+    // An address that is being typed stays in view until the caret leaves it.
+    if (ref.name === "URL" || ref.name === "LinkMark") {
+      const link = ref.node.parent;
+      const open = link?.getChildren("LinkMark").find((m) => state.sliceDoc(m.from, m.to) === "(");
+      if (link && open && state.selection.ranges.some((r) => r.head > open.from && r.head < link.to)) return;
+    }
+    // `# ` and `> ` hide with their trailing space so text starts flush.
+    const trail = (ref.name === "HeaderMark" || ref.name === "QuoteMark") && state.sliceDoc(ref.to, ref.to + 1) === " " ? 1 : 0;
+    hideCandidates.push({ from: ref.from, to: ref.to + trail });
+  };
   tree.iterate({
     from,
     to,
-    enter: (ref) => {
-      if (ref.from >= ref.to) return;
-      // Literal ranges gate regex-based hiding; fenced ranges gate
-      // CodeMark hiding so ``` fences stay visibly editable as code.
-      if (ref.name === "FencedCode") fenced.push({ from: ref.from, to: ref.to });
-      if (LITERAL_NODES.has(ref.name)) literal.push({ from: ref.from, to: ref.to });
-      const headingCls = HEADING_LINE_CLASS[ref.name];
-      if (headingCls) {
-        lineClasses.push({ line: lineOf(ref.from), cls: headingCls });
-        return;
-      }
-      if (ref.name === "Blockquote") {
-        lineClasses.push({ line: lineOf(ref.from), cls: "wys-quote" });
-        return;
-      }
-      // Ordered lists: number items among direct ListItem siblings so
-      // `1. 1. 1.` sources still render 1. 2. 3. Start parses from the
-      // first marker (`3.` starts at 3); nested lists recurse naturally.
-      if (ref.name === "OrderedList") {
-        const items = ref.node.getChildren("ListItem");
-        const firstMark = items[0]?.getChildren("ListMark")[0];
-        const start = firstMark ? Number(/^\d+/.exec(state.sliceDoc(firstMark.from, firstMark.to))?.[0] ?? 1) : 1;
-        items.forEach((item, i) => {
-          const mark = item.getChildren("ListMark")[0];
-          if (mark) orderedNumbers.set(mark.from, start + i);
-        });
-        return;
-      }
-      // List markers render as bullets/numbers below (task lines hide
-      // theirs — the checkbox is the marker). Collected here, resolved
-      // against task lines in the line pass.
-      if (ref.name === "ListMark") {
-        listMarks.push({ from: ref.from, to: ref.to, text: state.sliceDoc(ref.from, ref.to) });
-        return;
-      }
-      // Tables: header/row lines earn structure classes; every `|` pipe
-      // becomes a divider widget and delimiter-row dashes/colons hide,
-      // so the user sees structured cells, never raw table syntax.
-      if (ref.name === "TableHeader") {
-        lineClasses.push({ line: lineOf(ref.from), cls: "wys-table-head" });
-        return;
-      }
-      if (ref.name === "TableRow") {
-        lineClasses.push({ line: lineOf(ref.from), cls: "wys-table-row" });
-        return;
-      }
-      if (ref.name === "TableDelimiter") {
-        const text = state.sliceDoc(ref.from, ref.to);
-        for (let i = 0; i < text.length; i++) {
-          const ch = text[i]!;
-          if (ch === "|") pipes.push({ from: ref.from + i, to: ref.from + i + 1 });
-          else if (ch !== "\n") hideCandidates.push({ from: ref.from + i, to: ref.from + i + 1 });
-        }
-        if (ref.node.parent?.name === "Table") {
-          lineClasses.push({ line: lineOf(ref.from), cls: "wys-table-delim" });
-        }
-        return;
-      }
-      // Fenced blocks: one class for the whole span; fences stay visible.
-      if (ref.name === "FencedCode" || ref.name === "CodeBlock") {
-        const first = lineOf(ref.from);
-        const last = lineOf(Math.max(ref.from, ref.to - 1));
-        for (let n = first; n <= last; n++) lineClasses.push({ line: n, cls: "wys-codeblock" });
-        return;
-      }
-      if (ref.name === "HorizontalRule") {
-        // The rule line hides its `---`/`***` text; the line class draws
-        // the visible rule, so the user sees a divider, never syntax.
-        lineClasses.push({ line: lineOf(ref.from), cls: "wys-hr" });
-        hideCandidates.push({ from: ref.from, to: ref.to });
-        return;
-      }
-      // Images/media: the markdown line earns a class; the label shows
-      // (bracket marks + URL hide like links) and the picture renders as
-      // an additive block widget beside the line — source never replaced.
-      if (ref.name === "Image") {
-        lineClasses.push({ line: lineOf(ref.from), cls: "wys-media" });
-      }
-      if (!HIDDEN_MARKS.has(ref.name)) return;
-      // Fence backticks/tilde rows are structural code syntax: keep them.
-      if (ref.name === "CodeMark" && inFenced(ref.from)) return;
-      // A bare/GFM-autolinked URL is itself the visible text — hide a URL
-      // only when its link also carries bracket marks to hide.
-      // ("URL" is in HIDDEN_MARKS so this branch is reachable; the guard
-      // below keeps bare URLs visible.)
-      if (ref.name === "URL") {
-        const parent = ref.node.parent;
-        if (!parent || (parent.name !== "Link" && parent.name !== "Image")) return;
-        if (parent.getChildren("LinkMark").length === 0) return;
-      }
-      // An address that is being typed stays in view until the caret leaves it.
-      if (ref.name === "URL" || ref.name === "LinkMark") {
-        const link = ref.node.parent;
-        const open = link?.getChildren("LinkMark").find((m) => state.sliceDoc(m.from, m.to) === "(");
-        if (link && open && state.selection.ranges.some((r) => r.head > open.from && r.head < link.to)) return;
-      }
-      // `# ` and `> ` hide with their trailing space so text starts flush.
-      const trail = (ref.name === "HeaderMark" || ref.name === "QuoteMark") && state.sliceDoc(ref.to, ref.to + 1) === " " ? 1 : 0;
-      hideCandidates.push({ from: ref.from, to: ref.to + trail });
-    },
+    enter: (ref) => { collect(ref); return layout.enter(ref); },
+    leave: layout.leave,
   });
   const firstLine = lineOf(from);
   const lastLine = lineOf(Math.max(from, to - 1));
@@ -397,7 +499,7 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
   // (comments below join them). Overlaps resolve in the sweep at the
   // end: CodeMirror forbids overlapping replaces, so every range must
   // be disjoint before it leaves this function.
-  const ownedHides: HiddenRange[] = [];
+  let inNote = false;
   for (let lineNo = firstLine; lineNo <= lastLine; lineNo++) {
     if (lineNo < 1 || lineNo > state.doc.lines) continue;
     const line = state.doc.line(lineNo);
@@ -412,7 +514,7 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
         tasks.push({ markerFrom, markerTo, checked: m[2] !== " ", lineNo });
         taskLines.add(lineNo);
         // The checkbox widget stands alone: its brackets hide.
-        hideCandidates.push({ from: markerFrom - 1, to: markerFrom }, { from: markerTo, to: markerTo + 1 });
+        hideCandidates.push({ from: markerFrom - 1, to: markerFrom }, { from: markerTo, to: markerTo + (line.text[markerTo + 1 - line.from] === " " ? 2 : 1) });
         if (m[2] !== " ") lineClasses.push({ line: lineNo, cls: "wys-task-done" });
         TASK_TOKEN.lastIndex = markerTo + 1 - line.from;
         let tk: RegExpExecArray | null;
@@ -427,15 +529,15 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
     // (the `[`/`]` brackets already hide as link marks).
     const callout = CALLOUT_OPEN.exec(line.text);
     if (callout && line.text.trimStart().startsWith(">") && !lineInCode) {
-      lineClasses.push({ line: lineNo, cls: "wys-callout" });
-      lineClasses.push({ line: lineNo, cls: `wys-callout-${callout[1]!.toLowerCase()}` });
       const chip = CALLOUT_CHIP.exec(line.text);
       if (chip?.index !== undefined) {
         const chipFrom = line.from + chip.index + 1;
         const chipTo = chipFrom + chip[1]!.length + 1;
         callouts.push({ from: chipFrom, to: chipTo, type: chip[1]!.toLowerCase() });
+        hideCandidates.push({ from: chipFrom - 1, to: chipFrom }, { from: chipTo, to: chipTo + 1 + callout[2]!.length });
       }
     }
+    if (inNote && line.text.trim() !== "" && !/^\s/.test(line.text)) inNote = false;
     // Footnote definitions hide their `[^id]:` prefix; the body stays
     // editable text.
     const def = FOOTNOTE_DEF_PREFIX.exec(line.text);
@@ -443,8 +545,17 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
       const preLen = def[1]!.length;
       const prefixFrom = line.from + preLen;
       const prefixTo = prefixFrom + def[0].length - preLen;
-      ownedHides.push({ from: prefixFrom, to: prefixTo });
+      const idTo = prefixFrom + 2 + def[2]!.length;
+      const space = line.text[prefixTo - line.from] === " " ? 1 : 0;
+      if (prefixFrom > line.from) ownedHides.push({ from: line.from, to: prefixFrom });
+      ownedHides.push({ from: prefixFrom, to: prefixFrom + 2 }, { from: idTo, to: prefixTo + space });
+      marks.push({ from: prefixFrom + 2, to: idTo, cls: "wys-footnote-number" });
       lineClasses.push({ line: lineNo, cls: "wys-footnote-def" });
+      inNote = true;
+    } else if (inNote && /^(?: {2,}|\t)\S/.test(line.text) && !lineInCode) {
+      // The next paragraphs of a footnote stand under its first one.
+      ownedHides.push({ from: line.from, to: line.from + /^\s+/.exec(line.text)![0].length });
+      lineClasses.push({ line: lineNo, cls: "wys-footnote-def" }, { line: lineNo, cls: "wys-footnote-more" });
     } else if (!lineInCode) {
       // Footnote references become superscript widgets showing the id.
       FOOTNOTE_REF.lastIndex = 0;
@@ -502,6 +613,35 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
       }
     }
   }
+  layout.finish();
+  for (let lineNo = firstLine; lineNo <= lastLine; lineNo++) {
+    const line = state.doc.line(lineNo);
+    const extras = inlineExtras(line.text);
+    for (const [a, b] of extras.maths) {
+      const span = { from: line.from + a, to: line.from + b };
+      if (literal.some((l) => span.from < l.to && span.to > l.from && l.to - l.from < line.length) || maths.some((m) => span.from >= m.from && span.to <= m.to) || insideCode(tree, span.from + 1)) continue;
+      maths.push({ from: span.from + 1, to: span.to - 1 });
+      marks.push({ ...span, cls: "wys-math" });
+      ownedHides.push({ from: span.from, to: span.from + 1 }, { from: span.to - 1, to: span.to });
+    }
+    for (const [a, b] of extras.highlights) {
+      const span = { from: line.from + a, to: line.from + b };
+      if (insideCode(tree, span.from + 1) || maths.some((m) => span.from < m.to && span.to > m.from)) continue;
+      ownedHides.push({ from: span.from, to: span.from + 2 }, { from: span.to - 2, to: span.to });
+      marks.push({ from: span.from + 2, to: span.to - 2, cls: "wys-mark" });
+    }
+  }
+  // Nothing in a formula is a mark.
+  if (maths.length > 0) {
+    const inMaths = (r: { from: number; to: number }): boolean => maths.some((m) => r.from >= m.from && r.to <= m.to);
+    const keep = <T extends { from: number; to: number; cls?: string }>(list: T[]): void => {
+      for (let i = list.length - 1; i >= 0; i--) if (inMaths(list[i]!) && state.sliceDoc(list[i]!.from, list[i]!.to) !== "$$" && !/^\s+$/.test(state.sliceDoc(list[i]!.from, list[i]!.to))) list.splice(i, 1);
+    };
+    keep(hideCandidates);
+    keep(ownedHides);
+    keep(swaps);
+    for (let i = marks.length - 1; i >= 0; i--) if (marks[i]!.cls !== "wys-math" && inMaths(marks[i]!)) marks.splice(i, 1);
+  }
   // `%%comments%%` hide entirely (complete pairs only — unclosed stays
   // visible while typing). Comment bodies are plain text to the parser,
   // so inner mark-hides resolve against them in the sweep below.
@@ -524,10 +664,12 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
     const ordered = /^\d+[.)]$/.test(mark.text);
     const line = state.doc.line(lineNo);
     const indent = /^\s*/.exec(line.text)?.[0].replace(/\t/g, "    ").length ?? 0;
+    const spaced = state.sliceDoc(mark.to, mark.to + 1) === " " ? 1 : 0;
     bullets.push({
       from: mark.from,
-      to: mark.to,
+      to: mark.to + spaced,
       ordered,
+      ...(mark.text.endsWith(")") ? { after: ")" } : {}),
       number: ordered ? (orderedNumbers.get(mark.from) ?? Number(/^\d+/.exec(mark.text)?.[0] ?? 1)) : 0,
       depth: Math.floor(indent / 2),
     });
@@ -559,30 +701,48 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
     }
     return out;
   };
+  const overOwned = overlapCheck(mergeSpans(ownedHides));
   const blocked = (rfrom: number, rto: number): boolean =>
-    ownedHides.some((o) => rfrom < o.to && rto > o.from) || touchesActive(rfrom, rto);
-  type WidgetKey = { kind: "task" | "fnref" | "callout" | "bullet" | "pipe" | "embed" | "chip"; index: number };
+    overOwned(rfrom, rto) || touchesActive(rfrom, rto);
+  type WidgetKey = { kind: "task" | "fnref" | "callout" | "bullet" | "pipe" | "embed" | "chip" | "swap"; index: number };
   const rankedWidgets: (Ranked & WidgetKey)[] = [
     ...tasks.map((t, index) => ({ from: t.markerFrom, to: t.markerTo, rank: 0, kind: "task" as const, index })),
     ...chips.map((c, index) => ({ from: c.from, to: c.to, rank: 0, kind: "chip" as const, index })),
     ...footnoteRefs.map((f, index) => ({ from: f.from, to: f.to, rank: 1, kind: "fnref" as const, index })),
     ...embeds.map((e, index) => ({ from: e.from, to: e.to, rank: 1, kind: "embed" as const, index })),
+    ...swaps.map((s, index) => ({ from: s.from, to: s.to, rank: 1, kind: "swap" as const, index })),
     ...callouts.map((c, index) => ({ from: c.from, to: c.to, rank: 2, kind: "callout" as const, index })),
     ...bullets.map((b, index) => ({ from: b.from, to: b.to, rank: 3, kind: "bullet" as const, index })),
     ...pipes.map((p, index) => ({ from: p.from, to: p.to, rank: 4, kind: "pipe" as const, index })),
   ].filter((w) => !blocked(w.from, w.to));
   const keptWidgets = sweepSpans(rankedWidgets);
+  const keptKeys = new Set(keptWidgets.map((w) => `${w.kind}${w.index}`));
   const kept = (kind: WidgetKey["kind"], index: number): boolean =>
-    keptWidgets.some((w) => w.kind === kind && w.index === index);
+    keptKeys.has(`${kind}${index}`);
+  const overWidget = overlapCheck(keptWidgets);
   const hide = mergeSpans([
     ...ownedHides.filter((h) => !touchesActive(h.from, h.to)),
     ...hideCandidates.filter(
-      (h) => !touchesActive(h.from, h.to) && !keptWidgets.some((w) => h.from < w.to && h.to > w.from),
+      (h) => !touchesActive(h.from, h.to) && !overWidget(h.from, h.to),
     ),
   ]);
+  const gone: HiddenRange[] = gaps.filter((g) => g.to > g.from && !touchesActive(g.from, g.to));
+  for (const n of goneLines) {
+    // The last line stays, or the caret could be at its end and not be seen.
+    if (touched.has(n) || touchesActive(state.doc.line(n).from, state.doc.line(n).to) || n >= state.doc.lines) continue;
+    const line = state.doc.line(n);
+    gone.push({ from: Math.max(0, line.from - 1), to: line.to + 1 });
+    lineClasses.push({ line: n, cls: "wys-gone" });
+  }
   return {
     hide,
     lineClasses,
+    tables,
+    cells,
+    swaps: swaps.filter((_, i) => kept("swap", i)),
+    marks,
+    lineStyles,
+    gone,
     tasks: tasks.filter((_, i) => kept("task", i)),
     bullets: bullets.filter((_, i) => kept("bullet", i)),
     pipes: pipes.filter((_, i) => kept("pipe", i)),
@@ -593,6 +753,27 @@ export function collectWysiwygRanges(state: EditorState, from: number, to: numbe
     wikilinks: wikilinks.filter((w) => !touchesActive(w.from, w.to)),
     mediaLines,
   };
+}
+
+/** About how wide each column is, from every row. A long table needs it: the
+ * rows out of view aren't drawn, and the columns would change width as they come
+ * and go. It is only a hint, so it is read again when rows come or go and not on
+ * every letter. */
+let lastWidths: { key: string; widths: number[] } | null = null;
+function columnWidths(state: EditorState, table: SyntaxNode): { widths: number[]; long: boolean } {
+  const first = state.doc.lineAt(table.from);
+  const last = state.doc.lineAt(table.to).number;
+  const long = last - first.number >= 30;
+  const key = `${first.number} ${last} ${first.text}`;
+  if (long && lastWidths?.key === key) return { widths: lastWidths.widths, long };
+  const widths: number[] = [];
+  for (let n = first.number; n <= Math.min(last, first.number + 3000); n++) {
+    if (n === first.number + 1) continue;
+    const text = state.doc.line(n).text;
+    readRow(text, 0).cells.forEach((c, i) => { widths[i] = Math.max(widths[i] ?? 3, Math.min(44, text.slice(c.from, c.to).trim().length)); });
+  }
+  if (long) lastWidths = { key, widths };
+  return { widths, long };
 }
 
 /** The pictures and other media files one line shows. */
@@ -686,17 +867,18 @@ class ListMarkerWidget extends WidgetType {
     readonly depth: number,
     /** Source offset of the replaced marker (click-to-edit target). */
     readonly pos: number,
+    readonly after = ".",
   ) {
     super();
   }
   eq(other: ListMarkerWidget): boolean {
-    return other.ordered === this.ordered && other.number === this.number && other.depth === this.depth && other.pos === this.pos;
+    return other.after === this.after && other.ordered === this.ordered && other.number === this.number && other.depth === this.depth && other.pos === this.pos;
   }
   toDOM(view: EditorView): HTMLElement {
     const el = document.createElement("span");
     if (this.ordered) {
       el.className = "wys-olist-num";
-      el.textContent = `${this.number}.`;
+      el.textContent = `${this.number}${this.after}`;
     } else {
       el.className = "wys-bullet";
       el.textContent = BULLETS[this.depth % BULLETS.length]!;
@@ -718,6 +900,31 @@ class PipeWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const el = document.createElement("span");
     el.className = "wys-pipe";
+    clickToEdit(el, view, this.pos);
+    return el;
+  }
+}
+
+/** A web tag, a code for a sign, or the middle of a long address. */
+class SwapWidget extends WidgetType {
+  constructor(readonly kind: SwapRange["kind"], readonly text: string, readonly pos: number) { super(); }
+  eq(other: SwapWidget): boolean { return other.kind === this.kind && other.text === this.text && other.pos === this.pos; }
+  toDOM(view: EditorView): HTMLElement {
+    if (this.kind === "image") return fileLabel("image", this.text);
+    const el = document.createElement("span");
+    if (this.kind === "break") el.append(document.createElement("br"));
+    else if (this.kind === "bullet") { el.className = "wys-bullet"; el.textContent = BULLETS[0]!; }
+    else if (this.kind === "cut") {
+      el.className = "wys-cut";
+      el.textContent = "…";
+      el.title = this.text;
+      el.setAttribute("aria-label", this.text);
+    } else {
+      // The browser knows every named sign; the text never becomes a tag.
+      const read = document.createElement("textarea");
+      read.innerHTML = this.text.replace(/</g, "&lt;");
+      el.textContent = read.value;
+    }
     clickToEdit(el, view, this.pos);
     return el;
   }
@@ -949,10 +1156,23 @@ export type WysiwygOptions = {
   title?: () => string;
 };
 
-export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions): DecorationSet {
-  if (opts?.livePreview === false) return Decoration.none;
+type PageDecorations = {
+  /** Everything inside a line. */
+  text: DecorationSet;
+  /** Table cells, outside every other mark so a cell is one box. */
+  cells: DecorationSet;
+  /** What the caret steps over. */
+  skip: RangeSet<Decoration>;
+  /** The box around each table. */
+  boxes: RangeSet<BlockWrapper>;
+};
+const NO_DECORATIONS: PageDecorations = { text: Decoration.none, cells: Decoration.none, skip: RangeSet.empty, boxes: RangeSet.empty };
+
+export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions): PageDecorations {
+  if (opts?.livePreview === false) return NO_DECORATIONS;
   const state = view.state;
   const ranges = collectWysiwygRanges(state, view.viewport.from, view.viewport.to, {
+    focused: view.hasFocus,
     activeLines: opts?.reveal ? selectionActiveLines(state) : new Set<number>(),
     ...(opts?.linkExists ? { linkExists: opts.linkExists } : {}),
   });
@@ -963,7 +1183,7 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
     ops.push({
       from: b.from,
       to: b.to,
-      value: Decoration.replace({ widget: new ListMarkerWidget(b.ordered, b.number, b.depth, b.from) }),
+      value: Decoration.replace({ widget: new ListMarkerWidget(b.ordered, b.number, b.depth, b.from, b.after) }),
     });
   }
   for (const p of ranges.pipes) {
@@ -1003,10 +1223,24 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
       value: Decoration.replace({ widget: new TaskWidget(t.checked, t.lineNo) }),
     });
   }
-  for (const l of ranges.lineClasses) {
-    if (l.line < 1 || l.line > state.doc.lines) continue;
-    const pos = state.doc.line(l.line).from;
-    ops.push({ from: pos, to: pos, value: Decoration.line({ class: l.cls }) });
+  for (const w of ranges.swaps) {
+    ops.push({ from: w.from, to: w.to, value: Decoration.replace({ widget: new SwapWidget(w.kind, w.text, w.from) }) });
+  }
+  for (const m of ranges.marks) {
+    ops.push({ from: m.from, to: m.to, value: Decoration.mark({ class: m.cls, ...(m.title ? { attributes: { title: m.title } } : {}) }) });
+  }
+  const perLine = new Map<number, { cls: Set<string>; style: string[] }>();
+  const lineInfo = (line: number): { cls: Set<string>; style: string[] } => {
+    let info = perLine.get(line);
+    if (!info) perLine.set(line, info = { cls: new Set(), style: [] });
+    return info;
+  };
+  for (const l of ranges.lineClasses) lineInfo(l.line).cls.add(l.cls);
+  for (const l of ranges.lineStyles) lineInfo(l.line).style.push(l.style);
+  for (const [line, info] of perLine) {
+    if (line < 1 || line > state.doc.lines) continue;
+    const pos = state.doc.line(line).from;
+    ops.push({ from: pos, to: pos, value: Decoration.line({ class: [...info.cls].join(" "), ...(info.style.length ? { attributes: { style: info.style.join("; ") } } : {}) }) });
   }
   // NOTE: media previews (block widgets) intentionally live OUTSIDE this
   // ViewPlugin. CodeMirror forbids block decorations via plugin-provided
@@ -1015,10 +1249,16 @@ export function buildWysiwygDecorations(view: EditorView, opts?: WysiwygOptions)
   // PaneView crash on any note with an image/media line). They are
   // provided via a StateField below (`mediaPreviewField`), whose RangeSet
   // value counts as static and may carry block widgets.
-  ops.sort((a, b) => a.from - b.from || a.to - b.to);
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const op of ops) builder.add(op.from, op.to, op.value);
-  return builder.finish();
+  const text = Decoration.set(ops.map((op) => op.value.range(op.from, op.to)), true);
+  return {
+    text,
+    cells: Decoration.set(ranges.cells.filter((c) => c.to > c.from).map((c) => Decoration.mark({ class: c.cls, ...(c.style ? { attributes: { style: c.style } } : {}) }).range(c.from, c.to)), true),
+    skip: Decoration.set([
+      ...ops.filter((op) => op.to > op.from && op.value.spec.class === undefined).map((op) => hideDeco.range(op.from, op.to)),
+      ...ranges.gone.map((g) => hideDeco.range(g.from, g.to)),
+    ], true),
+    boxes: BlockWrapper.set(ranges.tables.map((t) => BlockWrapper.create({ tagName: "div", attributes: { class: "wys-table", ...(t.outer ? { style: `--outer: ${t.outer}` } : {}) } }).range(t.from, t.to)), true),
+  };
 }
 
 /** Live-Markdown WYSIWYG extension: hidden marks + task widgets.
@@ -1187,13 +1427,29 @@ function emptyLineHint(): Extension {
   );
 }
 
+/** Ctrl+click on `[12]` or a footnote number goes to where it is explained. */
+function sourceJump(): Extension {
+  return EditorView.domEventHandlers({
+    mousedown(e, view) {
+      if (e.button !== 0 || (!e.metaKey && !e.ctrlKey)) return false;
+      const on = e.target instanceof Element ? e.target.closest(".wys-cite, .wys-fnref") : null;
+      const at = on ? sourceAt(view.state, view.posAtDOM(on)) : null;
+      if (at === null) return false;
+      e.preventDefault();
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+      view.focus();
+      return true;
+    },
+  });
+}
+
 export function wysiwyg(opts?: WysiwygOptions): Extension {
   const enabled = opts?.livePreview !== false;
   const plugin = ViewPlugin.fromClass(
     class {
-      decorations: DecorationSet;
+      page: PageDecorations;
       constructor(view: EditorView) {
-        this.decorations = enabled ? buildWysiwygDecorations(view, opts) : Decoration.none;
+        this.page = enabled ? buildWysiwygDecorations(view, opts) : NO_DECORATIONS;
       }
       update(update: ViewUpdate): void {
         if (!enabled) return;
@@ -1205,17 +1461,22 @@ export function wysiwyg(opts?: WysiwygOptions): Extension {
           update.docChanged ||
           update.viewportChanged ||
           update.selectionSet ||
+          update.focusChanged ||
           syntaxTree(update.state) !== syntaxTree(update.startState)
         ) {
-          this.decorations = buildWysiwygDecorations(update.view, opts);
+          this.page = buildWysiwygDecorations(update.view, opts);
         }
       }
     },
     {
-      decorations: (v) => v.decorations,
-      // The caret skips hidden marks and widgets instead of landing inside them.
-      provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none),
+      decorations: (v) => v.page.text,
+      provide: (p) => [
+        // The caret skips hidden marks and widgets instead of landing inside them.
+        EditorView.atomicRanges.of((view) => view.plugin(p)?.page.skip ?? RangeSet.empty),
+        EditorView.outerDecorations.of((view) => view.plugin(p)?.page.cells ?? Decoration.none),
+        EditorView.blockWrappers.of((view) => view.plugin(p)?.page.boxes ?? RangeSet.empty),
+      ],
     },
   );
-  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled, opts?.pictures), rawClipboardHandlers(), ...(enabled ? [emptyLineHint()] : [])];
+  return [plugin, hiddenBlocksField(enabled, opts?.title), mediaPreviewField(enabled, opts?.pictures), rawClipboardHandlers(), ...(enabled ? [emptyLineHint(), tableEditing(), sourceJump()] : [])];
 }
