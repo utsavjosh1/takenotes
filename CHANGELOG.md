@@ -4,6 +4,10 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Fixed
+
+- For developers: `npm run dev` and `npm run version:set` start on Windows.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added
