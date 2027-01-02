@@ -97,13 +97,21 @@ function clean(element: Element): void {
 
 /** A drawing gets smaller to fit, but not so small that it can't be read. */
 const SMALLEST = 0.65;
-/** How wide a plan over time is drawn: about as wide as the page. */
+/** About as wide as the page. */
 const COLUMN = 700;
+/** Asked to fit in this, a long row of steps goes down the page instead. */
+export const NARROW = 600;
+
+/** Whole dates run into each other under a plan, so it says the day, or the
+ * month when it goes over more than one year. A plan may set its own. */
+export const planDates = (source: string): string => (new Set(source.match(/\b(?:19|20)\d\d(?=-)/g)).size > 1 ? "%b %Y" : "%d %b");
 
 async function draw(source: string, into: HTMLElement): Promise<void> {
-  const { svg, width, diagramType } = await mermaid!.render(`wys-diagram-${++count}`, source, {
-    config: { theme: "base", gantt: { useWidth: COLUMN }, themeVariables: diagramColours(readLook()), fontFamily: getComputedStyle(document.body).fontFamily },
-  });
+  const config = { theme: "base" as const, themeVariables: diagramColours(readLook()), fontFamily: getComputedStyle(document.body).fontFamily, gantt: { useWidth: COLUMN, axisFormat: planDates(source) } };
+  const id = `wys-diagram-${++count}`;
+  let drawn = await mermaid!.render(id, source, { config });
+  if (drawn.width * SMALLEST > COLUMN) drawn = await mermaid!.render(id, source, { config, availableWidth: NARROW });
+  const { svg, width, diagramType } = drawn;
   const drawing = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
   if (drawing.localName !== "svg") throw new Error("The drawing could not be read.");
   clean(drawing);

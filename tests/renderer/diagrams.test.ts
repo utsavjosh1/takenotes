@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import mermaid from "mermaid";
-import { attributeStays, diagramColours, diagramDrawer, shapeRule, type Look } from "../../apps/desktop/src/renderer/editor/diagrams";
+import { attributeStays, diagramColours, diagramDrawer, NARROW, planDates, shapeRule, type Look } from "../../apps/desktop/src/renderer/editor/diagrams";
 import { findDrawnBlocks } from "../../apps/desktop/src/renderer/editor/drawn-blocks";
 import { noteLanguage } from "../../apps/desktop/src/renderer/editor/maths";
 import { colors, contrastRatio, publicColors } from "../../packages/ui/src/theme";
@@ -34,6 +34,15 @@ describe("diagrams in a note", () => {
     const c = diagramColours(lookOf(theme)) as Record<string, string>;
     expect(c.darkMode).toBe(theme === "dark");
     for (const [words, under] of [["nodeTextColor", "mainBkg"], ["textColor", "background"], ["noteTextColor", "noteBkgColor"], ["critTextColor", "critBkgColor"], ["pieSectionTextColor", "pie1"], ["pieSectionTextColor", "pie3"], ["cScaleLabel0", "cScale0"], ["cScaleLabel3", "cScale3"]] as const) expect(contrastRatio(c[words]!, c[under]!), `${words} on ${under}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it("turns a long row of steps, so that all of it is in view", async () => {
+    const row = `graph LR\n${Array.from({ length: 9 }, (_, i) => `  N${i}[Step number ${i}] --> N${i + 1}[Step number ${i + 1}]`).join("\n")}`;
+    expect((await mermaid.render("c", row)).width).toBeGreaterThan(1500);
+    expect((await mermaid.render("c", row, { availableWidth: NARROW })).width).toBeLessThan(NARROW);
+  });
+  it("writes dates under a plan that fit", () => {
+    expect(planDates("gantt\n a: 2026-01-01, 3d\n b: 2026-02-01, 3d")).toBe("%d %b");
+    expect(planDates("gantt\n a: 2026-01-01, 2027-02-01")).toBe("%b %Y");
   });
   it("draws with them, and names the line of a mistake", async () => {
     const config = { theme: "base" as const, themeVariables: diagramColours(lookOf("light")) };
