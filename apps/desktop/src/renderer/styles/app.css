@@ -318,6 +318,12 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .cm-line.wys-codeblock .tok-code { padding: 0; font-size: inherit; background: none; border-radius: 0; }
 .cm-line.wys-codeblock .tok-quote, .cm-line.wys-codeblock .tok-meta { color: inherit; opacity: 1; }
+/* Colours of code (code-colours.ts). */
+.wys-codeblock .tok-key { color: var(--accent); }
+.wys-codeblock .tok-str { color: var(--ok); }
+.wys-codeblock .tok-val { color: var(--warn); }
+.wys-codeblock .tok-note { color: var(--muted); }
+.wys-codeblock .tok-del { color: var(--bad); }
 .cm-line.wys-code-first { padding-top: 10px; border-start-start-radius: var(--r-in); border-start-end-radius: var(--r-in); }
 .cm-line.wys-code-last { padding-bottom: 10px; border-end-start-radius: var(--r-in); border-end-end-radius: var(--r-in); }
 .cm-line.wys-code-fence { font-size: 12px; line-height: 1.5; color: var(--muted); }
