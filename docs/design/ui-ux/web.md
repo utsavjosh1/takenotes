@@ -4,7 +4,7 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 ## 1. Existing website: preserve its strengths
 
-Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/NotebookPreview.tsx`](../../../apps/web/src/components/NotebookPreview.tsx).
+Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
 The visual baseline already provides:
 
@@ -61,38 +61,13 @@ Existing breakpoints are **1020px** and **760px**; retain them unless content te
 - A breakpoint change cannot leave hidden links in the tab order.
 - Keep download/build destination labels consistent with actual availability. Do not show an App Store/Play Store button without a real release.
 
-## 4. NotebookPreview: a demonstration with honest boundaries
+## 4. AppPreview: the real app, in pictures
 
-The current sample uses React state and a textarea; refreshing discards edits. Keep it independent of real files, credentials, and server workspaces.
-
-### Wide preview
-
-- Titlebar: brand, **Interactive concept** label; any simulated caption controls remain decorative and noninteractive.
-- Sidebar: sample workspace, sample-note search, note list.
-- Content: note identity, Write/Read toggle, theme/reset actions, reading or text-editing surface.
-- Footer: sample-only persistence state, word count, Markdown label.
-- The global caption states: **Interactive design preview, not the desktop app. Edits stay in this tab and disappear on refresh.**
-
-### Narrow preview (`≤760px`)
-
-Target adjustment from current stacking behavior:
-
-1. Replace the full-height sidebar with a labeled **Choose sample note** selector and a compact **Search samples** disclosure.
-2. Keep note picker and mode controls usable without scrolling through the entire sample list first.
-3. Search/picker controls must not duplicate the same expanded note list in two places. Provide access to the filtered list inside the disclosure.
-4. Theme and reset have 48px touch hit areas and accessible names; toolbar wraps before labels truncate.
-5. Reading body uses 16px default text, 20px gutters; sample textarea uses at least 16px on touch browsers and a bounded initial height with usable scrolling.
-6. Keep “Nothing is saved” visible even when secondary word count is omitted.
-
-### Demo interactions
-
-- Editing: status changes to **Demo edit only · refresh clears changes**; never “Saved.”
-- Write/Read toggling retains sample edits and active selection; theme toggling does not reset notes.
-- Reset with changed sample text asks **Reset sample notes? Your demo edits will be cleared.** Keep a cancel path; default focus is safe.
-- Search has a dedicated no-results state; active note can remain visible when absent from filtered results.
-- The reading view renders text safely; current small renderer is not a production Markdown parser and must not be advertised as one.
-- Decorative folders and faux window controls must not look like functional commands. Remove them or clearly keep them outside the interactive/accessibility surface.
-- Mark preview heading hierarchy meaningfully without introducing a second page H1.
+- Show screenshots of the real app with made-up notes, never a drawn imitation of it.
+- One picture at a time, chosen with the shared `Segment` switch: Write, Today, Calendar.
+- Pictures follow the site's theme. At 760px and narrower, use the narrow-window version so its text stays readable.
+- Every picture has a text description and a one-line caption. Keep anything else out of this section.
+- How to retake them: `apps/web/ASSETS.md`.
 
 ## 5. Website visual/accessibility hardening
 

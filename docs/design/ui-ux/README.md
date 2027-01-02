@@ -2,7 +2,7 @@
 
 **Status: proposed implementation specification.** This guide describes the target experience; it is not a claim that the interfaces or capabilities below already ship.
 
-**Visual reference:** [`apps/web/src/App.css`](../../../apps/web/src/App.css) and [`NotebookPreview.tsx`](../../../apps/web/src/components/NotebookPreview.tsx). **Scope:** desktop notebook, future mobile notebook, current public website, and a separately gated browser notebook.
+**Visual reference:** [`apps/web/src/App.css`](../../../apps/web/src/App.css) and [`AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx). **Scope:** desktop notebook, future mobile notebook, current public website, and a separately gated browser notebook.
 
 ## Read in this order
 

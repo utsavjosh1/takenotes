@@ -1,7 +1,7 @@
 import { IconButton } from "@takenotes/ui/dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./components/Icon";
-import { NotebookPreview } from "./components/NotebookPreview";
+import { AppPreview } from "./components/AppPreview";
 import { Blog, BlogArticle, BlogNotFound } from "./components/Blog";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { findPost } from "./blog-content";
@@ -32,18 +32,11 @@ function Header({ blogActive }: { blogActive: boolean }) {
 
 function Hero() {
   return <section className="hero container" aria-labelledby="hero-title">
-    <div className="hero-paper hero-paper-left" aria-hidden="true"><Icon name="file" size={18} /><span>an-idea.md</span><i /><i /><i /><span className="paper-highlight">what if…</span></div>
-    <div className="hero-doodle" aria-hidden="true"><svg viewBox="0 0 100 110" fill="none"><path d="m49 8 3 31 27-23-17 30 31 3-32 9 25 23-31-13 1 32-11-30-24 23 13-30-29-2 31-11-22-21 28 11Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg><span>room for the<br />unfinished ideas</span></div>
     <a href="#roadmap" className="release-badge"><span className="status-dot" /><span>A little notebook. A fresh start.</span><span className="badge-version">v{site.version}</span><Icon name="chevron" size={13} /></a>
     <h1 id="hero-title">Less noise.<br />More room to <em>think.</em></h1>
     <p className="hero-description">A quiet home for your notes, ideas, and everything in between.<br className="desktop-break" /> Plain Markdown. Local files. Completely yours.</p>
     <div className="hero-actions"><a className="tn-button tn-button--primary tn-button--lg" href="#download"><Icon name="windows" size={17} /> Explore early builds <Icon name="arrow" size={17} /></a><a className="tn-button tn-button--ghost tn-button--lg" href="#preview">Take a look inside <Icon name="down" size={16} /></a></div>
-    <p className="hero-footnote">Open source &nbsp;·&nbsp; Windows-first &nbsp;·&nbsp; Made for your own files</p>
-    <div id="preview" className="preview-stage">
-      <div className="preview-topline"><span><span className="status-dot" /> A small glimpse of a calmer workspace</span><span>Try a note. Make it your own. <Icon name="down" size={14} /></span></div>
-      <NotebookPreview />
-      <div className="preview-caption"><Icon name="lock" size={13} /><span>Interactive design preview, not the desktop app. Sample edits stay in this tab and disappear on refresh.</span></div>
-    </div>
+    <div id="preview" className="preview-stage"><AppPreview /></div>
   </section>;
 }
 
@@ -71,7 +64,7 @@ function Workflow() {
 }
 
 function Roadmap() {
-  return <section id="roadmap" className="roadmap container section-space" aria-labelledby="roadmap-title"><div className="roadmap-heading"><div><span className="eyebrow">A NOTE ON WHERE WE ARE</span><h2 id="roadmap-title">Small beginnings.<br /><em>Thoughtful</em> next steps.</h2></div><p>We're building the foundation first.<br />Here's what's taking shape, and what's still on the page.</p></div><div className="roadmap-grid"><article className="roadmap-card"><span className="roadmap-status"><span className="status-dot" /> THE FOUNDATION</span><h3>Words first. Files always.</h3><p>Markdown editing, workspace search, tabs, conflict checks, and draft recovery form the desktop foundation.</p><span className="roadmap-note">Early development · v{site.version}</span></article><article className="roadmap-card"><span className="roadmap-status status-purple"><span className="status-dot" /> IN PROGRESS</span><h3>Across the Windows–WSL line.</h3><p>A first-class Linux host runtime and authenticated transport. Real Windows 11 + WSL2 validation is still needed.</p><span className="roadmap-note">Being built and validated</span></article><article className="roadmap-card"><span className="roadmap-status status-neutral"><span className="status-dot" /> ON THE HORIZON</span><h3>A little more perspective.</h3><p>Daily Notes, Today, richer tasks, event calendars, and Collections. Useful structure, without giving up plain files.</p><span className="roadmap-note">Planned · not available yet</span></article></div><a className="text-link roadmap-link" href={site.repository}>Follow along on GitHub <Icon name="arrowUp" size={15} /></a></section>;
+  return <section id="roadmap" className="roadmap container section-space" aria-labelledby="roadmap-title"><div className="roadmap-heading"><div><span className="eyebrow">A NOTE ON WHERE WE ARE</span><h2 id="roadmap-title">Small beginnings.<br /><em>Thoughtful</em> next steps.</h2></div><p>We're building the foundation first.<br />Here's what works today, and what still needs proof.</p></div><div className="roadmap-grid"><article className="roadmap-card"><span className="roadmap-status"><span className="status-dot" /> THE FOUNDATION</span><h3>Words first. Files always.</h3><p>Markdown editing, workspace search, tabs, conflict checks, and draft recovery form the desktop foundation.</p><span className="roadmap-note">Early development · v{site.version}</span></article><article className="roadmap-card"><span className="roadmap-status"><span className="status-dot" /> NEW IN THE APP</span><h3>A little more perspective.</h3><p>Today, tasks, a calendar, daily notes, and Collections. All of it is read from your notes and written back to them.</p><span className="roadmap-note">Early development · v{site.version}</span></article><article className="roadmap-card"><span className="roadmap-status status-purple"><span className="status-dot" /> IN PROGRESS</span><h3>Across the Windows–WSL line.</h3><p>A first-class Linux host runtime and authenticated transport. Real Windows 11 + WSL2 validation is still needed.</p><span className="roadmap-note">Being built and validated</span></article></div><a className="text-link roadmap-link" href={site.repository}>Follow along on GitHub <Icon name="arrowUp" size={15} /></a></section>;
 }
 
 function FAQ() {

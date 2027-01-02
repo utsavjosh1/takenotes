@@ -4,6 +4,15 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Changed
+
+- The website shows real pictures of the app (Write, Today, Calendar) in light
+  and dark, in place of the drawn sample notebook.
+
+### Fixed
+
+- The website's menu and light/dark button were missing on phones.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added

@@ -67,8 +67,10 @@ describe("web uses the product design", () => {
     expect(read("App.css")).toMatch(/font-family:\s*var\(--font\)/);
   });
 
-  it("scopes the notebook preview with data-theme so product tokens apply", () => {
-    expect(read("components/NotebookPreview.tsx")).toContain('data-theme={dark ? "dark" : "light"}');
+  it("shows the app in pictures, with the shared view switch", () => {
+    const preview = read("components/AppPreview.tsx");
+    expect(preview).toContain("<Segment");
+    expect(preview).toContain("useSiteTheme()");
   });
 
   it("loads product tokens, component styles, then the brand layer", () => {

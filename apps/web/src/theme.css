@@ -1,4 +1,4 @@
-/* Semantic website palette. The notebook concept can override it locally. */
+/* Semantic website palette. */
 
 
 html { background: var(--app); scroll-padding-top: 120px; }
@@ -9,12 +9,12 @@ body { transition: background-color 240ms ease, color 240ms ease; }
 ::selection { background: var(--brand-amber); color: var(--brand-ink); }
 :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 :where(section[id], h2[id]) { scroll-margin-top: 120px; }
-main:focus, #top:focus { outline: none; }
+main:focus, #top:focus, #preview:focus, section[id]:focus { outline: none; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { color: inherit; }
 
 /* Fallback animation where the View Transition API is unavailable. */
-:where(.header-inner, .mobile-nav, .feature-card, .roadmap-card, .faq-list details, .workflow-section, .workflow-steps li, .principles-strip, .post-card, .journal-note, .blog-filters button, .notebook, .notebook-sidebar, .notebook-content, .notebook-titlebar, .note-page) {
+:where(.header-inner, .mobile-nav, .feature-card, .roadmap-card, .faq-list details, .workflow-section, .workflow-steps li, .principles-strip, .post-card, .journal-note, .blog-filters button) {
   transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease;
 }
 
@@ -45,12 +45,10 @@ html.theme-revealing *, html.theme-revealing *::before, html.theme-revealing *::
 }
 
 /* Replace fixed light surfaces without turning dark showcase cards light. */
-.github-link, .menu-toggle, .release-badge, .hero-paper,
-.mini-search, .mini-search kbd, .keyboard-art kbd, .decor-folder, .decor-file { background: var(--brand-solid); }
+.github-link, .menu-toggle, .release-badge, .mini-search, .mini-search kbd, .keyboard-art kbd, .decor-folder, .decor-file { background: var(--brand-solid); }
 .github-link, .menu-toggle { color: var(--text); }
-.badge-version, .workspace-avatar { color: var(--btn-text); }
-.hero-paper i { background: var(--brand-art-rule); }
-.paper-highlight, .ownership-stamp { color: var(--brand-ink); }
+.badge-version { color: var(--btn-text); }
+.ownership-stamp { color: var(--brand-ink); }
 .file-art-back { background: var(--brand-art-backing); }
 .file-art-paper { background: var(--brand-art-paper); }
 .file-art-paper div span { background: var(--brand-art-label); }
@@ -59,24 +57,9 @@ html.theme-revealing *, html.theme-revealing *::before, html.theme-revealing *::
 .recovery-art { border-color: var(--brand-mint-line); }
 .recovery-check { background: var(--brand-solid); }
 .workflow-section { background: var(--brand-workflow-fill); border-color: var(--brand-workflow-line); }
-.status-neutral { background: var(--brand-neutral-fill); color: var(--brand-neutral-ink); }
 .desktop-nav a[aria-current="page"], .mobile-nav a[aria-current="page"] { color: var(--accent); background: var(--selected); }
 .skip-link { color: var(--btn-text); }
 
-/* The concept follows the site until its own preview toggle is used; the
- * element carries data-theme, so product tokens resolve for it alone. */
-.notebook { color: var(--text); }
-.notebook-dark { border-color: var(--line); }
-.notebook-dark .demo-note:hover, .notebook-dark .demo-no-results,
-.notebook-dark .mobile-note-picker select { background: var(--brand-solid); color: var(--text); border-color: var(--line); }
-.notebook-dark .view-toggle, .notebook-dark .sidebar-folder span { background: var(--hover); }
-.notebook-dark .view-toggle button { color: var(--text2); }
-.notebook-dark .view-toggle button[aria-pressed="true"] { background: var(--text); color: var(--btn-text); }
-.notebook-dark .workspace-avatar { background: var(--text); color: var(--editor); }
-.notebook-dark .titlebar-divider { background: var(--line); }
-.notebook-dark .note-category span:last-child { color: var(--muted); }
-.demo-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.demo-search input:focus-visible { outline: none; }
 
 @media (max-width: 1100px) {
   .desktop-nav { display: none; }
@@ -87,20 +70,16 @@ html.theme-revealing *, html.theme-revealing *::before, html.theme-revealing *::
   .mobile-nav a:hover { background: var(--side); }
 }
 @media (max-width: 760px), (pointer: coarse) {
-  .theme-toggle, .menu-toggle, .note-tools .tn-icon-button { min-width: 48px; min-height: 48px; }
+  .theme-toggle, .menu-toggle { min-width: 48px; min-height: 48px; }
+  .app-preview .ui-segment { block-size: auto; }
+  .app-preview .ui-segment button { min-height: 44px; padding-inline: 16px; }
   .header-inner { gap: 8px; }
   .header-actions { gap: 6px; }
-  .view-toggle button { min-height: 44px; }
 }
 @media (max-width: 480px) {
   .site-header { padding-inline: 0; }
   .header-inner { width: calc(100% - 24px); padding-inline-start: 12px; }
-  .header-actions > .tn-button { display: none; }
-  .notebook-titlebar { flex-wrap: wrap; }
-  .notebook-window-controls { display: none; }
-  .note-toolbar { flex-wrap: wrap; }
-  .mobile-note-picker { min-width: 100%; }
-  .note-tools { margin-inline: auto; }
+  .header-actions > .tn-button--primary { display: none; }
   .release-badge { flex-wrap: wrap; justify-content: center; }
   .workflow-decoration { display: none; }
   .workflow-inner > * { min-width: 0; }
