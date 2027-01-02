@@ -1,0 +1,274 @@
+{
+ "suite": "workspace",
+ "machine": {
+  "when": "2027-01-02T11:56:56.349Z",
+  "system": "Windows Server 2025 Datacenter 10.0.26100",
+  "processor": "AMD EPYC 7763 64-Core Processor                ",
+  "cores": 4,
+  "memoryGB": 16,
+  "node": "v24.19.0",
+  "exeSha256": "e888596d2424d389cd146a312579911adadd8b30aadada6ea96e869f01dcc6e6"
+ },
+ "result": {
+  "notes": 1000,
+  "startScreen": {
+   "total": {
+    "processes": 4,
+    "workingSetMB": 328.6,
+    "privateMB": 150.9,
+    "peakWorkingSetMB": 337.1
+   },
+   "byType": {
+    "main": {
+     "processes": 1,
+     "workingSetMB": 114.5,
+     "privateMB": 79.4
+    },
+    "gpu": {
+     "processes": 1,
+     "workingSetMB": 63.7,
+     "privateMB": 17.8
+    },
+    "utility": {
+     "processes": 1,
+     "workingSetMB": 43.1,
+     "privateMB": 11
+    },
+    "renderer": {
+     "processes": 1,
+     "workingSetMB": 107.4,
+     "privateMB": 42.7
+    }
+   }
+  },
+  "filesListedMs": 95.3,
+  "allNotesReadMs": 1930,
+  "loadUse": {
+   "wallMs": 1930,
+   "cpuMs": 2672,
+   "cpuPercent": 138.4,
+   "cpuMsByType": {
+    "main": 2141,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 531
+   },
+   "readMB": 2.69,
+   "readOps": 3229,
+   "writeMB": 0.56
+  },
+  "loadFreezesMs": [
+   69,
+   131
+  ],
+  "loaded": {
+   "memory": {
+    "total": {
+     "processes": 4,
+     "workingSetMB": 385.8,
+     "privateMB": 196.3,
+     "peakWorkingSetMB": 386.7,
+     "privateWorkingSetMB": 133.2
+    },
+    "byType": {
+     "main": {
+      "processes": 1,
+      "workingSetMB": 130.1,
+      "privateMB": 91,
+      "privateWorkingSetMB": 49.6
+     },
+     "gpu": {
+      "processes": 1,
+      "workingSetMB": 66,
+      "privateMB": 17.9,
+      "privateWorkingSetMB": 11.8
+     },
+     "utility": {
+      "processes": 1,
+      "workingSetMB": 43.3,
+      "privateMB": 11.6,
+      "privateWorkingSetMB": 7.1
+     },
+     "renderer": {
+      "processes": 1,
+      "workingSetMB": 146.4,
+      "privateMB": 75.8,
+      "privateWorkingSetMB": 64.7
+     }
+    }
+   },
+   "jsHeapMB": 10.4
+  },
+  "idleNothingOpenUse": {
+   "wallMs": 20003,
+   "cpuMs": 1328,
+   "cpuPercent": 6.6,
+   "cpuMsByType": {
+    "main": 1328,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 0
+   },
+   "readMB": 0,
+   "readOps": 0,
+   "writeMB": 0
+  },
+  "openNote": {
+   "n": 10,
+   "min": 38.9,
+   "median": 40.7,
+   "p95": 95.3,
+   "max": 95.3
+  },
+  "switchOpenNote": {
+   "n": 10,
+   "min": 33.5,
+   "median": 35.5,
+   "p95": 37.7,
+   "max": 37.7
+  },
+  "search": [
+   {
+    "query": "zebrafinch",
+    "ms": 211.2,
+    "answer": "10 matches in 10 notes, best first",
+    "cpuMs": 31,
+    "freezesMs": []
+   },
+   {
+    "query": "garden",
+    "ms": 206.3,
+    "answer": "3,844 matches in 999 notes, best first",
+    "cpuMs": 63,
+    "freezesMs": []
+   },
+   {
+    "query": "tag:tag-3",
+    "ms": 202.2,
+    "answer": "50 matches in 50 notes, best first",
+    "cpuMs": 31,
+    "freezesMs": []
+   },
+   {
+    "query": "task:open",
+    "ms": 220.4,
+    "answer": "1,998 matches in 999 notes, best first",
+    "cpuMs": 94,
+    "freezesMs": []
+   }
+  ],
+  "idleNoteOpenUse": {
+   "wallMs": 20002,
+   "cpuMs": 1359,
+   "cpuPercent": 6.8,
+   "cpuMsByType": {
+    "main": 1234,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 125
+   },
+   "readMB": 0,
+   "readOps": 5,
+   "writeMB": 0
+  },
+  "typing": {
+   "n": 31,
+   "min": 11.2,
+   "median": 12.9,
+   "p95": 16.3,
+   "max": 23.9
+  },
+  "typingUse": {
+   "wallMs": 2750,
+   "cpuMs": 859,
+   "cpuPercent": 31.3,
+   "cpuMsByType": {
+    "main": 250,
+    "gpu": 94,
+    "utility": 0,
+    "renderer": 516
+   },
+   "readMB": 0.82,
+   "readOps": 876,
+   "writeMB": 0.82
+  },
+  "oneLetterSaveUse": {
+   "wallMs": 20022,
+   "cpuMs": 3578,
+   "cpuPercent": 17.9,
+   "cpuMsByType": {
+    "main": 3125,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 453
+   },
+   "readMB": 3.45,
+   "readOps": 3552,
+   "writeMB": 1.31
+  },
+  "oneLetterSaveFreezesMs": [
+   54
+  ],
+  "saveToDisk": {
+   "n": 5,
+   "min": 25,
+   "median": 31,
+   "p95": 38,
+   "max": 38
+  },
+  "createNote": {
+   "n": 3,
+   "min": 96,
+   "median": 114,
+   "p95": 180,
+   "max": 180,
+   "filesMade": 3
+  },
+  "deleteNote": {
+   "n": 3,
+   "min": 26,
+   "median": 27,
+   "p95": 117,
+   "max": 117,
+   "asked": 3
+  },
+  "end": {
+   "memory": {
+    "total": {
+     "processes": 4,
+     "workingSetMB": 538.1,
+     "privateMB": 379.9,
+     "peakWorkingSetMB": 586.6,
+     "privateWorkingSetMB": 316.6
+    },
+    "byType": {
+     "main": {
+      "processes": 1,
+      "workingSetMB": 165.4,
+      "privateMB": 116.9,
+      "privateWorkingSetMB": 75.1
+     },
+     "gpu": {
+      "processes": 1,
+      "workingSetMB": 52.6,
+      "privateMB": 18,
+      "privateWorkingSetMB": 11.9
+     },
+     "utility": {
+      "processes": 1,
+      "workingSetMB": 27.8,
+      "privateMB": 11.4,
+      "privateWorkingSetMB": 6.9
+     },
+     "renderer": {
+      "processes": 1,
+      "workingSetMB": 292.4,
+      "privateMB": 233.7,
+      "privateWorkingSetMB": 222.6
+     }
+    }
+   },
+   "jsHeapMB": 27.3
+  }
+ }
+}

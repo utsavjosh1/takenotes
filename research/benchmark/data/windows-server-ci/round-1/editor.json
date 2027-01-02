@@ -1,0 +1,462 @@
+{
+ "suite": "editor",
+ "machine": {
+  "when": "2027-01-02T11:50:25.716Z",
+  "system": "Windows Server 2025 Datacenter 10.0.26100",
+  "processor": "AMD EPYC 7763 64-Core Processor                ",
+  "cores": 4,
+  "memoryGB": 16,
+  "node": "v24.19.0",
+  "exeSha256": "e888596d2424d389cd146a312579911adadd8b30aadada6ea96e869f01dcc6e6"
+ },
+ "results": [
+  {
+   "name": "100KB",
+   "bytes": 100000,
+   "before": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 152,
+      "privateMB": 156.6,
+      "peakWorkingSetMB": 363.2
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 36.1,
+       "privateMB": 77.2
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 34.1,
+       "privateMB": 17.6
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 17,
+       "privateMB": 11.6
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 64.8,
+       "privateMB": 50.1
+      }
+     }
+    },
+    "jsHeapMB": 10.3
+   },
+   "openMs": 109.8,
+   "openUse": {
+    "wallMs": 3120,
+    "cpuMs": 250,
+    "cpuPercent": 8,
+    "cpuMsByType": {
+     "main": 16,
+     "gpu": 0,
+     "utility": 0,
+     "renderer": 234
+    },
+    "readMB": 0.28,
+    "readOps": 134,
+    "writeMB": 0.18
+   },
+   "openFreezesMs": [
+    93
+   ],
+   "headingStyledMs": 0.6999999999534339,
+   "afterOpen": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 166.6,
+      "privateMB": 159.6,
+      "peakWorkingSetMB": 363.2
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 36.6,
+       "privateMB": 77.4
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 35.5,
+       "privateMB": 17.7
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 17,
+       "privateMB": 11.6
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 77.5,
+       "privateMB": 52.9
+      }
+     }
+    },
+    "jsHeapMB": 11.5
+   },
+   "scrollFrames": {
+    "n": 160,
+    "min": 2.4,
+    "median": 15.5,
+    "p95": 22.7,
+    "max": 37.2,
+    "over33ms": 1
+   },
+   "scrollUse": {
+    "wallMs": 2534,
+    "cpuMs": 125,
+    "cpuPercent": 4.9,
+    "cpuMsByType": {
+     "main": 0,
+     "gpu": 0,
+     "utility": 0,
+     "renderer": 125
+    },
+    "readMB": 3.22,
+    "readOps": 2002,
+    "writeMB": 3.22
+   },
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cm-line').filter({ hasText: 'First words here' }).first()\u001b[22m\n"
+  },
+  {
+   "name": "1MB",
+   "bytes": 1000000,
+   "before": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 159.4,
+      "privateMB": 153.1,
+      "peakWorkingSetMB": 359
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 39,
+       "privateMB": 74.5
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 17.1,
+       "privateMB": 10.8
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 33.8,
+       "privateMB": 17.8
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 69.4,
+       "privateMB": 50
+      }
+     }
+    },
+    "jsHeapMB": 10.3
+   },
+   "openMs": 1353.9,
+   "openUse": {
+    "wallMs": 4375,
+    "cpuMs": 1719,
+    "cpuPercent": 39.3,
+    "cpuMsByType": {
+     "main": 16,
+     "utility": 0,
+     "gpu": 0,
+     "renderer": 1703
+    },
+    "readMB": 1.15,
+    "readOps": 289,
+    "writeMB": 0.2
+   },
+   "openFreezesMs": [
+    1333
+   ],
+   "headingStyledMs": 0.6000000000931323,
+   "afterOpen": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 214.8,
+      "privateMB": 198.3,
+      "peakWorkingSetMB": 359.4
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 41,
+       "privateMB": 76.3
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 16.9,
+       "privateMB": 10.8
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 35,
+       "privateMB": 17.7
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 121.9,
+       "privateMB": 93.5
+      }
+     }
+    },
+    "jsHeapMB": 18
+   },
+   "scrollFrames": {
+    "n": 159,
+    "min": 2.4,
+    "median": 15.6,
+    "p95": 23,
+    "max": 33.3,
+    "over33ms": 0
+   },
+   "scrollUse": {
+    "wallMs": 2524,
+    "cpuMs": 109,
+    "cpuPercent": 4.3,
+    "cpuMsByType": {
+     "main": 0,
+     "utility": 0,
+     "gpu": 0,
+     "renderer": 109
+    },
+    "readMB": 3.22,
+    "readOps": 1996,
+    "writeMB": 3.22
+   },
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cm-line').filter({ hasText: 'First words here' }).first()\u001b[22m\n"
+  },
+  {
+   "name": "5MB",
+   "bytes": 5000000,
+   "before": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 151.6,
+      "privateMB": 155.7,
+      "peakWorkingSetMB": 364.1
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 36,
+       "privateMB": 76.4
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 33.8,
+       "privateMB": 17.8
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 17,
+       "privateMB": 11.4
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 64.7,
+       "privateMB": 50.1
+      }
+     }
+    },
+    "jsHeapMB": 10.3
+   },
+   "openMs": 3385.4,
+   "openUse": {
+    "wallMs": 6396,
+    "cpuMs": 3906,
+    "cpuPercent": 61.1,
+    "cpuMsByType": {
+     "main": 31,
+     "gpu": 0,
+     "utility": 0,
+     "renderer": 3875
+    },
+    "readMB": 5.01,
+    "readOps": 589,
+    "writeMB": 0.24
+   },
+   "openFreezesMs": [
+    3349
+   ],
+   "headingStyledMs": 0.6999999999534339,
+   "afterOpen": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 294,
+      "privateMB": 284.1,
+      "peakWorkingSetMB": 431.8
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 52.5,
+       "privateMB": 86.2
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 34.2,
+       "privateMB": 17.7
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 16.6,
+       "privateMB": 11.4
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 190.7,
+       "privateMB": 168.7
+      }
+     }
+    },
+    "jsHeapMB": 32
+   },
+   "scrollFrames": {
+    "n": 159,
+    "min": 1.9,
+    "median": 15.6,
+    "p95": 23.7,
+    "max": 33.1,
+    "over33ms": 0
+   },
+   "scrollUse": {
+    "wallMs": 2536,
+    "cpuMs": 297,
+    "cpuPercent": 11.7,
+    "cpuMsByType": {
+     "main": 141,
+     "gpu": 0,
+     "utility": 0,
+     "renderer": 156
+    },
+    "readMB": 3.22,
+    "readOps": 1981,
+    "writeMB": 3.22
+   },
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cm-line').filter({ hasText: 'First words here' }).first()\u001b[22m\n"
+  },
+  {
+   "name": "10MB",
+   "bytes": 10000000,
+   "before": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 153.4,
+      "privateMB": 154.1,
+      "peakWorkingSetMB": 361
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 37.1,
+       "privateMB": 75.2
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 34.2,
+       "privateMB": 17.7
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 17,
+       "privateMB": 11.1
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 65.1,
+       "privateMB": 50.1
+      }
+     }
+    },
+    "jsHeapMB": 10.3
+   },
+   "openMs": 9416,
+   "openUse": {
+    "wallMs": 12426,
+    "cpuMs": 9922,
+    "cpuPercent": 79.8,
+    "cpuMsByType": {
+     "main": 78,
+     "gpu": 16,
+     "utility": 0,
+     "renderer": 9828
+    },
+    "readMB": 9.86,
+    "readOps": 1376,
+    "writeMB": 0.32
+   },
+   "openFreezesMs": [
+    9355
+   ],
+   "headingStyledMs": 0.6000000000931323,
+   "afterOpen": {
+    "memory": {
+     "total": {
+      "processes": 4,
+      "workingSetMB": 334.7,
+      "privateMB": 325.3,
+      "peakWorkingSetMB": 471.7
+     },
+     "byType": {
+      "main": {
+       "processes": 1,
+       "workingSetMB": 49.2,
+       "privateMB": 83.6
+      },
+      "gpu": {
+       "processes": 1,
+       "workingSetMB": 33.5,
+       "privateMB": 17.7
+      },
+      "utility": {
+       "processes": 1,
+       "workingSetMB": 16.4,
+       "privateMB": 11.1
+      },
+      "renderer": {
+       "processes": 1,
+       "workingSetMB": 235.6,
+       "privateMB": 213
+      }
+     }
+    },
+    "jsHeapMB": 38.3
+   },
+   "scrollFrames": {
+    "n": 159,
+    "min": 3.5,
+    "median": 15.6,
+    "p95": 23.4,
+    "max": 31.6,
+    "over33ms": 0
+   },
+   "scrollUse": {
+    "wallMs": 2531,
+    "cpuMs": 203,
+    "cpuPercent": 8,
+    "cpuMsByType": {
+     "main": 47,
+     "gpu": 0,
+     "utility": 0,
+     "renderer": 156
+    },
+    "readMB": 3.22,
+    "readOps": 1992,
+    "writeMB": 3.22
+   },
+   "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cm-line').filter({ hasText: 'First words here' }).first()\u001b[22m\n"
+  }
+ ]
+}

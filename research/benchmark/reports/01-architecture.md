@@ -21,7 +21,7 @@ The app starts no helper process of its own on a normal folder. WSL folders add 
 ## From double-click to writing
 
 1. `main/index.ts` takes the single-copy lock, adds the menu and makes the window. The window shows at once, before there is anything in it.
-2. `main/window.ts` loads the page. In the packaged app the first two tries always fail and the third one works. See finding 4 in the [roadmap](07-electron-roadmap.md).
+2. `main/window.ts` loads the page. In the packaged app the first two tries always fail and the third one works. See item 4 in the [roadmap](07-electron-roadmap.md).
 3. React shows the start screen. **The last workspace is not reopened**, so a person always has to click it.
 4. `workspace-flows.ts` lists the top folder, then walks the whole tree, then reads every note, one at a time, to build the index.
 

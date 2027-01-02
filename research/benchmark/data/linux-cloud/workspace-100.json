@@ -1,0 +1,297 @@
+{
+ "suite": "workspace",
+ "machine": {
+  "when": "2027-01-02T16:15:53.884Z",
+  "system": "#1 SMP PREEMPT_DYNAMIC @0 6.18.44-fc-v5796",
+  "processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memoryGB": 15.7,
+  "node": "v22.24.0",
+  "exeSha256": "0ea9e0fad000425d82a574a39e1c96c46a22fb1c863d8dfcfd7028f4e32a4065"
+ },
+ "result": {
+  "notes": 100,
+  "startScreen": {
+   "total": {
+    "processes": 6,
+    "workingSetMB": 541.4,
+    "privateMB": 83.7,
+    "peakWorkingSetMB": 543,
+    "pssMB": 185.4
+   },
+   "byType": {
+    "main": {
+     "processes": 1,
+     "workingSetMB": 163.7,
+     "privateMB": 42.1,
+     "pssMB": 71.1
+    },
+    "zygote": {
+     "processes": 2,
+     "workingSetMB": 110.4,
+     "privateMB": 1.3,
+     "pssMB": 20.6
+    },
+    "gpu": {
+     "processes": 1,
+     "workingSetMB": 65.9,
+     "privateMB": 2.3,
+     "pssMB": 18.9
+    },
+    "utility": {
+     "processes": 1,
+     "workingSetMB": 75.8,
+     "privateMB": 12.2,
+     "pssMB": 20.3
+    },
+    "renderer": {
+     "processes": 1,
+     "workingSetMB": 125.6,
+     "privateMB": 25.8,
+     "pssMB": 54.5
+    }
+   }
+  },
+  "filesListedMs": 46.1,
+  "allNotesReadMs": 180,
+  "loadUse": {
+   "wallMs": 180,
+   "cpuMs": 310,
+   "cpuPercent": 172.2,
+   "cpuMsByType": {
+    "main": 150,
+    "zygote": 0,
+    "gpu": 10,
+    "utility": 0,
+    "renderer": 150
+   },
+   "readMB": 0.31,
+   "readOps": 2775,
+   "writeMB": 0.01
+  },
+  "loadFreezesMs": [],
+  "loaded": {
+   "memory": {
+    "total": {
+     "processes": 6,
+     "workingSetMB": 568.4,
+     "privateMB": 93.5,
+     "peakWorkingSetMB": 570,
+     "pssMB": 202
+    },
+    "byType": {
+     "main": {
+      "processes": 1,
+      "workingSetMB": 167.4,
+      "privateMB": 41.5,
+      "pssMB": 71.8
+     },
+     "zygote": {
+      "processes": 2,
+      "workingSetMB": 110.4,
+      "privateMB": 1.3,
+      "pssMB": 20.6
+     },
+     "gpu": {
+      "processes": 1,
+      "workingSetMB": 69,
+      "privateMB": 2.6,
+      "pssMB": 20.5
+     },
+     "utility": {
+      "processes": 1,
+      "workingSetMB": 75.9,
+      "privateMB": 12.2,
+      "pssMB": 20.3
+     },
+     "renderer": {
+      "processes": 1,
+      "workingSetMB": 145.8,
+      "privateMB": 35.9,
+      "pssMB": 68.9
+     }
+    }
+   },
+   "jsHeapMB": 6.9
+  },
+  "idleNothingOpenUse": {
+   "wallMs": 20010,
+   "cpuMs": 160,
+   "cpuPercent": 0.8,
+   "cpuMsByType": {
+    "main": 100,
+    "zygote": 0,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 60
+   },
+   "readMB": 0.03,
+   "readOps": 284,
+   "writeMB": 0
+  },
+  "openNote": {
+   "n": 10,
+   "min": 27.4,
+   "median": 35.3,
+   "p95": 75.2,
+   "max": 75.2
+  },
+  "switchOpenNote": {
+   "n": 10,
+   "min": 26.7,
+   "median": 28.9,
+   "p95": 36.5,
+   "max": 36.5
+  },
+  "search": [
+   {
+    "query": "zebrafinch",
+    "ms": 174.8,
+    "answer": "1 match in 1 note",
+    "cpuMs": 40,
+    "freezesMs": []
+   },
+   {
+    "query": "garden",
+    "ms": 187.7,
+    "answer": "379 matches in 99 notes, best first",
+    "cpuMs": 60,
+    "freezesMs": []
+   },
+   {
+    "query": "tag:tag-3",
+    "ms": 175.7,
+    "answer": "5 matches in 5 notes, best first",
+    "cpuMs": 20,
+    "freezesMs": []
+   },
+   {
+    "query": "task:open",
+    "ms": 175.3,
+    "answer": "198 matches in 99 notes, best first",
+    "cpuMs": 50,
+    "freezesMs": []
+   }
+  ],
+  "idleNoteOpenUse": {
+   "wallMs": 20009,
+   "cpuMs": 300,
+   "cpuPercent": 1.5,
+   "cpuMsByType": {
+    "main": 140,
+    "zygote": 0,
+    "gpu": 0,
+    "utility": 0,
+    "renderer": 160
+   },
+   "readMB": 0.03,
+   "readOps": 399,
+   "writeMB": 0
+  },
+  "typing": {
+   "n": 31,
+   "min": 11.2,
+   "median": 14.5,
+   "p95": 19.5,
+   "max": 21.8
+  },
+  "typingUse": {
+   "wallMs": 2706,
+   "cpuMs": 860,
+   "cpuPercent": 31.8,
+   "cpuMsByType": {
+    "main": 90,
+    "zygote": 0,
+    "gpu": 50,
+    "utility": 0,
+    "renderer": 720
+   },
+   "readMB": 0.02,
+   "readOps": 1421,
+   "writeMB": 0.01
+  },
+  "oneLetterSaveUse": {
+   "wallMs": 20036,
+   "cpuMs": 510,
+   "cpuPercent": 2.5,
+   "cpuMsByType": {
+    "main": 200,
+    "zygote": 0,
+    "gpu": 40,
+    "utility": 0,
+    "renderer": 270
+   },
+   "readMB": 0.27,
+   "readOps": 3230,
+   "writeMB": 0.02
+  },
+  "oneLetterSaveFreezesMs": [],
+  "saveToDisk": {
+   "n": 5,
+   "min": 12,
+   "median": 14,
+   "p95": 25,
+   "max": 25
+  },
+  "createNote": {
+   "n": 3,
+   "min": 44,
+   "median": 48,
+   "p95": 51,
+   "max": 51,
+   "filesMade": 3
+  },
+  "deleteNote": {
+   "n": 3,
+   "min": 14,
+   "median": 16,
+   "p95": 17,
+   "max": 17,
+   "asked": 3
+  },
+  "end": {
+   "memory": {
+    "total": {
+     "processes": 6,
+     "workingSetMB": 657.7,
+     "privateMB": 167.9,
+     "peakWorkingSetMB": 667.3,
+     "pssMB": 282.6
+    },
+    "byType": {
+     "main": {
+      "processes": 1,
+      "workingSetMB": 170.8,
+      "privateMB": 43.6,
+      "pssMB": 74.1
+     },
+     "zygote": {
+      "processes": 2,
+      "workingSetMB": 110.4,
+      "privateMB": 1.3,
+      "pssMB": 20.6
+     },
+     "gpu": {
+      "processes": 1,
+      "workingSetMB": 79.1,
+      "privateMB": 7.6,
+      "pssMB": 27.8
+     },
+     "utility": {
+      "processes": 1,
+      "workingSetMB": 75.8,
+      "privateMB": 12,
+      "pssMB": 20.1
+     },
+     "renderer": {
+      "processes": 1,
+      "workingSetMB": 221.6,
+      "privateMB": 103.5,
+      "pssMB": 140
+     }
+    }
+   },
+   "jsHeapMB": 12.8
+  }
+ }
+}

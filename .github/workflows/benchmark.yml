@@ -2,9 +2,6 @@
 name: Benchmark
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-gq0iyv]
-    paths: ["research/benchmark/suite/**", ".github/workflows/benchmark.yml"]
 
 permissions:
   contents: read
