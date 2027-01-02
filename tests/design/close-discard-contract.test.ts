@@ -45,7 +45,7 @@ describe("dirty-tab close preserves (F-011)", () => {
 
   it("reopen never auto-applies a draft; file-gone retains the draft as a tab", () => {
     expect(docs).toContain("never auto-apply");
-    expect(docs).toContain("retained — save it");
+    expect(docs).toContain("your last text is still here. Save it to keep it.");
   });
 
   it("closed tabs are recorded for reopen, which re-runs the draft check", () => {
@@ -56,8 +56,8 @@ describe("dirty-tab close preserves (F-011)", () => {
 describe("destructive-copy contract (F-033)", () => {
   it("file-menu labels split honestly: permanent for WSL, OS-trash elsewhere", () => {
     const menus = rendererSource("components", "menus.ts");
-    expect(menus).toContain("Delete permanently…");
-    expect(menus).toContain("moveToTrashLabel(platform.platform)");
+    expect(menus).toContain("Delete for good…");
+    expect(menus).toContain("isWslKind(kind) ? \"Delete for good…\" : moveToTrashLabel(platform)");
   });
 
   it("WSL trash is genuinely permanent underneath (no OS-trash mislabeling)", () => {
@@ -81,7 +81,7 @@ describe("destructive-copy contract (F-033)", () => {
 
   it("collection / favorites deletes name their safe scope in the confirm", () => {
     const collections = rendererSource("hooks", "use-collections.ts");
-    expect(collections).toContain("The notes stay untouched.");
+    expect(collections).toContain("The notes in it stay where they are.");
     const favorites = rendererSource("components", "favorites.tsx");
     // Favourites hold no group-delete anymore; removing an entry never touches the note.
     expect(favorites).toContain("never touches the note itself");
@@ -91,6 +91,6 @@ describe("destructive-copy contract (F-033)", () => {
   it("Undo is only offered where it is real (local trash restores the text; WSL stays permanent and says so)", () => {
     const tree = rendererSource("hooks", "use-file-tree.ts");
     expect(tree).toContain("const before = wsl ? null :");
-    expect(tree).toContain("This cannot be undone");
+    expect(tree).toContain("You can’t undo this.");
   });
 });

@@ -58,7 +58,7 @@ export function useWorkspace(notify: Notify, hooks: WorkspaceOpenedHooks): Works
 
   const openLocal = useCallback(async () => {
     const bridge = getBridge();
-    if (!bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     const res = await bridge.workspace.openLocal();
     if (!res.ok) { fail(res.error); return; }
     if (res.result) {
@@ -69,7 +69,7 @@ export function useWorkspace(notify: Notify, hooks: WorkspaceOpenedHooks): Works
 
   const openRecent = useCallback(async (id: string) => {
     const bridge = getBridge();
-    if (!bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     setOpening(true);
     try {
       const res = await bridge.workspace.openRecent(id);

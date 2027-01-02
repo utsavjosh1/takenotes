@@ -102,7 +102,7 @@ export function useFavorites(workspace: WorkspaceInfo | null, notify: Notify): F
       setDirty(true);
       const bridge = getBridge();
       if (!bridge) {
-        errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." });
+        errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." });
         return;
       }
       const content = serializeFavoritesDoc(next);

@@ -54,7 +54,7 @@ export function WorkspaceSwitcher({ workspace, recents, dirtyCount, noteCount, o
       </button>
       {anchor && <Menu label="Workspaces" trigger={button} anchor={anchor} items={items} onSelect={select} onClose={() => setAnchor(null)} />}
       {pending && (
-        <Dialog title="You have unsaved notes" onClose={() => setPending(null)} initialFocus={saveRef}
+        <Dialog title="You have unsaved notes" onClose={() => setPending(null)} closeOnBackdrop initialFocus={saveRef}
           footer={<>
             <Button onClick={() => setPending(null)}>Cancel</Button>
             <Button variant="destructive" onClick={() => { onDiscardAll(); const p = pending; setPending(null); p.run(); }}>Discard</Button>
@@ -64,7 +64,7 @@ export function WorkspaceSwitcher({ workspace, recents, dirtyCount, noteCount, o
               if (ok) p.run();
             }}>Save and switch</Button>
           </>}>
-          <p>{dirtyCount === 1 ? "One note has" : `${dirtyCount} notes have`} changes that are not saved yet.</p>
+          <p className="ui-dialog-text">{dirtyCount === 1 ? "One note has" : `${dirtyCount} notes have`} changes that are not saved yet.</p>
         </Dialog>
       )}
     </>

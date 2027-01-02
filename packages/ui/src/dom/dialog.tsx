@@ -11,6 +11,8 @@ export type DialogProps = DialogPolicy & {
   initialFocus?: RefObject<HTMLElement | null>;
 };
 
+const FIRST_FIELD = ".tn-dialog-body :is(input:not([type=checkbox], [type=radio], [type=file]), textarea, select):enabled";
+
 /** Mount to open; unmount to close. Native showModal owns top-layer placement,
  * inert background and Escape. Tab edges wrap locally rather than moving
  * focus into browser chrome. No app/global event handlers.
@@ -29,7 +31,9 @@ export function Dialog({ title, onClose, children, footer, size = "small", initi
     const overflow = document.body.style.overflow;
     dialog.showModal();
     document.body.style.overflow = "hidden";
-    initialFocusRef.current?.current?.focus({ preventScroll: true });
+    // Left alone, the browser focuses the close button. A field is where
+    // typing should go; without one the dialog itself takes the focus.
+    (initialFocusRef.current?.current ?? dialog.querySelector<HTMLElement>(FIRST_FIELD) ?? dialog).focus({ preventScroll: true });
     return () => {
       dialog.close();
       document.body.style.overflow = overflow;

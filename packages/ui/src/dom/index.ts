@@ -28,6 +28,8 @@ export { Banner, BANNER_MAX_ACTIONS } from "./banner";
 export type { BannerProps, BannerTone } from "./banner";
 export { ConfirmDialog, ErrorDialog, describeCount } from "./dialogs";
 export type { ConfirmDialogProps, ErrorDialogProps } from "./dialogs";
+export { AskProvider, useAsk } from "./ask";
+export type { Ask, Question } from "./ask";
 export { CommandPalette } from "./command-palette";
 export type { CommandPaletteProps, PaletteItem, PaletteMode, PaletteSelect } from "./command-palette";
 export { Tabs } from "./tabs";

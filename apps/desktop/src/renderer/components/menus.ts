@@ -1,7 +1,8 @@
 import type { CommandId } from "@takenotes/core/commands/registry";
 import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import { isWslKind, moveToTrashLabel, revealLabel } from "@takenotes/platform/filesystem";
-import { displayPath } from "./types";
+import type { DesktopPlatform } from "@takenotes/platform";
+import { isCanvasPath } from "@takenotes/core/canvas/model";
 import type { CtxMenu } from "./types";
 import { getBridge } from "../bridge";
 import type { PlatformState } from "../hooks/use-platform";
@@ -21,8 +22,13 @@ export type MenuOps = {
   executeCommand: (id: CommandId) => void;
   refreshAll: () => void;
   openLocal: () => void;
+  copyPath: (rel: string) => void;
   addFavorite: (entry: DirectoryEntry) => void;
 };
+
+/** What deleting a note does here, in the words of this system. */
+export const deleteLabel = (kind: WorkspaceInfo["type"], platform: DesktopPlatform): string =>
+  (isWslKind(kind) ? "Delete for good…" : moveToTrashLabel(platform));
 
 /** File/folder context menu. Pure factory: positioning stays with the
  * caller, items are built from the entry + platform + domain ops. */
@@ -32,7 +38,7 @@ export function buildFileMenu(
   ctx: { workspaceId: string; workspaceType: WorkspaceInfo["type"]; platform: PlatformState; shortcut: (id: CommandId) => string; ops: MenuOps },
 ): NonNullable<CtxMenu> {
   const { platform, shortcut, ops } = ctx;
-  const openable = entry.kind !== "directory" && (entry.fileClass === "markdown" || entry.fileClass === "text");
+  const openable = entry.kind !== "directory" && (entry.fileClass === "markdown" || entry.fileClass === "text" || isCanvasPath(entry.relativePath));
   ops.select(entry.relativePath);
   return {
     x: e.clientX, y: e.clientY,
@@ -41,19 +47,19 @@ export function buildFileMenu(
       { label: "New folder…", run: () => ops.beginCreate(entry.relativePath, true) },
       { label: "---", run: () => undefined },
       { label: "Rename", shortcut: shortcut("tree.rename"), run: () => ops.beginRename(entry.relativePath) },
-      { label: "Copy relative path", run: () => void navigator.clipboard.writeText(displayPath(entry.relativePath)) },
+      { label: "Copy path", run: () => ops.copyPath(entry.relativePath) },
       { label: "Add to Favourites", run: () => ops.addFavorite(entry) },
       { label: revealLabel(platform.platform), run: () => void getBridge()?.shell.reveal(ctx.workspaceId, entry.relativePath) },
       { label: "---", run: () => undefined },
-      { label: "Delete folder", danger: true, run: () => void ops.removeEntry(entry) },
+      { label: "Delete folder…", danger: true, run: () => void ops.removeEntry(entry) },
     ] : [
-      { label: "Open", run: () => ops.openFile(entry.relativePath), disabled: !openable },
+      ...(openable ? [{ label: "Open", run: () => ops.openFile(entry.relativePath) }] : []),
       { label: "Rename", shortcut: shortcut("tree.rename"), run: () => ops.beginRename(entry.relativePath) },
-      { label: "Copy relative path", run: () => void navigator.clipboard.writeText(displayPath(entry.relativePath)) },
+      { label: "Copy path", run: () => ops.copyPath(entry.relativePath) },
       { label: "Add to Favourites", run: () => ops.addFavorite(entry) },
       { label: revealLabel(platform.platform), run: () => void getBridge()?.shell.reveal(ctx.workspaceId, entry.relativePath) },
       { label: "---", run: () => undefined },
-      { label: isWslKind(ctx.workspaceType) ? "Delete permanently…" : moveToTrashLabel(platform.platform), shortcut: shortcut("tree.trash"), danger: true, run: () => void ops.trashEntry(entry) },
+      { label: deleteLabel(ctx.workspaceType, platform.platform), shortcut: shortcut("tree.trash"), danger: true, run: () => void ops.trashEntry(entry) },
     ],
   };
 }
@@ -99,8 +105,8 @@ export function buildSidebarMenu(
       { label: "New note", shortcut: ctx.shortcut("note.new"), run: () => ctx.ops.executeCommand("note.new") },
       { label: "New folder…", run: () => ctx.ops.beginCreate("", true) },
       { label: "---", run: () => undefined },
-      { label: "Expand all folders", run: () => ctx.ops.executeCommand("tree.expandAll") },
-      { label: "Collapse all folders", run: () => ctx.ops.executeCommand("tree.collapseAll") },
+      { label: "Open all folders", run: () => ctx.ops.executeCommand("tree.expandAll") },
+      { label: "Close all folders", run: () => ctx.ops.executeCommand("tree.collapseAll") },
       { label: "Read files again", run: () => ctx.ops.refreshAll() },
       { label: "Open another folder…", run: () => ctx.ops.openLocal() },
     ],

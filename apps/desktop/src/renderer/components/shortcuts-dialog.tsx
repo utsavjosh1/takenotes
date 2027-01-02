@@ -3,7 +3,7 @@ import { Button, Dialog } from "@takenotes/ui/dom";
 import { COMMAND_GROUPS, commandGroup, type CommandSearchItem } from "@takenotes/core/commands/palette";
 
 /** Every keyboard shortcut in two columns, grouped like the command palette. */
-export function ShortcutsDialog({ commands, onClose }: { commands: CommandSearchItem[]; onClose: () => void }): JSX.Element {
+export function ShortcutsDialog({ commands, onChange, onClose }: { commands: CommandSearchItem[]; onChange: () => void; onClose: () => void }): JSX.Element {
   const groups = useMemo(() => {
     const out = COMMAND_GROUPS.map((g) => ({
       name: g,
@@ -13,7 +13,8 @@ export function ShortcutsDialog({ commands, onClose }: { commands: CommandSearch
     return out;
   }, [commands]);
   return (
-    <Dialog title="Keyboard shortcuts" size="wide" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <Dialog title="Keyboard shortcuts" size="wide" onClose={onClose} closeOnBackdrop
+      footer={<><Button onClick={onChange}>Change shortcuts</Button><Button onClick={onClose}>Close</Button></>}>
       <div className="shortcuts-grid">
         {groups.map((g) => (
           <section key={g.name} aria-label={g.name}>
@@ -24,7 +25,6 @@ export function ShortcutsDialog({ commands, onClose }: { commands: CommandSearch
           </section>
         ))}
       </div>
-      <p className="shortcuts-note">You can change any shortcut in Settings.</p>
     </Dialog>
   );
 }

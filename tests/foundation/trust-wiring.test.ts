@@ -52,7 +52,7 @@ describe("trust layer is wired into the app", () => {
     expect(docs).toContain("decideExternalChange");
     expect(docs).toContain("classifySaveFailure");
     for (const r of ["before-overwrite", "before-reload"]) expect(docs).toContain(`reason: "${r}"`);
-    expect(docs).toContain('toast("Updated from disk.")');
+    expect(docs).toContain('toast("This note was changed somewhere else and is up to date now.")');
   });
   it("never autosaves a note that is deleted, read-only, offline or in conflict", () => {
     expect(docs).toMatch(/!d\.conflict && !d\.deleted && !d\.readOnly && !d\.offline/);

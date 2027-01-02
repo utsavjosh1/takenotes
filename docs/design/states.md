@@ -5,12 +5,12 @@
 Sentence case. Short, direct, human. Every error: what happened, is work safe,
 what to do.
 
-- **First run:** "Desktop Notes / Open your notes / [ Open Windows folder ]
+- **First run:** "takenotes / Open your notes / [ Open Windows folder ]
   [ Open WSL folder ] / Your notes stay where they are…" + Recent workspaces.
 - **Empty workspace:** "No notes yet. Notes you add show up here."
-- **Empty editor:** "No note open" + `Ctrl+P Quick open` · `Ctrl+N New note`.
+- **Empty editor:** "No note open" + `Ctrl+P Find a note` · `Ctrl+N New note`.
 - **Loading:** workspace open → still grey lines in the sidebar; WSL connect →
-  "Connecting to Ubuntu…" (first run: "Preparing Desktop Notes for Ubuntu…",
+  "Connecting to Ubuntu…" (first run: "Preparing takenotes for Ubuntu…",
   details behind Show details). Note open is instant; search streams partials.
 - **Save:** status text only — Saving… → Saved HH:MM:SS / Unsaved ● / Conflict /
   Error. No save toasts.
@@ -30,6 +30,5 @@ what to do.
 - **WSL failure:** banner "Ubuntu disconnected — your unsaved changes are safe
   locally. [ Reconnect ]" + Show details (distro, helper/protocol version,
   error code, log path).
-- **Toasts (only):** connection lost, save failed, moved-to-trash (+Undo
-  unavailable for OS trash — copy says "recoverable from Recycle Bin"),
-  permission denied.
+- **Toasts (only):** connection lost, save failed, moved to the trash
+  (with Undo), copied, permission denied. "Copied" shows only once it is true.

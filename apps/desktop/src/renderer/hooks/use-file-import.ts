@@ -48,7 +48,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
   const importNoteFiles = useCallback(async (files: File[], dir: string): Promise<string[]> => {
     const ws = workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return []; }
+    if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return []; }
     const existing = new Set(treeApi.allFiles.map((f) => f.relativePath.toLowerCase()));
     const created: string[] = [];
     let imported = 0;
@@ -62,10 +62,10 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
       const name = uniqueCopyName(file.name.replace(/\.[^.]+$/, ".md"), siblings);
       const rel = dir ? `${dir}/${name}` : name;
       const made = await bridge.file.create(ws.workspaceId, rel);
-      if (!made.ok) { toast(`Couldn't import "${file.name}".`); continue; }
+      if (!made.ok) { toast(`Couldn’t import “${file.name}”.`, "error"); continue; }
       const content = await file.text();
       const written = await bridge.file.write({ workspaceId: ws.workspaceId, relativePath: rel, content, expectedHash: made.result.hash, newlineStyle: "lf", hadBom: false });
-      if (!written.ok) { toast(`Couldn't import "${file.name}".`); continue; }
+      if (!written.ok) { toast(`Couldn’t import “${file.name}”.`, "error"); continue; }
       workspaceIndex.upsert(ws.workspaceId, rel, content, written.result);
       existing.add(rel.toLowerCase());
       created.push(rel);
@@ -86,7 +86,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
   const importAttachmentFiles = useCallback(async (files: File[], notePath: string): Promise<string[]> => {
     const ws = workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return []; }
+    if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return []; }
     const links: string[] = [];
     const existing = new Set(treeApi.allFiles.map((f) => f.relativePath.toLowerCase()));
     let imported = 0;
@@ -99,7 +99,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
       const kind = classifyAttachment(base);
       if (kind === "unsupported" && settings.attachmentUnsupported === "skip") { skipped++; continue; }
       const dir = resolveAttachmentDir(settings.attachmentLocation, settings.attachmentFolder, notePath);
-      if (dir === null) { toast(`Attachment folder "${settings.attachmentFolder}" is not a valid path.`, "error"); continue; }
+      if (dir === null) { toast(`The attachments folder “${settings.attachmentFolder}” can’t be used. Change it in Settings.`, "error"); continue; }
       const prefix = dir ? `${dir}/`.toLowerCase() : "";
       const siblingsOf = (): Set<string> => new Set(
         [...existing]
@@ -110,10 +110,10 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
       try {
         bytes = await file.arrayBuffer();
       } catch {
-        toast(`Couldn't read "${base}".`, "error");
+        toast(`Couldn’t read “${base}”.`, "error");
         continue;
       }
-      if (bytes.byteLength === 0) { toast(`"${base}" is empty — skipped.`, "error"); continue; }
+      if (bytes.byteLength === 0) { toast(`“${base}” is empty, so it was left out.`, "error"); continue; }
       const base64 = arrayBufferToBase64(bytes);
       // No-clobber retry: a raced name picks the next `name 1.ext`.
       const sib = siblingsOf();
@@ -128,7 +128,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
         res = await bridge.file.importBinary({ workspaceId: ws.workspaceId, relativePath: rel, base64 });
       }
       if (!res.ok) {
-        toast(res.error.code === "TOO_LARGE" ? `"${base}" is too large to import (over 100 MiB).` : `Couldn't import "${base}".`, "error");
+        toast(res.error.code === "TOO_LARGE" ? `"${base}" is too large to import (over 100 MiB).` : `Couldn’t import “${base}”.`, "error");
         continue;
       }
       existing.add(rel.toLowerCase());
@@ -140,7 +140,7 @@ export function useFileImport({ workspace, docsApi, treeApi, searchApi, settings
       bumpIndex();
       await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, ws);
     }
-    if (skipped > 0) toast(`Skipped ${skipped} unsupported file${skipped === 1 ? "" : "s"}.`, "error");
+    if (skipped > 0) toast(`${skipped === 1 ? "One file was" : `${skipped} files were`} left out. takenotes can’t open ${skipped === 1 ? "that kind" : "those kinds"} of file.`, "error");
     return links;
   }, [workspace, treeApi, searchApi, settings.attachmentLocation, settings.attachmentFolder, settings.attachmentUnsupported, settings.linkFormat, settings.useWikilinks, toast, bumpIndex]);
 

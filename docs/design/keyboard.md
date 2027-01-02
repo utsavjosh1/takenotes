@@ -5,8 +5,8 @@
 | Keys | Action |
 |---|---|
 | `Ctrl+N` | New note |
-| `Ctrl+P` / `Ctrl+O` | Quick open |
-| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+P` / `Ctrl+O` | Find a note |
+| `Ctrl+Shift+P` | Commands |
 | `Ctrl+S` | Save |
 | `Ctrl+W` | Close tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
@@ -16,13 +16,14 @@
 | `Ctrl+,` | Settings |
 | `Ctrl+F` | Find in note (CodeMirror search) |
 | `F2` | Rename: the open note while writing, the chosen file in the list |
-| `Delete` | Move the file to trash. Only while the keyboard is in the file list |
+| `Delete` | Move the note to the trash, or delete a folder after a question. Only while the keyboard is in the file list |
 | `↑ ↓ → ← Enter` | Tree + palette navigation |
 | Letters, `Home`, `End` | In the file list: jump to a name, the first row, the last row |
 | `↓` / `Enter` | In the search field: go to the results / open the first one |
 | `↑` `↓` `Home` `End` | In the lists on Tags, Collections and Details: move. The list is one Tab stop |
 | `↑ ↓ → ←`, `Enter` | On the graph: to the nearest note that way, open it. On a canvas: to the nearest card, choose it, and once more to edit or open it |
 | `Alt+↑ ↓ → ←`, `Delete`, `Esc` | On a canvas: move the card, remove it (with Undo), choose nothing |
+| `↑ ↓`, `Enter` | In the template list and version history: move, choose |
 | `Esc` | Close topmost transient layer |
 
 Notes: `Ctrl+K` was considered for palette but conflicts with link insertion

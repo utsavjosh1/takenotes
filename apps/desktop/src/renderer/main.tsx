@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { Button, EmptyState, ToastProvider } from "@takenotes/ui/dom";
+import { AskProvider, Button, EmptyState, ToastProvider } from "@takenotes/ui/dom";
 import "@takenotes/ui/tokens.css";
 import "@takenotes/ui/dom.css";
 import "./styles/tokens.css";
@@ -43,8 +43,10 @@ if (!el) throw new Error("Missing #root element.");
 createRoot(el).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <ToastProvider>
-        <App />
+      <ToastProvider above=".ui-statusbar, .main .pane-notice">
+        <AskProvider>
+          <App />
+        </AskProvider>
       </ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>,

@@ -38,17 +38,16 @@ import { loadPropertyRegistry } from "./index/property-registry";
 import { renamePropertyKey } from "@takenotes/core/properties/summary";
 import { dailyNotePath } from "@takenotes/core/productivity/daily";
 import { templateDate } from "@takenotes/core/productivity/templates";
-import { SettingsDialog } from "./components/settings";
+import { SettingsDialog, type SettingsTab } from "./components/settings";
 import { WslDialog } from "./components/wsl-dialog";
 import { UpdateDialog } from "./components/update-dialog";
 import { HistoryDialog } from "./components/history-dialog";
 import { useRenamePreview } from "./stores/rename-preview";
 import { CompareDialog, RenamePreviewDialog } from "./components/trust-ui";
-import { buildFileMenu, buildSidebarMenu, buildTabMenu, type MenuOps } from "./components/menus";
+import { buildFileMenu, buildSidebarMenu, buildTabMenu, deleteLabel, type MenuOps } from "./components/menus";
 import { getBridge } from "./bridge";
 import { createNoteWith } from "./note-copy";
-import { isWslKind } from "@takenotes/platform/filesystem";
-import { fileName, joinRel, parentDir, type CtxMenu } from "./components/types";
+import { fileName, joinRel, noteName, parentDir, type CtxMenu } from "./components/types";
 import { useSettingsStore } from "./stores/settings";
 import { useIndexMeta } from "./stores/index-meta";
 import { useNotify } from "./hooks/use-notify";
@@ -83,6 +82,11 @@ function previewBodyText(entry: DocumentIndexEntry): string {
  * (opening and closing a workspace). Every feature domain (documents, tree,
  * search, recovery, WSL, updates, commands) owns its state in its hook, and
  * every column of the window is its own component; App wires them together. */
+/** To the text of the open note, or to the page when there is no note. */
+function focusNote(): void {
+  (document.querySelector<HTMLElement>(".main .cm-content") ?? document.getElementById("main-content"))?.focus();
+}
+
 export default function App(): JSX.Element {
   const platform = usePlatform();
   const hotkeys = useHotkeys(platform.platform);
@@ -289,6 +293,8 @@ export default function App(): JSX.Element {
   // workspace keeps working when toggled off; only new connects hide.
   const wslFeature = platform.capabilities.wsl && settings.wslEnabled;
   const wslApi = useWslConnect(notify, (ws) => workspaceApi.openWorkspace(ws));
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("General");
+  const openSettings = useCallback(() => { setSettingsTab("General"); shell.showSettings(); }, [shell.showSettings]);
   const [wsDialog, setWsDialog] = useState<null | { kind: "create" } | { kind: "server"; address: string } | { kind: "pair" }>(null);
   const [servers, setServers] = useState<RecentServer[]>(() => readRecentServers());
   const workspaceDialogs = (
@@ -342,6 +348,24 @@ export default function App(): JSX.Element {
     else shell.setPanelOpen((v) => !v);
   }, [panelFits, cover, shell.showNote, shell.setPanelOpen]);
 
+  // Renames the open note where its name is: the title, or its row in the
+  // file list when the title is turned off in Settings.
+  const renameOpenNote = useCallback(() => {
+    const title = document.querySelector<HTMLTextAreaElement>(".note-title-input");
+    if (title) { title.focus(); title.select(); return; }
+    const rel = docsApi.activeTab?.relativePath;
+    if (!rel) return;
+    shell.showView("files");
+    shell.setSidebarOpen(true);
+    void treeApi.reveal(rel).then(() => treeApi.beginRename(rel));
+  }, [docsApi, treeApi, shell.showView, shell.setSidebarOpen]);
+
+  const deleteOpenNote = useCallback(() => {
+    const rel = docsApi.activeTab?.relativePath;
+    const entry = treeApi.allFiles.find((f) => f.relativePath === rel);
+    if (entry) requestRemoveEntry(entry);
+  }, [docsApi, treeApi.allFiles, requestRemoveEntry]);
+
   const commandsApi = useCommands({
     workspace,
     docs: docsApi,
@@ -358,11 +382,13 @@ export default function App(): JSX.Element {
     setSidebarOpen,
     toggleSidePanel,
     toggleFocusMode: () => shell.setFocusMode((v) => !v),
-    openSettings: shell.showSettings,
+    openSettings,
     openPalette: (q) => setPalette({ initialQuery: q }),
     openPage: shell.showPage,
     openShortcuts: () => setShortcutsOpen(true),
     requestCloseTab,
+    renameNote: renameOpenNote,
+    deleteNote: deleteOpenNote,
     shortcutLabel: (id) => hotkeys.labelFor(id) || platform.shortcutLabel(id),
     addActiveToFavorites: () => {
       const tab = docsApi.activeTab;
@@ -410,7 +436,7 @@ export default function App(): JSX.Element {
     if (!ws || !active || !bridge) return;
     setTemplatePickerOpen(false);
     const read = await bridge.file.read(ws.workspaceId, templateRel);
-    if (!read.ok) { toast(`Couldn't read template "${templateRel}".`); return; }
+    if (!read.ok) { toast(`Couldn’t read the template “${noteName(templateRel)}”.`, "error"); return; }
     const { renderNoteTemplate, templateDate, templateTime, templateTitleForPath } = await import("@takenotes/core/productivity/templates");
     const now = new Date();
     const rendered = renderNoteTemplate(read.result.content, {
@@ -434,20 +460,8 @@ export default function App(): JSX.Element {
 
   const { captureTask, rescheduleTask, planTask, toggleTask } = useTaskWrites({
     workspace, docsApi, treeApi, searchApi, settings, toast, bumpIndex,
-    remember: commandsApi.remember, closeTaskDialog: () => setTaskDialogOpen(false),
+    remember: commandsApi.remember,
   });
-
-  // Renames the open note where its name is: the title, or its row in the
-  // file list when the title is turned off in Settings.
-  const renameOpenNote = useCallback(() => {
-    const title = document.querySelector<HTMLTextAreaElement>(".note-title-input");
-    if (title) { title.focus(); title.select(); return; }
-    const rel = docsApi.activeTab?.relativePath;
-    if (!rel) return;
-    shell.showView("files");
-    shell.setSidebarOpen(true);
-    void treeApi.reveal(rel).then(() => treeApi.beginRename(rel));
-  }, [docsApi, treeApi, shell.showView, shell.setSidebarOpen]);
 
   useGlobalKeyboard({
     paletteOpen: palette !== null || templatePickerOpen || taskDialogOpen,
@@ -456,6 +470,7 @@ export default function App(): JSX.Element {
     docs: docsApi,
     executeCommand: commandsApi.executeCommand,
     renameOpenNote,
+    removeEntry: requestRemoveEntry,
     hotkeyOverrides: hotkeys.overrides,
   });
 
@@ -486,6 +501,7 @@ export default function App(): JSX.Element {
     executeCommand: (id) => commandsApi.executeCommand(id),
     refreshAll: () => refreshWorkspace(),
     openLocal: () => void workspaceApi.openLocal(),
+    copyPath: (rel) => { void notify.copyText(rel.replace(/\\/g, "/"), "Path copied."); },
     addFavorite: (entry) => {
       const group = favoritesApi.doc.groups[0]?.name ?? "default";
       void favoritesApi.addEntry(group, entry.kind === "directory"
@@ -543,11 +559,6 @@ export default function App(): JSX.Element {
     }
     return counts;
   }, [treeApi.allFiles]);
-  const [pendingUpdate, setPendingUpdate] = useState<string | null>(null);
-  useEffect(() => {
-    const d = updatesApi.dialog;
-    if (d?.phase === "available" && d.latest) setPendingUpdate(d.latest);
-  }, [updatesApi.dialog]);
   const activeDocKey = docsApi.layout.activeKey;
   useEffect(() => { shell.showNote(); shell.closeSliding("note"); }, [activeDocKey]);
   // Whatever opened a note, the file list opens its folder and shows its row.
@@ -571,7 +582,7 @@ export default function App(): JSX.Element {
   const renamePropertyEverywhere = useCallback(async (oldName: string, newName: string) => {
     const ws = workspaceApi.workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     setRenamingProp(true);
     try {
       let renamed = 0;
@@ -605,14 +616,16 @@ export default function App(): JSX.Element {
       setRenamingProp(false);
     }
   }, [workspaceApi.workspace, docsApi, toast, bumpIndex]);
-  /** Opens a note and leaves whatever covered it, also when the note was already open behind it. */
-  const openNote = useCallback((rel: string, line?: number) => {
+  /** Opens a note and leaves whatever covered it, also when the note was already open behind it.
+   * `write` puts the caret in it: the person asked for this note by name. */
+  const openNote = useCallback((rel: string, line?: number, write = false) => {
     void docsApi.openFile(rel).then(() => {
       shell.showNote();
       shell.closeSliding("note");
       void treeApi.reveal(rel);
       // The editor needs a moment to exist before it can move to a line.
       if (line) window.setTimeout(() => gotoLine(line), 60);
+      else if (write) window.setTimeout(focusNote, 60);
     });
   }, [docsApi, treeApi, gotoLine, shell.showNote, shell.closeSliding]);
 
@@ -622,7 +635,7 @@ export default function App(): JSX.Element {
   const followLink = useCallback(async (rawTarget: string, fromPath: string) => {
     const ws = workspaceApi.workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     const result = await followUnresolvedLinkFlow({
       listFiles: () => treeApi.allFiles.map((f) => f.relativePath),
       createFile: (rel) => bridge.file.create(ws.workspaceId, rel),
@@ -636,8 +649,8 @@ export default function App(): JSX.Element {
         await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, ws);
       },
     }, rawTarget, fromPath);
-    if (result.status === "invalid") toast(`Can't create a note from "${rawTarget}".`, "error");
-    else if (result.status === "failed") toast(`Couldn't create ${result.rel}.`, "error");
+    if (result.status === "invalid") toast(`“${rawTarget}” can’t be used as a note name.`, "error");
+    else if (result.status === "failed") toast(`Couldn’t create “${noteName(result.rel)}”.`, "error");
   }, [workspaceApi.workspace, treeApi, docsApi, searchApi, toast, bumpIndex]);
 
   useUriActions({ workspace, docsApi, docsRef, treeApi, searchApi, toast, bumpIndex, runSearchQuery, followLink, gotoLine });
@@ -649,7 +662,7 @@ export default function App(): JSX.Element {
   const linkMention = useCallback(async (from: string, matchedText: string, target: string) => {
     const ws = workspaceApi.workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
+    if (!ws || !bridge) { toast("Files can only be opened in the takenotes app.", "error"); return; }
     // Remember the text before and the revision after, so the toast can offer a real Undo.
     let before: { content: string; newlineStyle: "lf" | "crlf"; hadBom: boolean } | null = null;
     let afterHash = "";
@@ -673,9 +686,9 @@ export default function App(): JSX.Element {
       linkFormat: () => settings.linkFormat,
       useWikilinks: () => settings.useWikilinks,
     }, from, matchedText, target);
-    if (result.status === "conflict") toast(`${result.rel} changed on disk — mention NOT linked. Try again.`, "error");
-    else if (result.status === "not-found") toast(`Mention no longer found in ${result.rel}.`, "error");
-    else if (result.status === "failed") toast(`Couldn't link the mention in ${result.rel}.`, "error");
+    if (result.status === "conflict") toast(`“${noteName(result.rel)}” was changed somewhere else, so nothing was linked. Try again.`, "error");
+    else if (result.status === "not-found") toast(`Those words are no longer in “${noteName(result.rel)}”.`, "error");
+    else if (result.status === "failed") toast(`Couldn’t add the link in “${noteName(result.rel)}”.`, "error");
     else if (result.status === "linked" && before) {
       const old = before as { content: string; newlineStyle: "lf" | "crlf"; hadBom: boolean };
       toast(`Linked “${matchedText}” in ${fileName(from).replace(/\.md$/i, "")}.`, "info", {
@@ -711,7 +724,7 @@ export default function App(): JSX.Element {
     let target = joinRel(dir, `${base} copy.md`);
     while (taken.has(target.toLowerCase())) target = joinRel(dir, `${base} copy ${++n}.md`);
     const created = await createNoteWith(bridge, ws.workspaceId, target, doc);
-    if (!created.ok) { notify.errToast(created.error, "Couldn't make a copy"); return; }
+    if (!created.ok) { notify.errToast(created.error, "Couldn’t make a copy"); return; }
     await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, ws);
     await docsApi.openFile(target);
   }, [workspaceApi.workspace, docsApi, treeApi, searchApi, notify]);
@@ -734,12 +747,12 @@ export default function App(): JSX.Element {
         { label: "Make a copy", run: () => void makeCopy(key) },
         { label: "Insert from a template…", run: () => window.dispatchEvent(new Event("takenotes:open-template-picker")) },
         { label: "Version history…", run: () => void docsApi.openHistory(key) },
-        { label: plain ? "Back to the page view" : "Edit as plain text…", run: () => setPlainDocs((cur) => { const n = new Set(cur); if (n.has(session)) n.delete(session); else n.add(session); return n; }) },
+        { label: plain ? "Back to the page view" : "Edit as plain text", run: () => setPlainDocs((cur) => { const n = new Set(cur); if (n.has(session)) n.delete(session); else n.add(session); return n; }) },
         { label: "---", run: () => undefined },
-        { label: ws && isWslKind(ws.type) ? "Delete permanently…" : "Move to trash", danger: true, disabled: !entry, run: () => entry && void treeApi.removeEntry(entry) },
+        ...(entry && ws ? [{ label: deleteLabel(ws.type, platform.platform), danger: true, run: () => requestRemoveEntry(entry) }] : []),
       ],
     });
-  }, [docsApi, plainDocs, treeApi, workspaceApi.workspace, makeCopy, renameOpenNote]);
+  }, [docsApi, plainDocs, treeApi, workspaceApi.workspace, makeCopy, renameOpenNote, requestRemoveEntry, platform.platform]);
 
 
   // Esc toggles focus mode (only the page stays). It never competes with an
@@ -796,17 +809,17 @@ export default function App(): JSX.Element {
           onSignIn={() => setWsDialog({ kind: "server", address: "" })}
           onOpenRecent={(id) => (id ? void workspaceApi.openRecent(id) : void workspaceApi.openLocal())}
           onOpenServer={(address) => setWsDialog({ kind: "server", address })}>
-          {updatesApi.dialog?.phase === "available" && updatesApi.dialog.latest && (
+          {updatesApi.ready && (
             <div className="update-banner" role="status">
-              <span>Version {updatesApi.dialog.latest} is available.</span>
-              <Button variant="primary" onClick={() => void updatesApi.download()}>Download &amp; install</Button>
+              <span>Version {updatesApi.ready} is ready.</span>
+              <Button onClick={() => void updatesApi.check(true)}>See the update</Button>
             </div>
           )}
         </WelcomeScreen>
-        {wslApi.dialog && <WslDialog dialog={wslApi.dialog} onDistro={(d) => void wslApi.fetchUsers(d)} onConnect={(data) => void wslApi.connect(data)} onClose={wslApi.close} onPairLink={() => { wslApi.close(); setWsDialog({ kind: "pair" }); }} />}
+        {wslApi.dialog && <WslDialog dialog={wslApi.dialog} onDistro={(d) => void wslApi.fetchUsers(d)} onConnect={(data) => void wslApi.connect(data)} onClose={wslApi.close} onCopy={(text) => void notify.copyText(text, "Details copied.")} onPairLink={() => { wslApi.close(); setWsDialog({ kind: "pair" }); }} />}
         {workspaceDialogs}
         {updatesApi.dialog && (
-          <UpdateDialog dialog={updatesApi.dialog} version={version} onClose={updatesApi.close} onDownload={() => void updatesApi.download()} />
+          <UpdateDialog dialog={updatesApi.dialog} version={version} onClose={updatesApi.close} onDownload={() => void updatesApi.download()} onCheck={() => void updatesApi.check(true)} />
         )}
       </div>
     );
@@ -844,7 +857,7 @@ export default function App(): JSX.Element {
         className="skip-link"
         onClick={(e) => {
           e.preventDefault();
-          (document.querySelector<HTMLElement>(".main .cm-content") ?? document.getElementById("main-content"))?.focus();
+          focusNote();
         }}
       >{activeDoc && !cover ? "Go to the note" : "Go to the main area"}</a>
       {bridgeBanner}
@@ -890,7 +903,7 @@ export default function App(): JSX.Element {
               else { shell.showView(v); setSidebarOpen(true); }
             }}
             onPage={(v) => { if (page === v && !settingsOpen) shell.showNote(); else shell.showPage(v); }}
-            onSettings={shell.showSettings}
+            onSettings={openSettings}
           />
         )}
         {!focusMode && shell.sidebarOpen && (
@@ -937,7 +950,7 @@ export default function App(): JSX.Element {
           focusMode={focusMode}
           plainDocs={plainDocs}
           cover={settingsOpen
-            ? <SettingsDialog asPage settings={settings} onChange={setSettings} version={version} platform={platform} hotkeys={hotkeys} updatesEnabled={platform.capabilities.updates} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp} onClose={shell.closeSettings} />
+            ? <SettingsDialog key={settingsTab} asPage startTab={settingsTab} settings={settings} onChange={setSettings} version={version} platform={platform} hotkeys={hotkeys} updatesEnabled={platform.capabilities.updates} onCheckUpdates={() => void updatesApi.check(true)} mcp={getBridge()?.mcp} onClose={shell.closeSettings} />
             : page ? pageBody(page) : null}
           shortcut={sc}
           onActivateTab={(k) => { shell.showNote(); docsApi.activateDocKey(k); }}
@@ -952,7 +965,7 @@ export default function App(): JSX.Element {
           previewForTarget={previewForTarget}
           setHoverCard={setHoverCard}
           clearHover={clearHover}
-          toast={toast}
+          copyText={notify.copyText}
           onOpenTag={(tag) => runSearchQuery(`tag:${tag}`)}
           onPageView={(session) => setPlainDocs((cur) => { const n = new Set(cur); n.delete(session); return n; })}
           onLeaveFocus={() => shell.setFocusMode(false)}
@@ -983,7 +996,7 @@ export default function App(): JSX.Element {
           savedAt={activeDoc?.savedAt ?? ""}
           connection={healthError ? "disconnected" : workspace.connection}
           indexWarning={indexNotice}
-          updateVersion={pendingUpdate}
+          updateVersion={updatesApi.ready}
           onReviewUpdate={() => void updatesApi.check(true)}
           note={activeDoc && !cover ? { words: isCanvasPath(activeDoc.relativePath) ? null : docsApi.words, onHistory: () => void docsApi.openHistory(activeDoc.key) } : null}
         />
@@ -993,14 +1006,14 @@ export default function App(): JSX.Element {
         <CommandMenu
           initialQuery={palette.initialQuery}
           files={quickOpenFiles}
-          recents={recents.recents}
+          recents={recents.recents.filter((rel) => cover || rel !== activePath)}
           commands={commandsApi.commands}
           recentCommands={commandsApi.recentCommands}
           tags={aggregateTags(phase3Entries ?? []).map((t) => ({ tag: t.tag, count: t.files }))}
           onSearch={runSearchQuery}
           onOpenTag={(tag) => runSearchQuery(`tag:${tag}`)}
-          onAddTask={async (text, scheduled) => { await captureTask({ text, ...(scheduled ? { scheduled } : {}), target: "inbox" }); return true; }}
-          onOpenFile={(rel) => { commandsApi.remember("quickOpen.open"); openNote(rel); }}
+          onAddTask={(text, scheduled) => captureTask({ text, ...(scheduled ? { scheduled } : {}), target: "inbox" })}
+          onOpenFile={(rel) => { commandsApi.remember("quickOpen.open"); openNote(rel, undefined, true); }}
           onCreateFile={(name) => {
             commandsApi.remember("quickOpen.open");
             void (async () => {
@@ -1010,7 +1023,7 @@ export default function App(): JSX.Element {
               const target = resolveCreateTarget(name, treeApi.preferredNewNoteDir());
               if (!target.ok) { toast(target.error); return; }
               const created = await bridge.file.create(ws.workspaceId, target.rel);
-              if (!created.ok) { toast(`Couldn't create "${target.rel}".`); return; }
+              if (!created.ok) { toast(`Couldn’t create “${noteName(target.rel)}”.`, "error"); return; }
               workspaceIndex.upsert(ws.workspaceId, target.rel, "", created.result);
               bumpIndex();
               await refreshWorkspaceFlow({ tree: treeApi, search: searchApi }, ws);
@@ -1021,11 +1034,12 @@ export default function App(): JSX.Element {
           onClose={() => setPalette(null)}
         />
       )}
-      {shortcutsOpen && <ShortcutsDialog commands={commandsApi.commands} onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog commands={commandsApi.commands} onClose={() => setShortcutsOpen(false)}
+        onChange={() => { setShortcutsOpen(false); setSettingsTab("Hotkeys"); shell.showSettings(); }} />}
       {taskDialogOpen && workspaceApi.workspace && (
         <TaskDialog
           target={settings.taskCaptureTarget}
-          onSubmit={(input) => void captureTask(input)}
+          onSubmit={captureTask}
           onClose={() => setTaskDialogOpen(false)}
         />
       )}
@@ -1036,7 +1050,7 @@ export default function App(): JSX.Element {
       )}
       {templatePickerOpen && workspaceApi.workspace && docsApi.activeTab && (
         <TemplatePicker
-          allPaths={treeApi.entries.filter((e) => e.kind === "file").map((e) => e.relativePath)}
+          allPaths={treeApi.allFiles.map((e) => e.relativePath)}
           templateFolder={settings.templateFolder}
           onPick={(rel) => void insertTemplate(rel)}
           onClose={() => setTemplatePickerOpen(false)}
@@ -1068,9 +1082,10 @@ export default function App(): JSX.Element {
           onCopyToNote={(id) => void docsApi.copySnapshotToNewNote(id)}
         />
       )}
-      {wslApi.dialog && <WslDialog dialog={wslApi.dialog} onDistro={(d) => void wslApi.fetchUsers(d)} onConnect={(data) => void wslApi.connect(data)} onClose={wslApi.close} />}
+      {wslApi.dialog && <WslDialog dialog={wslApi.dialog} onDistro={(d) => void wslApi.fetchUsers(d)} onConnect={(data) => void wslApi.connect(data)} onClose={wslApi.close} onCopy={(text) => void notify.copyText(text, "Details copied.")} onPairLink={() => { wslApi.close(); setWsDialog({ kind: "pair" }); }} />}
+      {workspaceDialogs}
       {updatesApi.dialog && (
-        <UpdateDialog dialog={updatesApi.dialog} version={version} onClose={updatesApi.close} onDownload={() => void updatesApi.download()} />
+        <UpdateDialog dialog={updatesApi.dialog} version={version} onClose={updatesApi.close} onDownload={() => void updatesApi.download()} onCheck={() => void updatesApi.check(true)} />
       )}
       {hoverCard && (
         <PreviewCard html={hoverCard.html} fullPath={hoverCard.fullPath} x={hoverCard.x} y={hoverCard.y} />

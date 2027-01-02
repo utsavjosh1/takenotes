@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { DirectoryEntry } from "@takenotes/contracts/ipc";
 import type { CommandId } from "@takenotes/core/commands/registry";
 import { commandForKeyEventWithOverrides, type HotkeyOverrides } from "@takenotes/platform";
 import type { PlatformState } from "./use-platform";
@@ -13,6 +14,8 @@ export type GlobalKeyboardDeps = {
   executeCommand: (id: CommandId) => void;
   /** Puts the caret in the open note's name. */
   renameOpenNote: () => void;
+  /** Asks first when something in it is not saved. */
+  removeEntry: (entry: DirectoryEntry) => void;
   hotkeyOverrides?: HotkeyOverrides;
 };
 
@@ -20,7 +23,7 @@ export type GlobalKeyboardDeps = {
  * holds no state itself. Re-subscribes when its inputs change (same as the
  * inline version it replaces). */
 export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
-  const { paletteOpen, platform, tree, docs, executeCommand, renameOpenNote, hotkeyOverrides } = deps;
+  const { paletteOpen, platform, tree, docs, executeCommand, renameOpenNote, removeEntry, hotkeyOverrides } = deps;
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       // IME composition owns the keyboard (§49, §154): never fire commands
@@ -88,15 +91,15 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
       }
       if (!isMacTree && e.key === "Delete" && sel && inTree && !inField(e.target)) {
         e.preventDefault();
-        void tree.removeEntry(sel);
+        removeEntry(sel);
         return;
       }
       if (isMacTree && e.metaKey && e.key === "Backspace" && sel && inTree && !inField(e.target)) {
         e.preventDefault();
-        void tree.removeEntry(sel);
+        removeEntry(sel);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [executeCommand, renameOpenNote, paletteOpen, platform, tree, docs, hotkeyOverrides]);
+  }, [executeCommand, renameOpenNote, removeEntry, paletteOpen, platform, tree, docs, hotkeyOverrides]);
 }

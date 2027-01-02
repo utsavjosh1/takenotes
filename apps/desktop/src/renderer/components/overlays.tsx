@@ -9,7 +9,8 @@ export function ContextMenu({ menu, onClose }: { menu: NonNullable<CtxMenu>; onC
     ? { id: String(i), label: "", separator: true }
     : { id: String(i), label: it.label, ...(it.shortcut ? { hint: it.shortcut } : {}), ...(it.danger ? { danger: true } : {}), ...(it.disabled ? { disabled: true } : {}) });
   return <Menu label="Actions" anchor={{ x: menu.x, y: menu.y }} items={items} onClose={onClose}
-    onSelect={(id) => menu.items[Number(id)]?.run()} />;
+    // After the menu is gone, so the action finds the focus where it was before.
+    onSelect={(id) => { window.setTimeout(() => menu.items[Number(id)]?.run()); }} />;
 }
 
 const noteName = (relativePath: string): string => (relativePath.replace(/\\/g, "/").split("/").pop() ?? relativePath).replace(/\.md$/i, "");

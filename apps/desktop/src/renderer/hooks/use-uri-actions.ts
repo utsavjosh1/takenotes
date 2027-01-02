@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { noteName } from "../components/types";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
 import { lineForBlockId, lineForHeadingFragment } from "@takenotes/core/outline/extract";
 import type { ParsedTakenotesUri } from "@takenotes/core/uri/parse";
@@ -33,17 +34,17 @@ export function useUriActions({ workspace, docsApi, docsRef, treeApi, searchApi,
   const handleUriAction = useCallback(async (delivery: { ok: boolean; raw: string; payload: unknown }) => {
     const ws = workspace;
     const bridge = getBridge();
-    if (!ws || !bridge) { toast("Link ignored — open a workspace first.", "error"); return; }
+    if (!ws || !bridge) { toast("Open a workspace first, then try the link again.", "error"); return; }
     if (!delivery.ok) {
       const message = (delivery.payload as { message?: string } | null)?.message ?? "Malformed link.";
-      toast(`Couldn't handle link: ${message}`, "error");
+      toast(`Couldn’t open that link. ${message}`, "error");
       return;
     }
     const uri = delivery.payload as ParsedTakenotesUri;
     const failEcho = uri.errorEcho ? ` (${uri.errorEcho})` : "";
     if (uri.action.action === "open") {
       const { path, heading, block } = uri.action;
-      if (!path) { toast("Open needs a file path.", "error"); return; }
+      if (!path) { toast("That link doesn’t name a note.", "error"); return; }
       await docsApi.openFile(path);
       await treeApi.reveal(path);
       if (heading ?? block) {
@@ -53,21 +54,21 @@ export function useUriActions({ workspace, docsApi, docsRef, treeApi, searchApi,
           ? (heading ? lineForHeadingFragment(content, heading) : lineForBlockId(content, block ?? ""))
           : null;
         if (line) gotoLine(line);
-        else toast(`Opened ${path}, but the heading/block wasn't found.${failEcho}`, "error");
+        else toast(`“${noteName(path)}” is open, but the heading in the link isn’t there.${failEcho}`, "error");
       }
       return;
     }
     if (uri.action.action === "search") { runSearchQuery(uri.action.query); return; }
     if (uri.action.action === "daily") {
       const info = await bridge.daily.getToday(ws.workspaceId);
-      if (!info.ok) { toast(`Couldn't open today's note: ${info.error.message}${failEcho}`, "error"); return; }
+      if (!info.ok) { toast(`Couldn’t open today’s note. ${info.error.message}${failEcho}`, "error"); return; }
       if (info.result.exists) {
         await docsApi.openFile(info.result.relativePath);
         await treeApi.reveal(info.result.relativePath);
         return;
       }
       const created = await bridge.daily.createToday(ws.workspaceId);
-      if (!created.ok) { toast(`Couldn't create today's note: ${created.error.message}${failEcho}`, "error"); return; }
+      if (!created.ok) { toast(`Couldn’t create today’s note. ${created.error.message}${failEcho}`, "error"); return; }
       workspaceIndex.upsert(ws.workspaceId, created.result.relativePath, created.result.content, created.result.revision);
       bumpIndex();
       await treeApi.refresh(ws);
@@ -105,9 +106,9 @@ export function useUriActions({ workspace, docsApi, docsRef, treeApi, searchApi,
         if (created.error.code === "ALREADY_EXISTS") {
           await docsApi.openFile(uri.action.path);
           await treeApi.reveal(uri.action.path);
-          if (content) toast(`${uri.action.path} already exists — content not written.`, "error");
+          if (content) toast(`“${noteName(uri.action.path)}” already exists, so nothing was written.`, "error");
         } else {
-          toast(`Couldn't create ${uri.action.path}: ${created.error.message}${failEcho}`, "error");
+          toast(`Couldn’t create “${noteName(uri.action.path)}”. ${created.error.message}${failEcho}`, "error");
         }
         return;
       }

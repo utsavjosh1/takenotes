@@ -325,13 +325,6 @@ input, select, textarea { font: inherit; color: inherit; }
 /* overlays */
 .scrim { position: fixed; inset: 0; z-index: var(--z-palette); background: var(--scrim); }
 
-.list-item { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); min-height: 38px; border-radius: var(--r-in); font-size: 14px; }
-.list-item .main-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list-item .sub-label { font-size: 12px; color: var(--muted); }
-.list-item kbd { font-family: var(--font); font-size: 12px; color: var(--muted); }
-.list-item.selected { background: var(--selected); }
-.list-section { text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
-.list-item.disabled { color: var(--muted); }
 .list-section { font-size: 12px; color: var(--muted); padding: var(--space-2) var(--space-2) var(--space-1); }
 
 /* Product composition only; controls and modal behavior live in @takenotes/ui. */
@@ -345,8 +338,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .dialog-stack p { margin: 0; overflow-wrap: anywhere; }
 .dirty-prompt-actions { display: flex; justify-content: space-between; gap: var(--space-3); inline-size: 100%; }
 .supporting-copy { font-size: 12px; color: var(--muted); }
-.history-entry { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
-.history-entry > span { flex: 1 1 160px; font-size: 13px; }
 .update-notes { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; color: var(--muted); }
 .settings-h { font-size: 13px; font-weight: 600; margin: var(--space-4) 0 var(--space-2); color: var(--text); }
 .zoom-control { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -651,11 +642,6 @@ textarea.c-card { width: auto; resize: none; font: inherit; font-size: 13px; lin
 .canvas-line label { display: grid; gap: 4px; color: var(--text2); }
 
 /* Quick capture destination chips */
-.task-dialog { display: flex; flex-direction: column; gap: var(--space-2); }
-.dest { display: flex; gap: 6px; flex-wrap: wrap; }
-.dest button { padding: 4px 12px; border-radius: var(--r-pill); border: 1px solid var(--control); font-size: 13px; cursor: pointer; }
-.dest button.on { background: var(--selected); border-color: var(--accent); font-weight: 600; }
-.dest button:hover:not(.on) { background: var(--hover); }
 
 /* Settings as a page */
 .page.settings .settings-layout { gap: 22px; align-items: flex-start; }
@@ -831,22 +817,23 @@ textarea.c-card { width: auto; resize: none; font: inherit; font-size: 13px; lin
 .search-more { margin: 14px 8px 0; }
 
 /* ---------- Shortcuts dialog ---------- */
-.shortcuts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; max-height: calc(60vh / var(--app-zoom, 1)); overflow: auto; }
-.shortcuts-grid h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
+.shortcuts-grid { columns: 2; column-gap: 40px; }
+.shortcuts-grid section { break-inside: avoid; margin-bottom: 16px; }
+.shortcuts-grid h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
 .shortcuts-grid dl { margin: 0; }
-.shortcuts-grid dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.shortcuts-grid dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 13px; }
 .shortcuts-grid dd { margin: 0; }
-.shortcuts-note { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
-@media (max-width: 700px) { .shortcuts-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .shortcuts-grid { columns: 1; } }
 
-/* ---------- Quick Open / palette ---------- */
+/* ---------- Find a note, templates, import ---------- */
+.pick-list { max-height: calc(40vh / var(--app-zoom, 1)); overflow: auto; margin: 0 -8px; }
+.pick-row { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--r-in); font-size: 14px; color: var(--text2); cursor: pointer; }
+.pick-row:hover { background: var(--hover); }
+.pick-row[aria-selected="true"] { background: var(--selected); color: var(--text); }
+.kbd-table th { padding: 0 var(--space-1) var(--space-2); font-size: 12px; font-weight: 600; text-align: start; color: var(--muted); border-bottom: 1px solid var(--line); }
 
-.ui-palette-item .em { color: var(--accent); font-weight: 700; }
-.list-item.disabled { opacity: .55; cursor: default; }
-.list-item.create .main-label { color: var(--accent); }
-.list-item .concept.plain { background: var(--hover); color: var(--muted); }
+.ui-palette-item .em { color: var(--text); font-weight: 700; }
 
-.list-section { text-transform: none; }
 
 /* ---------- Favourites ---------- */
 .side-note { padding: 12px 8px; color: var(--text2); font-size: 13px; line-height: 1.5; }
@@ -894,4 +881,4 @@ textarea.c-card { width: auto; resize: none; font: inherit; font-size: 13px; lin
 .history-item:hover { background: var(--hover); }
 .history-item[aria-current="true"] { background: var(--selected); }
 .history-preview { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.history-text { margin: 0; max-height: calc(40vh / var(--app-zoom, 1)); overflow: auto; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--r-in); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.history-text { margin: 0; font-family: inherit; line-height: 1.6; max-height: calc(40vh / var(--app-zoom, 1)); overflow: auto; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--r-in); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import { ancestorsOf, DEFAULT_EXPLORER_SORT, findByFirstLetters, nameProblem, parseExplorerSort, sortEntries, type ExplorerSort } from "@takenotes/core/explorer/sort";
-import { isWslKind, trashName } from "@takenotes/platform/filesystem";
+import { isWslKind, moveToTrashLabel, trashName } from "@takenotes/platform/filesystem";
+import { useAsk } from "@takenotes/ui/dom";
 import { workspaceIndex } from "../index/workspace-index";
-import { fileName, joinRel, parentDir } from "../components/types";
+import { fileName, joinRel, noteName, parentDir } from "../components/types";
 import type { TreeState } from "../components/tree";
 import { useIndexMeta } from "../stores/index-meta";
 import { useSettingsStore } from "../stores/settings";
@@ -84,6 +85,7 @@ export function useFileTree(
   const confirmTrash = useSettingsStore((s) => s.settings.confirmTrash);
   const autoUpdateLinks = useSettingsStore((s) => s.settings.autoUpdateLinks);
   const platform = usePlatform();
+  const ask = useAsk();
 
   const [rootEntries, setEntries] = useState<DirectoryEntry[]>([]);
   // The app's own folder holds favourites and collections. It is not a place for notes.
@@ -132,7 +134,7 @@ export function useFileTree(
     if (!again) setSidebarLoading(true);
     reportHealth(null);
     const bridge = getBridge();
-    if (!bridge) { setSidebarLoading(false); errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { setSidebarLoading(false); errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     const res = await bridge.directory.list(ws.workspaceId, "");
     setSidebarLoading(false);
     if (!res.ok) {
@@ -231,7 +233,7 @@ export function useFileTree(
       const loading = new Set(tree.loading).add(dir);
       setTree((p) => ({ ...p, expanded, loading }));
       const bridge = getBridge();
-      if (!bridge) { setTree((p) => ({ ...p, expanded: new Set([...p.expanded].filter((d) => d !== dir)), loading: new Set() })); errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+      if (!bridge) { setTree((p) => ({ ...p, expanded: new Set([...p.expanded].filter((d) => d !== dir)), loading: new Set() })); errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
       const res = await bridge.directory.list(workspace.workspaceId, dir);
       const loading2 = new Set(tree.loading);
       loading2.delete(dir);
@@ -272,11 +274,11 @@ export function useFileTree(
     // Folders go through directory.create; notes through file.create (parents
     // created implicitly). Both refresh the tree when complete.
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     if (creating.folder) {
       const rel = joinRel(creatingDir, name);
       const res = await bridge.directory.create(ws.workspaceId, rel);
-      if (!res.ok) { errToast(res.error, `Couldn't create folder "${name}"`); return; }
+      if (!res.ok) { errToast(res.error, `Couldn’t create the folder “${name}”`); return; }
       setCreating(null); setCreateName("");
       if (creatingDir) {
         const res2 = await bridge.directory.list(ws.workspaceId, creatingDir);
@@ -290,7 +292,7 @@ export function useFileTree(
     const rel = joinRel(creatingDir, name);
     const target = (/\.md$/i.test(rel) ? rel : `${rel}.md`);
     const res = await bridge.file.create(ws.workspaceId, target);
-    if (!res.ok) { errToast(res.error, `Couldn't create "${target}"`); return; }
+    if (!res.ok) { errToast(res.error, `Couldn’t create “${noteName(target)}”`); return; }
     // Created files are empty: index the blank entry with its revision.
     workspaceIndex.upsert(ws.workspaceId, target, "", res.result);
     bumpIndex();
@@ -309,7 +311,7 @@ export function useFileTree(
     const dir = parentDir(entry.relativePath);
     const newRel = joinRel(dir, newName);
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't rename"); setTree((p) => ({ ...p, renaming: null })); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, "Couldn’t rename"); setTree((p) => ({ ...p, renaming: null })); return; }
     // Say what happens to links that point here before anything moves.
     if (!(await askRename(ws.workspaceId, entry.relativePath, newRel, entry.kind === "directory", autoUpdateLinks))) {
       setTree((p) => ({ ...p, renaming: null }));
@@ -323,7 +325,7 @@ export function useFileTree(
       ? await bridge.directory.rename(ws.workspaceId, entry.relativePath, newRel, { autoUpdateLinks })
       : await bridge.file.rename(ws.workspaceId, entry.relativePath, newRel, { autoUpdateLinks });
     setTree((p) => ({ ...p, renaming: null }));
-    if (!res.ok) { errToast(res.error, "Couldn't rename"); focusRow(entry.relativePath); return; }
+    if (!res.ok) { errToast(res.error, "Couldn’t rename"); focusRow(entry.relativePath); return; }
     // Rename remaps open keys in place: baselines survive the rename.
     docs.renameEntryDocs(ws.workspaceId, entry.relativePath, newRel);
     // Rename moves the index entry without re-parsing (bytes unchanged).
@@ -349,24 +351,30 @@ export function useFileTree(
   const deleteDirectory = useCallback(async (entry: DirectoryEntry) => {
     if (!workspace) return;
     const ws = workspace;
-    // WSL folders delete permanently in P1 (helper `directory.delete`):
-    // label it honestly, never as Recycle Bin trash.
-    const wslDel = isWslKind(ws.type);
-    // WSL delete is permanent (unlink): always confirm. Native trash stays setting-gated.
-    if (wslDel) {
-      if (!window.confirm(`Delete the folder “${entry.name}” forever? This can’t be undone.`)) return;
-    } else if (confirmTrash && !window.confirm(`Move the folder “${entry.name}” to the trash? You can get it back from there.`)) return;
+    // A deleted folder never goes to the system trash, on any system: the
+    // whole folder is gone. Always say so before anything in it is lost.
+    const inside = allFiles.filter((f) => f.relativePath.startsWith(`${entry.relativePath}/`)).length;
+    const askToDelete = (what: string): Promise<boolean> => ask({
+      title: "Delete this folder for good?",
+      body: `${what} It does not go to the ${trashName(platform.platform)}, so you can’t undo this.`,
+      confirm: "Delete folder", destructive: true,
+    });
+    const named = inside > 0;
+    if (named || confirmTrash || isWslKind(ws.type)) {
+      if (!await askToDelete(named ? `“${entry.name}” and the ${inside === 1 ? "file" : `${inside.toLocaleString()} files`} in it will be deleted.` : `“${entry.name}” will be deleted.`)) return;
+    }
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, `Couldn't delete folder "${entry.name}"`); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, `Couldn’t delete the folder “${entry.name}”`); return; }
     const res = await bridge.directory.delete(ws.workspaceId, entry.relativePath);
     if (!res.ok) {
       // Non-empty folders need an explicit recursive confirm (no silent wipe).
       if (res.error.code === "DIRECTORY_NOT_EMPTY") {
-        if (!window.confirm(`“${entry.name}” has notes inside. Delete it and everything in it?`)) return;
+        // Said already, unless what is inside is something the file list doesn't show.
+        if (!named && !await askToDelete(`“${entry.name}” holds files that are not in the list here. They will be deleted too.`)) return;
         const res2 = await bridge.directory.delete(ws.workspaceId, entry.relativePath, true);
-        if (!res2.ok) { errToast(res2.error, `Couldn't delete folder "${entry.name}"`); return; }
+        if (!res2.ok) { errToast(res2.error, `Couldn’t delete the folder “${entry.name}”`); return; }
       } else {
-        errToast(res.error, `Couldn't delete folder "${entry.name}"`);
+        errToast(res.error, `Couldn’t delete the folder “${entry.name}”`);
         return;
       }
     }
@@ -380,8 +388,8 @@ export function useFileTree(
       if (res2.ok) setTree((p) => ({ ...p, children: new Map(p.children).set(dir, res2.result) }));
     } else await refresh(ws);
     await rebuild(ws);
-    toast(`Deleted folder "${entry.name}".`);
-  }, [workspace, confirmTrash, errToast, toast, refresh, rebuild, docs, bumpIndex]);
+    toast(`Folder “${entry.name}” deleted.`);
+  }, [workspace, confirmTrash, allFiles, ask, platform.platform, errToast, toast, refresh, rebuild, docs, bumpIndex]);
 
   const trashEntry = useCallback(async (entry: DirectoryEntry) => {
     if (!workspace) return;
@@ -389,16 +397,23 @@ export function useFileTree(
     // WSL delete is permanent-delete in P1 (helper `file.delete`): label it
     // honestly — never "Move to trash" / Recycle Bin for WSL workspaces.
     const wsl = isWslKind(ws.type);
+    const shown = noteName(entry.name);
     // WSL trash is permanent: always confirm. Native trash stays setting-gated.
     if (wsl) {
-      if (!window.confirm(`Delete “${entry.name}” forever? This can’t be undone.`)) return;
-    } else if (confirmTrash && !window.confirm(`Move “${entry.name}” to the trash? You can get it back from there.`)) return;
+      if (!await ask({
+        title: "Delete this note for good?", confirm: "Delete for good", destructive: true,
+        body: `“${shown}” is in a Linux folder, which has no ${trashName(platform.platform)}. You can’t undo this.`,
+      })) return;
+    } else if (confirmTrash && !await ask({
+      title: `Move to the ${trashName(platform.platform)}?`, confirm: moveToTrashLabel(platform.platform),
+      body: `“${shown}” leaves your workspace. You can put it back from the ${trashName(platform.platform)}.`,
+    })) return;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     // Keep the text so Undo can put the note back (the OS trash has no restore call).
     const before = wsl ? null : await bridge.file.read(ws.workspaceId, entry.relativePath);
     const res = await bridge.file.trash(ws.workspaceId, entry.relativePath);
-    if (!res.ok) { errToast(res.error, wsl ? `Couldn't delete "${entry.name}"` : undefined); return; }
+    if (!res.ok) { errToast(res.error, `Couldn’t delete “${shown}”`); return; }
     docs.removeEntryDocs(ws.workspaceId, entry.relativePath);
     workspaceIndex.removePrefix(ws.workspaceId, entry.relativePath);
     bumpIndex();
@@ -408,20 +423,20 @@ export function useFileTree(
       if (res2.ok) setTree((p) => ({ ...p, children: new Map(p.children).set(dir, res2.result) }));
     } else await refresh(ws);
     await rebuild(ws);
-    if (isWslKind(ws.type)) toast(`Permanently deleted "${entry.name}". This cannot be undone — WSL workspaces don't use the ${trashName(platform.platform)}.`);
+    if (isWslKind(ws.type)) toast(`“${shown}” deleted.`);
     else {
       const saved = before && before.ok ? before.result : null;
-      toast(`Moved "${entry.name.replace(/\.md$/i, "")}" to the ${trashName(platform.platform)}.`, "info", saved ? {
+      toast(`“${shown}” moved to the ${trashName(platform.platform)}.`, "info", saved ? {
         label: "Undo",
         run: () => {
           void (async () => {
             const created = await bridge.file.create(ws.workspaceId, entry.relativePath);
-            if (!created.ok) { errToast(created.error, "Couldn't restore the note"); return; }
+            if (!created.ok) { errToast(created.error, "Couldn’t restore the note"); return; }
             const written = await bridge.file.write({
               workspaceId: ws.workspaceId, relativePath: entry.relativePath, content: saved.content,
               expectedHash: created.result.hash, newlineStyle: saved.newlineStyle, hadBom: saved.hadBom,
             });
-            if (!written.ok) { errToast(written.error, "Couldn't restore the note"); return; }
+            if (!written.ok) { errToast(written.error, "Couldn’t restore the note"); return; }
             workspaceIndex.upsert(ws.workspaceId, entry.relativePath, saved.content, written.result);
             bumpIndex();
             await reloadDir(ws, parentDir(entry.relativePath));
@@ -430,7 +445,7 @@ export function useFileTree(
         },
       } : undefined);
     }
-  }, [workspace, confirmTrash, errToast, toast, refresh, rebuild, docs, bumpIndex, platform.platform]);
+  }, [workspace, confirmTrash, ask, errToast, toast, refresh, rebuild, docs, bumpIndex, platform.platform]);
 
   /** Re-list one directory without collapsing anything else. */
   const reloadDir = useCallback(async (ws: WorkspaceInfo, dir: string) => {
@@ -451,7 +466,7 @@ export function useFileTree(
       const res = m.dir
         ? await bridge.directory.rename(ws.workspaceId, m.from, m.to, { autoUpdateLinks })
         : await bridge.file.rename(ws.workspaceId, m.from, m.to, { autoUpdateLinks });
-      if (!res.ok) { errToast(res.error, `Couldn't move "${fileName(m.from)}"`); continue; }
+      if (!res.ok) { errToast(res.error, `Couldn’t move “${noteName(m.from)}”`); continue; }
       docs.renameEntryDocs(ws.workspaceId, m.from, m.to);
       if (m.dir) workspaceIndex.movePrefix(ws.workspaceId, m.from, m.to);
       else workspaceIndex.move(ws.workspaceId, m.from, m.to);
@@ -481,8 +496,8 @@ export function useFileTree(
     if (pairs.length === 0) return;
     const moved = await applyMoves(ws, pairs);
     if (moved.length === 0) return;
-    const label = moved.length === 1 ? `"${fileName(moved[0]!.to).replace(/\.md$/i, "")}"` : `${moved.length} items`;
-    toast(`Moved ${label} to ${destDir ? `"${fileName(destDir)}"` : "the top folder"}.`, "info", {
+    const label = moved.length === 1 ? `“${noteName(moved[0]!.to)}”` : `${moved.length} items`;
+    toast(`Moved ${label} to ${destDir ? `“${fileName(destDir)}”` : "the top folder"}.`, "info", {
       label: "Undo",
       run: () => { void applyMoves(ws, moved.map((m) => ({ from: m.to, to: m.from, dir: m.dir }))); },
     });
@@ -512,7 +527,11 @@ export function useFileTree(
     await (entry.kind === "directory" ? deleteDirectory(entry) : trashEntry(entry));
     const stillThere = document.querySelector(`[role="treeitem"][data-rel="${CSS.escape(entry.relativePath)}"]`) !== null;
     const target = stillThere ? entry : next;
-    if (!inTree || !target) return;
+    if (!inTree || !target) {
+      // What had the focus went with the note.
+      if (document.activeElement === document.body) document.getElementById("main-content")?.focus();
+      return;
+    }
     setTree((p) => ({ ...p, selected: target.relativePath }));
     focusRow(target.relativePath);
   }, [deleteDirectory, trashEntry, visibleRows]);
@@ -546,7 +565,7 @@ export function useFileTree(
     if (!workspace) return;
     const ws = workspace;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     const existing = new Set(allFiles.map((f) => f.relativePath.toLowerCase()));
     let target = joinRel(dir, "Untitled.md");
     for (let i = 1; existing.has(target.toLowerCase()); i += 1) target = joinRel(dir, `Untitled ${i}.md`);
@@ -555,7 +574,7 @@ export function useFileTree(
       target = joinRel(dir, `Untitled ${i}.md`);
       res = await bridge.file.create(ws.workspaceId, target);
     }
-    if (!res.ok) { errToast(res.error, `Couldn't create "${target}"`); return; }
+    if (!res.ok) { errToast(res.error, `Couldn’t create “${noteName(target)}”`); return; }
     workspaceIndex.upsert(ws.workspaceId, target, "", res.result);
     bumpIndex();
     if (dir) {
@@ -574,7 +593,7 @@ export function useFileTree(
     if (!workspace) return;
     const ws = workspace;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
     const known = new Set<string>();
     for (const e of entries) known.add(e.relativePath.toLowerCase());
     for (const kids of tree.children.values()) for (const e of kids) known.add(e.relativePath.toLowerCase());
@@ -586,7 +605,7 @@ export function useFileTree(
       target = joinRel(dir, `Untitled ${i}.canvas`);
       res = await bridge.file.create(ws.workspaceId, target);
     }
-    if (!res.ok) { errToast(res.error, `Couldn't create "${target}"`); return; }
+    if (!res.ok) { errToast(res.error, `Couldn’t create “${noteName(target)}”`); return; }
     if (dir) {
       const res2 = await bridge.directory.list(ws.workspaceId, dir);
       if (res2.ok) setTree((p) => ({ ...p, expanded: new Set(p.expanded).add(dir), children: new Map(p.children).set(dir, res2.result) }));

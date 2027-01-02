@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canDismissDialog, emptyToasts, flattenGroups, menuMove, navigableIndices, paletteMove, placeOverlay,
-  saveStatus, splitOverflow, tabMove, toastReducer, typeaheadAppend, typeaheadFind, TOAST_QUEUE_MAX,
+  saveStatus, splitOverflow, tabMove, toastDuration, toastReducer, typeaheadAppend, typeaheadFind, TOAST_MAX,
   type MenuEntry, type ToastState,
 } from "../../packages/ui/src/index";
 
@@ -76,48 +76,42 @@ describe("menu navigation", () => {
   });
 });
 
-describe("toast queue", () => {
+describe("toasts", () => {
   const push = (s: ToastState, text: string, extra: object = {}) => toastReducer(s, { type: "push", text, ...extra });
-  it("shows one at a time and advances in order", () => {
-    let s = push(push(push(emptyToasts, "a"), "b"), "c");
-    expect(s.current?.text).toBe("a");
-    expect(s.queue.map((t) => t.text)).toEqual(["b", "c"]);
-    s = toastReducer(s, { type: "end", id: s.current!.id });
-    expect(s.current?.text).toBe("b");
-    s = toastReducer(s, { type: "end", id: s.current!.id });
-    s = toastReducer(s, { type: "end", id: s.current!.id });
-    expect(s.current).toBeNull();
+  const texts = (s: ToastState) => s.items.map((t) => t.text);
+  it("a new message takes the place of the last plain one, so none runs late", () => {
+    expect(texts(push(push(push(emptyToasts, "a"), "b"), "c"))).toEqual(["c"]);
   });
-  it("an error replaces plain information at once", () => {
-    const s = push(push(emptyToasts, "info"), "boom", { kind: "error" });
-    expect(s.current?.text).toBe("boom");
-    expect(s.current?.kind).toBe("error");
+  it("an Undo offer stays while other messages come and go", () => {
+    let s = push(push(emptyToasts, "Deleted", { undoLabel: "Undo" }), "Text copied.");
+    expect(texts(s)).toEqual(["Deleted", "Text copied."]);
+    s = push(s, "boom", { kind: "error" });
+    expect(texts(s)).toEqual(["Deleted", "boom"]);
   });
-  it("an error never hides an Undo offer: it waits first in line", () => {
-    const s = push(push(push(emptyToasts, "Deleted", { undoLabel: "Undo" }), "later"), "boom", { kind: "error" });
-    expect(s.current?.text).toBe("Deleted");
-    expect(s.queue.map((t) => t.text)).toEqual(["boom", "later"]);
+  it("two deletes in a row can both be undone, even with the same words", () => {
+    const s = push(push(emptyToasts, "Deleted", { undoLabel: "Undo" }), "Deleted", { undoLabel: "Undo" });
+    expect(s.items).toHaveLength(2);
+    expect(new Set(s.items.map((t) => t.id)).size).toBe(2);
   });
-  it("a second error does not replace a visible error", () => {
-    const s = push(push(emptyToasts, "e1", { kind: "error" }), "e2", { kind: "error" });
-    expect(s.current?.text).toBe("e1");
-    expect(s.queue[0]?.text).toBe("e2");
+  it("the same error is said once", () => {
+    expect(texts(push(push(emptyToasts, "e", { kind: "error" }), "e", { kind: "error" }))).toEqual(["e"]);
   });
-  it("ending a queued toast removes only it; unknown ids change nothing", () => {
-    const s = push(push(push(emptyToasts, "a"), "b"), "c");
-    const t = toastReducer(s, { type: "end", id: s.queue[0]!.id });
-    expect(t.queue.map((x) => x.text)).toEqual(["c"]);
-    expect(toastReducer(t, { type: "end", id: 999 })).toEqual(t);
+  it("ending one removes only it; unknown ids change nothing", () => {
+    const s = push(push(emptyToasts, "a", { undoLabel: "Undo" }), "b");
+    expect(texts(toastReducer(s, { type: "end", id: s.items[0]!.id }))).toEqual(["b"]);
+    expect(toastReducer(s, { type: "end", id: 999 })).toEqual(s);
   });
-  it("caps the queue and gives unique ids", () => {
+  it("never shows more than the limit; the oldest goes first", () => {
     let s = emptyToasts;
-    for (let i = 0; i < 20; i++) s = push(s, `t${i}`);
-    expect(s.queue).toHaveLength(TOAST_QUEUE_MAX);
-    expect(new Set([s.current!.id, ...s.queue.map((t) => t.id)]).size).toBe(TOAST_QUEUE_MAX + 1);
+    for (let i = 0; i < 6; i++) s = push(s, `t${i}`, { undoLabel: "Undo" });
+    expect(texts(s)).toEqual(["t3", "t4", "t5"]);
+    expect(s.items).toHaveLength(TOAST_MAX);
   });
-  it("carries the Undo label only when given", () => {
-    expect(push(emptyToasts, "x").current).not.toHaveProperty("undoLabel");
-    expect(push(emptyToasts, "x", { undoLabel: "Undo" }).current?.undoLabel).toBe("Undo");
+  it("Undo offers and errors stay for ten seconds, plain messages for four", () => {
+    const time = (extra: object) => toastDuration(push(emptyToasts, "x", extra).items[0]!);
+    expect(time({})).toBe(4000);
+    expect(time({ undoLabel: "Undo" })).toBe(10_000);
+    expect(time({ kind: "error" })).toBe(10_000);
   });
 });
 
