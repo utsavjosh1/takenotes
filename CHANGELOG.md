@@ -4,6 +4,11 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Added
+
+- Code has colours, for about 150 languages. Name the language on the first
+  fence line, as in ```` ```python ````.
+
 ### Changed
 
 - Tables are a real grid, with columns that line up. Wide ones move sideways on
