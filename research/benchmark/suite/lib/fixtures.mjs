@@ -39,6 +39,10 @@ export function writeWorkspace(dir, count) {
     writeFileSync(file, smallNote(i, count));
   }
   // Listed last, so its tag shows up only once every note has been read.
+  writeLast(dir);
+}
+
+function writeLast(dir) {
   mkdirSync(path.join(dir, "zz-last"), { recursive: true });
   writeFileSync(path.join(dir, "zz-last", "last.md"), "# Last\n\n#sentineltag\n");
 }
@@ -72,4 +76,5 @@ export function writeBigNotes(dir) {
   mkdirSync(dir, { recursive: true });
   for (const [name, bytes] of BIG_SIZES) writeFileSync(path.join(dir, `big-${name}.md`), bigNote(bytes));
   for (let i = 0; i < 5; i++) writeFileSync(path.join(dir, `small-${i}.md`), smallNote(i, 5));
+  writeLast(dir);
 }

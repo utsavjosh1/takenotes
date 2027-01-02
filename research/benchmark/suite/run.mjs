@@ -47,7 +47,7 @@ async function startupSuite() {
       const t = Date.now();
       await app.openWorkspace(a.page);
       await app.expandFolder(a.page, "folder-000");
-      await a.page.waitForSelector(`.tree-row[data-rel="${noteRel(1)}"]`);
+      await a.page.locator(`.tree-row[data-rel="${noteRel(1)}"]`).waitFor();
       await app.openFile(a.page, noteRel(1), "Heading");
       await a.page.click(".cm-content");
       await a.page.evaluate(() => { window.__bench.keys = []; });
@@ -115,7 +115,7 @@ async function editorSuite() {
     const r = { name, bytes };
     try {
       await a.cdp.send("Performance.enable");
-      await app.openWorkspace(page); await app.waitIndexed(page).catch(() => undefined); await app.showRail(page, "Files");
+      await app.openWorkspace(page); await app.waitIndexed(page); await app.showRail(page, "Files");
       await app.openFile(page, "small-0.md", "Heading"); await sleep(3000);
       r.before = { memory: memoryOf(await sampler.sample()), jsHeapMB: await jsHeap(a) };
       await page.evaluate(() => { window.__bench.long = []; });
@@ -131,7 +131,7 @@ async function editorSuite() {
       r.scrollFrames = { ...stats(sc.result), over33ms: sc.result.filter((x) => x > 33.4).length }; r.scrollUse = sc.usage;
 
       // Typing in the middle of what is on screen near the top.
-      await page.evaluate(() => { document.querySelector(".cm-scroller").scrollTop = 0; }); await sleep(500);
+      await page.evaluate(() => { document.querySelector(".editor-scroll").scrollTop = 0; }); await sleep(500);
       await page.locator(".cm-line", { hasText: "First words here" }).first().click(); await page.keyboard.press("End");
       const ty = await measure(sampler, () => app.typeKeys(page, ` ${SENTENCE}`));
       r.typing = { ...stats(ty.result.keys), freezes: ty.result.long.length, longestFreezeMs: Math.max(0, ...ty.result.long) }; r.typingUse = ty.usage;
@@ -139,7 +139,8 @@ async function editorSuite() {
 
       // What the app does by itself after the last letter: saving and everything it sets off.
       const t = Date.now();
-      await waitSaved(page).then(() => { r.savedAfterMs = Date.now() - t; }).catch(() => { r.savedAfterMs = null; });
+      r.onDiskAfterMs = null;
+      while (r.onDiskAfterMs === null && Date.now() - t < 60_000) { await sleep(100); if (readFileSync(path.join(ws, rel), "utf8").includes(SENTENCE)) r.onDiskAfterMs = Date.now() - t; }
       await sleep(4000);
       const quiet = await measure(sampler, () => sleep(5000)); r.quietUse = quiet.usage;
       await page.evaluate(() => { window.__bench.long = []; });
@@ -161,7 +162,7 @@ async function editorSuite() {
       await page.keyboard.press("Control+Home");
 
       // Find in this note.
-      await page.keyboard.press("Control+f"); await page.waitForSelector(".find-in[name=search]");
+      await page.keyboard.press("Control+f"); await page.locator(".find-in[name=search]").waitFor();
       r.findInNoteMs = round(await page.evaluate(() => window.__bench.until(() => {
         const f = document.querySelector(".find-in[name=search]"); f.value = "lantern"; f.value = "kettle"; f.dispatchEvent(new Event("input", { bubbles: true }));
       }, () => /match/.test(document.querySelector(".find-count").textContent) && !/^No/.test(document.querySelector(".find-count").textContent))));
@@ -204,7 +205,7 @@ async function workspaceSuite() {
     r.loaded = { memory: memoryOf(await sampler.sample(true)), jsHeapMB: await jsHeap(a) };
     r.idleNothingOpenUse = (await measure(sampler, () => sleep(20_000))).usage;
 
-    await app.expandFolder(page, "folder-000"); await page.waitForSelector(`.tree-row[data-rel="${noteRel(1)}"]`);
+    await app.expandFolder(page, "folder-000"); await page.locator(`.tree-row[data-rel="${noteRel(1)}"]`).waitFor();
     const opens = [];
     for (let i = 1; i <= 10; i++) { opens.push(await app.openFile(page, noteRel(i), `Heading ${i}`)); await sleep(150); }
     r.openNote = stats(opens);

@@ -52,7 +52,7 @@ export async function launch({ exe, userData, workspace, sampler: withSampler = 
   const pageSeenMs = Date.now() - t0;
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   const page = browser.contexts()[0].pages()[0];
-  await page.waitForSelector(".welcome .recent-item, .welcome-actions button", { timeout: 60_000 });
+  await page.locator(".welcome .recent-item, .welcome-actions button").first().waitFor({ timeout: 60_000 });
   const firstScreenMs = Date.now() - t0;
   const paint = await page.evaluate(() => ({
     origin: performance.timeOrigin, url: location.href,
@@ -89,7 +89,7 @@ function installHelpers() {
   const B = (window.__bench = { keys: [], long: [], gaps: [], afterPaint });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) B.long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: "longtask" });
   // From the moment the system hands over the key to the moment the result is painted.
-  document.addEventListener("keydown", (e) => { const t = e.timeStamp; void afterPaint().then((p) => B.keys.push(p - t)); }, true);
+  document.addEventListener("keydown", (e) => { if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return; const t = e.timeStamp; void afterPaint().then((p) => B.keys.push(p - t)); }, true);
   // Does `act`, then waits until `test` is true and painted.
   B.until = async (act, test, timeout = 60000) => {
     const t = performance.now();
@@ -124,7 +124,8 @@ export async function waitIndexed(page, timeout = 300_000) {
 
 /** Clicks a file in the list. Resolves with ms until its text is painted. */
 export async function openFile(page, rel, text) {
-  await page.waitForSelector(`.tree-row[data-rel="${rel}"]`, { timeout: 30_000 });
+  // A locator, not waitForSelector: that one returns a handle which keeps the old file list in memory.
+  await page.locator(`.tree-row[data-rel="${rel}"]`).waitFor({ state: "visible", timeout: 30_000 });
   return page.evaluate(([r, t]) => window.__bench.until(
     () => document.querySelector(`.tree-row[data-rel="${r}"]`).click(),
     () => document.querySelector(".cm-content")?.textContent.includes(t) ?? false), [rel, text]);
