@@ -47,13 +47,13 @@ type Harness = {
   insecure: boolean;
 };
 
-async function makeHarness(options: { insecure?: boolean; sessionTtlMs?: number } = {}): Promise<Harness> {
+async function makeHarness(options: { insecure?: boolean; sessionTtlMs?: number; now?: () => number } = {}): Promise<Harness> {
   const insecure = options.insecure ?? true;
   const dataDir = tempDir("takenotes-gatec-");
   const appDir = join(dataDir, "app");
   const workspacesDir = join(dataDir, "workspaces");
   await FileOwnerAuth.bootstrap(appDir, PASSWORD);
-  const auth = await FileOwnerAuth.open({ appDir, insecureHttp: insecure, sessionTtlMs: options.sessionTtlMs });
+  const auth = await FileOwnerAuth.open({ appDir, insecureHttp: insecure, sessionTtlMs: options.sessionTtlMs, now: options.now });
   const registry = new PersistentServerWorkspaceRegistry(join(appDir, "workspaces.json"));
   const ws = await registry.registerManagedWorkspace("Notes", workspacesDir, "notes");
   writeFileSync(join(ws.root, "README.md"), "# Notes\n");
@@ -240,11 +240,14 @@ describe("Gate C remote-client proof", () => {
   });
 
   it("expired sessions fail closed", async () => {
-    const h = await makeHarness({ sessionTtlMs: 40 });
+    // A clock the test moves itself: a real 40ms session could end before the
+    // first read on a busy computer.
+    let time = Date.now();
+    const h = await makeHarness({ sessionTtlMs: 40, now: () => time });
     try {
       await h.client.login(PASSWORD);
       expect((await h.client.noteRead(h.workspaceId, "README.md")).ok).toBe(true);
-      await new Promise((r) => setTimeout(r, 80));
+      time += 80;
       expect(await h.client.noteRead(h.workspaceId, "README.md")).toMatchObject({
         ok: false,
         error: { code: "PERMISSION_DENIED" },
