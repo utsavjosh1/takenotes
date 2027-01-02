@@ -85,7 +85,7 @@ describe("hosting rules", () => {
   const rule = (source: string, key: string) => hosting.headers.find((h) => h.source === source)!.headers.find((h) => h.key === key)!.value;
 
   it("allow the one script inside the page, by its exact text", () => {
-    const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8"))![1]!;
+    const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8"))![1]!.replaceAll("\r\n", "\n"); // a browser reads every line end as \n
     const hash = createHash("sha256").update(script).digest("base64");
     const policy = rule("/(.*)", "Content-Security-Policy");
     expect(policy, "index.html changed: put this hash in apps/web/vercel.json").toContain(`'sha256-${hash}'`);
