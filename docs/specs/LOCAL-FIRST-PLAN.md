@@ -1,12 +1,12 @@
 # TakeNote — Local-First Plan (free, zero running cost)
 
-Status: proposal · Date: 2026-10-27 · Supersedes the paid/account/license direction (moved to `docs/later/`)
+Status: proposal · Date: 2026-10-27 · Supersedes the paid/account/license direction
 Inputs: `docs/roadmap.md` (Steps 0–9), ADR-0008/0009/0012/0014, `docs/guides/mcp.md`
 
 ## 1. Scope
 
 **In:** everything runs on the user's machine or on a server *they* run (WSL, LAN, Docker). MIT, no accounts, no payments, no telemetry, no cloud bill.
-**Out (until asked):** licensing, Google login, hosted MCP, sync, public share links, subscriptions → `docs/later/`.
+**Out (until asked):** licensing, Google login, hosted MCP, sync, public share links, subscriptions.
 
 **Positioning** — what no other notes app does: *Markdown files in your Linux home, usable from Windows UI, and your AI agents (in WSL, Claude Code, Cursor, Codex) read and write the same files through MCP to plan your day.* Everything else is table stakes; this is the reason to exist. Sequence the work around it.
 
@@ -74,7 +74,7 @@ Full design in §4. Reversible, behind a flag, helper kept until parity.
 Appearance/a11y baseline (Step 9), Markdown + Obsidian-folder import, URI scheme (`takenotes://`), mobile as "open the same folder via your sync tool".
 
 ### Tier G — Demand-gated (no work until asked)
-Graph, Canvas, regex/advanced search, Bases-style views, themes marketplace, plugins, Vim mode, everything in `docs/later/`.
+Graph, Canvas, regex/advanced search, Bases-style views, themes marketplace, plugins, Vim mode.
 
 ## 4. Client/server for WSL (the user-management fix)
 
@@ -118,11 +118,11 @@ AI agent in WSL ── MCP http://127.0.0.1:<port>/mcp ────────�
 ## 7. Decisions recorded
 | Question | Decision |
 |---|---|
-| Pricing | Free, MIT. Paid ideas parked in `docs/later/`, demand-triggered |
+| Pricing | Free, MIT. Paid ideas deferred, demand-triggered |
 | Local MCP | Free; HTTP on loopback + stdio bridge |
 | Google Calendar | ICS read-only first; two-way = BYO OAuth client, local tokens |
 | Google login | Not needed locally; deferred |
-| Devices/refunds/shares | Deferred with pricing (`docs/later/03`) |
+| Devices/refunds/shares | Deferred with pricing |
 | WSL | Server per Linux user, helper retired after parity |
 | Mobile | Folder-sync workflow, no custom sync |
 

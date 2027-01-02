@@ -1,6 +1,6 @@
 # Roadmap — takenotes
 
-Source of truth: `CONTEXT.md` + `docs/decisions/` + this file + `docs/research/OBSIDIAN_FEATURES_CURRENT.md` (feature reference, not a plan). Implement against these decisions. No further design expansion without a grill round.
+Source of truth: `CONTEXT.md` + `docs/decisions/` + this file. Implement against these decisions. No further design expansion without a grill round.
 
 Ownership rule (ADR-0008): user Markdown/files are authoritative. `.takenotes/` holds workspace-traveling definitions only. Rebuildable index/cache/grants/logs live in app-data — deleting them loses no notes. Vocabulary: Workspace (never Vault), Collection (never Base), Favorite (never Bookmark), Connection (WSL only, post-MVP).
 
