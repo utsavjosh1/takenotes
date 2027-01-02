@@ -42,7 +42,7 @@ function platformLabel(kind: WorkspaceKind, distro?: string, linuxUser?: string)
 }
 
 export function statusSegments(input: StatusInput): StatusSegments {
-  // The seven honest states and their words come from the shared decision rules.
+  // The honest save states and their words come from the shared decision rules.
   let save = input.doc === "clean" || input.doc === "error" ? "" : SAVE_STATES[input.doc].label;
   if (input.doc === "error") save = "Error";
   if (input.doc === "saved" && input.savedAt) save = `Saved ${input.savedAt}`;

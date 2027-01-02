@@ -59,9 +59,21 @@ describe("trust layer is wired into the app", () => {
   });
   it("shows every banner and dialog", () => {
     const app = src("App.tsx");
-    for (const c of ["ConflictBanner", "DeletedBanner", "ReadOnlyBanner", "DisconnectedBanner", "CompareDialog", "SaveFailureDialogView", "RenamePreviewDialog"]) expect(app).toContain(`<${c}`);
+    for (const c of ["ConflictBanner", "DeletedBanner", "ReadOnlyBanner", "DisconnectedBanner", "CompareDialog", "SaveFailedNotice", "RenamePreviewDialog"]) expect(app).toContain(`<${c}`);
     const ui = src("components/trust-ui.tsx");
     for (const w of ["Save as new note", "Restore note", "Copy details", "Reconnect", "Copy to a new note", "Compare"]) expect(ui).toContain(w);
+  });
+  it("a failed save is a notice under the note, never a dialog over the writing", () => {
+    const ui = src("components/trust-ui.tsx");
+    const notice = ui.slice(ui.indexOf("export function SaveFailedNotice"), ui.indexOf("export function CompareDialog"));
+    expect(notice).toContain("<Notice");
+    expect(notice).not.toContain("<Dialog");
+    const app = src("App.tsx");
+    expect(app.indexOf("<SaveFailedNotice")).toBeGreaterThan(app.indexOf("<PaneView"));
+  });
+  it("copies are made with their text, so a full disk cannot leave an empty note", () => {
+    expect(docs).not.toMatch(/bridge\.file\.create\(/);
+    expect(src("App.tsx")).toContain("createNoteWith(bridge, ws.workspaceId, target, doc)");
   });
   it("both rename paths ask first and the status bar uses the seven states", () => {
     expect(src("hooks/use-file-tree.ts")).toContain("askRename(");

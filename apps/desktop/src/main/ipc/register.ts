@@ -883,11 +883,11 @@ export function registerIpc(broadcast: (kind: string, payload: unknown) => void)
     return { ok: true, result: out.revision };
   });
 
-  ipcMain.handle("file:create", async (event, workspaceId: unknown, relativePath: unknown) => {
+  ipcMain.handle("file:create", async (event, workspaceId: unknown, relativePath: unknown, content: unknown) => {
     if (!senderIsOurs(event)) throw new Error("Unauthorized sender.");
     const wid = validateWorkspaceId(workspaceId);
     if ("error" in wid) return { ok: false, error: wid.error };
-    if (typeof relativePath !== "string") {
+    if (typeof relativePath !== "string" || (content !== undefined && typeof content !== "string")) {
       return { ok: false, error: { code: "INVALID_REQUEST", message: "Invalid file create request." } };
     }
     const reg = workspaces.get(wid.workspaceId);
@@ -895,7 +895,7 @@ export function registerIpc(broadcast: (kind: string, payload: unknown) => void)
     const prep = handlerRel(reg, relativePath, false);
     if ("error" in prep) return { ok: false, error: prep.error };
     const rel = prep.rel;
-    const out = await getNotes().createFile(wid.workspaceId, rel);
+    const out = await getNotes().createFile(wid.workspaceId, rel, content);
     if ("error" in out) return { ok: false, error: out.error };
     return { ok: true, result: out.revision };
   });

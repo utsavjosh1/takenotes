@@ -8,15 +8,19 @@ import {
   closeOtherTabs,
   closeUnpinnedTabs,
   createLayout,
+  docBySession,
   isPinned,
   markConflict,
   markSaved,
+  markSaveFailed,
   markSaving,
   openDoc,
   popClosedTab,
   removeDocsForEntry,
+  replaceDocContent,
   reorderTabs,
   resolveDoc,
+  sessionOf,
   tabDocs,
   togglePinned,
   updateDocContent,
@@ -153,5 +157,34 @@ describe("single tab layout", () => {
     l = removeDocsForEntry(l, "ws", "dir");
     expect(Object.keys(l.docs)).toHaveLength(0);
     expect(l.openKeys).toHaveLength(0);
+  });
+});
+
+describe("one editor per open note", () => {
+  it("keeps the same editor through a rename, so typed words are not lost", () => {
+    let l = openDoc(createLayout(), doc("Untitled.md"));
+    const session = sessionOf(activeDoc(l)!);
+    l = applyRename(l, "ws", "Untitled.md", "Shopping.md");
+    expect(sessionOf(activeDoc(l)!)).toBe(session);
+    expect(docBySession(l, session)?.relativePath).toBe("Shopping.md");
+    // The next new note takes the old name and must get its own editor.
+    l = openDoc(l, doc("Untitled.md"));
+    expect(sessionOf(activeDoc(l)!)).not.toBe(session);
+    expect(docBySession(l, session)?.relativePath).toBe("Shopping.md");
+  });
+  it("tells the editor when the text was replaced from outside, and not when it was typed", () => {
+    let l = openDoc(createLayout(), doc("a.md"));
+    l = updateDocContent(l, "ws:a.md", "typed");
+    expect(activeDoc(l)!.replaced ?? 0).toBe(0);
+    l = resolveDoc(l, "ws:a.md", "from disk", "r2");
+    expect(activeDoc(l)!.replaced).toBe(1);
+    l = replaceDocContent(l, "ws:a.md", "draft");
+    expect(activeDoc(l)).toMatchObject({ replaced: 2, dirty: true, content: "draft" });
+  });
+  it("a failed save keeps the text unsaved, and the reason goes when a save lands", () => {
+    let l = updateDocContent(openDoc(createLayout(), doc("a.md")), "ws:a.md", "words");
+    l = markSaveFailed(l, "ws:a.md", { cause: "The disk is full.", full: true, message: "ENOSPC" });
+    expect(activeDoc(l)).toMatchObject({ dirty: true, content: "words", saveError: { full: true } });
+    expect(activeDoc(markSaved(l, "ws:a.md", "r2", "now"))!.saveError).toBeUndefined();
   });
 });

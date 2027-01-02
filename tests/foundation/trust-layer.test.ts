@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contentRev, FileStoreError, MemoryFileStore } from "@takenotes/core/ports/file-store";
 import {
-  classifySaveFailure, decideExternalChange, lineCount, saveStateOf, sideBySide, snapshotLabel,
+  classifySaveFailure, decideExternalChange, lineCount, saveFailureWords, saveStateOf, sideBySide, snapshotLabel,
 } from "@takenotes/core/save/decisions";
 
 /** A tiny stand-in for one open note, driven only by the shared decision rules and a FileStore. It proves none of the scenarios can lose text. */
@@ -151,6 +151,10 @@ describe("snapshots and comparing", () => {
     const rows = sideBySide("a\nb\nc", "a\nB\nc\nd");
     expect(rows.map((r) => [r.left?.kind ?? "-", r.right?.kind ?? "-"])).toEqual([["same", "same"], ["del", "-"], ["-", "add"], ["same", "same"], ["-", "add"]]);
   });
+  it("a failed save says why; a full disk does not offer a second file", () => {
+    expect(saveFailureWords({ code: "UNKNOWN", message: "m", detail: "ENOSPC" })).toMatchObject({ full: true, cause: expect.stringContaining("disk is full") });
+    expect(saveFailureWords({ code: "UNKNOWN", message: "m" })).toMatchObject({ full: false, cause: expect.stringContaining("still here") });
+  });
   it("states: the most serious wins; line counts", () => {
     const base = { dirty: true, saving: false, conflict: false };
     expect(saveStateOf({ ...base, conflict: true, offline: true })).toBe("conflict");
@@ -158,6 +162,8 @@ describe("snapshots and comparing", () => {
     expect(saveStateOf({ ...base, readOnly: true })).toBe("readonly");
     expect(saveStateOf({ ...base, offline: true })).toBe("disconnected");
     expect(saveStateOf({ ...base, saving: true })).toBe("saving");
+    expect(saveStateOf({ ...base, failed: true })).toBe("failed");
+    expect(saveStateOf({ ...base, failed: true, conflict: true })).toBe("conflict");
     expect(saveStateOf(base)).toBe("unsaved");
     expect(saveStateOf({ dirty: false, saving: false, conflict: false })).toBe("saved");
     expect(lineCount("")).toBe(0);

@@ -15,7 +15,8 @@ export type TabsProps = {
   label?: string;
 };
 const GUESS = 140;
-const MORE = 40;
+/** Room kept for the "more tabs" button, up to three digits. */
+const MORE = 56;
 
 /** 36px strip, 32px tabs, accent line on the active one. Arrows move and open
  * the tab, Delete or middle-click closes. Tabs that do not fit go into a menu;
@@ -37,10 +38,13 @@ export function Tabs({ tabs, activeId, onActivate, onClose, onContext, onReorder
       const w = node.getBoundingClientRect().width;
       if (w && widths.current.get(node.dataset.tabId!) !== w) { widths.current.set(node.dataset.tabId!, w); changed = true; }
     });
-    const measure = () => setAvailable(el.clientWidth - 12);
+    // The whole bar, not the list: the list shrinks when the "more" button
+    // grows a digit, and measuring that made the count flip back and forth.
+    const bar = el.parentElement!;
+    const measure = () => setAvailable(bar.clientWidth - 12);
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    ro.observe(bar);
     if (changed) bump((n) => n + 1);
     return () => ro.disconnect();
   });

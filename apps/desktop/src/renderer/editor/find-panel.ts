@@ -9,7 +9,7 @@ export function createFindPanel(view: EditorView): Panel {
   dom.className = "find-bar";
   dom.setAttribute("role", "search");
   dom.innerHTML = `
-    <input class="find-in" name="search" placeholder="Find" aria-label="Find in note" spellcheck="false">
+    <input class="find-in" name="search" main-field="true" placeholder="Find" aria-label="Find in note" spellcheck="false">
     <span class="find-count" aria-live="polite"></span>
     <button type="button" class="find-btn" data-a="prev" aria-label="Previous match" title="Previous (Shift+Enter)">↑</button>
     <button type="button" class="find-btn" data-a="next" aria-label="Next match" title="Next (Enter)">↓</button>

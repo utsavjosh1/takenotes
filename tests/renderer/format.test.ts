@@ -34,7 +34,7 @@ function fmt(state: EditorState, fn: (s: EditorState) => FormatResult | null): E
 }
 
 describe("wysiwyg formatting engine", () => {
-  it("bolds, unbolds, and inserts pairs on collapsed cursors", () => {
+  it("bolds, unbolds, and never writes an empty pair", () => {
     const wrapped = fmt(stateOf("Hello world", 6, 11), (s) => toggleWrap(s, "**"));
     expect(wrapped.doc.toString()).toBe("Hello **world**");
     expect(wrapped.selection.main).toMatchObject({ anchor: 8, head: 13 });
@@ -43,9 +43,8 @@ describe("wysiwyg formatting engine", () => {
     expect(unwrapped.doc.toString()).toBe("Hello world");
     expect(unwrapped.selection.main).toMatchObject({ anchor: 6, head: 11 });
 
-    const paired = fmt(stateOf("ab", 1), (s) => toggleWrap(s, "**"));
-    expect(paired.doc.toString()).toBe("a****b");
-    expect(paired.selection.main).toMatchObject({ anchor: 3, head: 3 });
+    expect(toggleWrap(stateOf("ab", 1), "**").changes).toEqual([]);
+    expect(fmt(stateOf("a****b", 3), (s) => toggleWrap(s, "**")).doc.toString()).toBe("ab");
   });
 
   it("unwraps via surrounding marks when content alone is selected", () => {

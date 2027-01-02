@@ -37,6 +37,9 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
         if (keyCommand === "editor.save") { e.preventDefault(); executeCommand("editor.save"); }
         return;
       }
+      // While writing, Ctrl+B is bold and nothing else: the editor has
+      // already handled the key.
+      if (keyCommand === "view.toggleSidebar" && e.defaultPrevented && (e.target as HTMLElement | null)?.closest?.(".cm-editor")) return;
       if (keyCommand && (
         keyCommand === "editor.save" ||
         keyCommand === "palette.open" ||
@@ -45,6 +48,7 @@ export function useGlobalKeyboard(deps: GlobalKeyboardDeps): void {
         keyCommand === "note.close" ||
         keyCommand === "note.reopenClosed" ||
         keyCommand === "search.open" ||
+        keyCommand === "editor.find" ||
         keyCommand === "view.toggleSidebar" ||
         keyCommand === "view.toggleRightPanel" ||
         keyCommand === "shortcuts.show" ||

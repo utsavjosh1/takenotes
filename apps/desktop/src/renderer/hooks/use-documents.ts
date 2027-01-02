@@ -9,18 +9,22 @@ import {
   applyRename,
   closeDocInPane,
   createLayout,
+  docBySession,
   markConflict,
   markDeleted,
   markOffline,
   markReadOnly,
   markSaved,
+  markSaveFailed,
   markSaving,
   openDocInPane,
   paneDocs,
   popClosedTab,
   removeDocsForEntry,
   reorderTabs as reorderTabsInLayout,
+  replaceDocContent,
   resolveDoc,
+  sessionOf,
   togglePinned,
   updateDocContent,
   type PaneLayout,
@@ -29,17 +33,20 @@ import { useIndexMeta } from "../stores/index-meta";
 import { useSettingsStore } from "../stores/settings";
 import { askRename } from "../stores/rename-preview";
 import { getBridge } from "../bridge";
-import { classifySaveFailure, decideExternalChange, saveStateOf, type SaveState } from "@takenotes/core/save/decisions";
+import { createKeyedQueue } from "../keyed-queue";
+import { createNoteWith } from "../note-copy";
+import { classifySaveFailure, decideExternalChange, saveFailureWords, saveStateOf, type SaveState } from "@takenotes/core/save/decisions";
 import type { Notify } from "./use-notify";
 import type { RecentsApi } from "./use-recents";
+
+/** How long a note whose save failed waits before it is tried again without being asked. */
+const SAVE_RETRY_MS = 5000;
 
 export type RecoveryEntry = { content: string; updatedAt: number; stale: boolean; diskChanged: boolean };
 export type HistoryDialogState = { docKey: string; loading: boolean; error: string | null; snapshots: RecoverySnapshotMeta[] };
 export type Cursor = { line: number; col: number };
 export type SaveView = "clean" | "conflict" | "saving" | "dirty" | "saved";
-/** A save that failed for a reason the person has to act on ("Could not save" dialog). */
 export type CompareState = { docKey: string; mine: string; theirs: string };
-export type SaveFailureDialog = { docKey: string; message: string };
 
 /** Draft IPC guards: the dev loop rebuilds main/preload only on restart,
  *  so a hot-reloaded renderer can run against a stale main without draft
@@ -104,13 +111,11 @@ export type DocumentsApi = {
   saveView: SaveView;
   /** One of the seven trust-layer states for the active note. */
   saveState: SaveState | "clean";
-  saveFailure: SaveFailureDialog | null;
   compare: CompareState | null;
   openCompare: (docKey: string) => Promise<void>;
   closeCompare: () => void;
   /** Deleted outside the app: write the open text back to its original path. */
   restoreDeleted: (docKey: string) => Promise<void>;
-  dismissSaveFailure: () => void;
   copyToNewNote: (docKey: string, content?: string) => Promise<void>;
   readSnapshot: (snapshotId: string) => Promise<string | null>;
   copySnapshotToNewNote: (snapshotId: string) => Promise<void>;
@@ -121,7 +126,9 @@ export type DocumentsApi = {
   closeHistory: () => void;
   openFile: (relativePath: string) => Promise<void>;
   onEdit: (docKey: string, content: string) => void;
-  save: (docKey?: string) => Promise<void>;
+  /** Same, from an open editor: named by `sessionOf`, so no keystroke is lost while a rename lands. */
+  onEditorEdit: (session: string, content: string) => void;
+  save: (docKey?: string) => Promise<boolean>;
   reloadFromDisk: (docKey?: string) => Promise<void>;
   reconcileExternalChange: (relativePath: string) => Promise<void>;
   keepMyVersion: (docKey?: string) => Promise<void>;
@@ -158,7 +165,15 @@ export function useDocuments(
   // Single tab layout. Dirty, revision baselines, conflict, and save
   // progress live per DOCUMENT — saving one tab never alters another's
   // state. Layout is window-local, never persisted.
-  const [layout, setLayout] = useState(() => createLayout());
+  // `layoutRef` always holds the newest layout, so work that waits for the
+  // disk never acts on the one it started from.
+  const [layout, setLayoutState] = useState(() => createLayout());
+  const layoutRef = useRef(layout);
+  const setLayout = useCallback((change: (l: PaneLayout) => PaneLayout) => {
+    layoutRef.current = change(layoutRef.current);
+    setLayoutState(layoutRef.current);
+  }, []);
+  const [queue] = useState(createKeyedQueue);
   const [cursor, setCursor] = useState<Cursor>({ line: 1, col: 1 });
   // Crash-recovery drafts (userData store, main process). Keyed by tab key.
   // This is RECOVERY data only: `Saved` is shown exclusively for bytes that
@@ -166,7 +181,6 @@ export function useDocuments(
   const [recovery, setRecovery] = useState<Record<string, RecoveryEntry>>({});
   const [historyDialog, setHistoryDialog] = useState<HistoryDialogState | null>(null);
   const [compare, setCompare] = useState<CompareState | null>(null);
-  const [saveFailure, setSaveFailure] = useState<SaveFailureDialog | null>(null);
   const recoveryLastEditCapture = useRef<Record<string, number>>({});
 
   const activeTab = activeDoc(layout);
@@ -236,7 +250,7 @@ export function useDocuments(
   // gets dirtied.
   const onEdit = useCallback((docKey: string, content: string) => {
     setLayout((l) => updateDocContent(l, docKey, content));
-    const doc = layout.docs[docKey];
+    const doc = layoutRef.current.docs[docKey];
     if (!workspace || !doc || doc.loadError) return;
     const now = Date.now();
     const last = recoveryLastEditCapture.current[docKey] ?? 0;
@@ -244,61 +258,82 @@ export function useDocuments(
       recoveryLastEditCapture.current[docKey] = now;
       void safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath: doc.relativePath, content, reason: "edit" });
     }
-  }, [workspace, layout]);
+  }, [workspace, setLayout]);
+
+  const onEditorEdit = useCallback((session: string, content: string) => {
+    const doc = docBySession(layoutRef.current, session);
+    if (doc) onEdit(doc.key, content);
+  }, [onEdit]);
 
   // Save names its document explicitly (default: active tab). Only the
   // target doc's dirty/conflict/baseline change — neighbors are untouched.
-  // No save/conflict semantics change (P1-05 owns those).
-  const save = useCallback(async (docKey?: string) => {
-    if (!workspace) return;
-    const target = docKey ? layout.docs[docKey] : activeDoc(layout);
-    if (!target || target.loadError) return;
-    const key = target.key;
-    await safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath: target.relativePath, content: target.content, reason: "save" });
-    recoveryLastEditCapture.current[key] = Date.now();
-    setLayout((l) => markSaving(l, key, true));
-    const bridge = getBridge();
-    if (!bridge) { setLayout((l) => markSaving(l, key, false)); toast("Desktop bridge unavailable — open via the Electron app.", "error"); return; }
-    const res = await bridge.file.write({
-      workspaceId: workspace.workspaceId,
-      relativePath: target.relativePath,
-      content: target.content,
-      expectedHash: target.revisionHash,
-      newlineStyle: target.newlineStyle,
-      hadBom: target.hadBom,
-    });
-    if (!res.ok) {
-      const failure = classifySaveFailure(res.error.code);
-      if (failure === "conflict") setLayout((l) => markConflict(l, key));
-      else if (failure === "readonly") setLayout((l) => markReadOnly(l, key));
-      else if (failure === "offline") setLayout((l) => markOffline(l, key, true));
-      else if (failure === "deleted") setLayout((l) => markDeleted(l, key));
-      else {
-        setLayout((l) => markSaving(l, key, false));
-        setSaveFailure({ docKey: key, message: res.error.message });
+  // Resolves true once the text is in the file.
+  const save = useCallback(async (docKey?: string): Promise<boolean> => {
+    if (!workspace) return false;
+    const asked = docKey ? layoutRef.current.docs[docKey] : activeDoc(layoutRef.current);
+    if (!asked || asked.loadError) return false;
+    const session = sessionOf(asked);
+    // One note's saves and renames take turns, and each turn reads the note
+    // as it is now: a save never writes to a name that has just changed.
+    return queue(session, async () => {
+      const target = docBySession(layoutRef.current, session);
+      if (!target) return false;
+      const onDoc = (change: (l: PaneLayout, key: string) => PaneLayout): void => setLayout((l) => {
+        const cur = docBySession(l, session);
+        return cur ? change(l, cur.key) : l;
+      });
+      const rel = target.relativePath;
+      await safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath: rel, content: target.content, reason: "save" });
+      recoveryLastEditCapture.current[target.key] = Date.now();
+      onDoc((l, key) => markSaving(l, key, true));
+      const bridge = getBridge();
+      if (!bridge) { onDoc((l, key) => markSaving(l, key, false)); toast("Desktop bridge unavailable — open via the Electron app.", "error"); return false; }
+      const res = await bridge.file.write({
+        workspaceId: workspace.workspaceId,
+        relativePath: rel,
+        content: target.content,
+        expectedHash: target.revisionHash,
+        newlineStyle: target.newlineStyle,
+        hadBom: target.hadBom,
+      });
+      if (!res.ok) {
+        const failure = classifySaveFailure(res.error.code);
+        const moved = docBySession(layoutRef.current, session)?.relativePath !== rel;
+        // Moved in the file list while this save ran: the edits are still
+        // unsaved, and autosave writes them to the new place.
+        if (moved) onDoc((l, key) => markSaving(l, key, false));
+        else if (failure === "conflict") onDoc(markConflict);
+        else if (failure === "readonly") onDoc(markReadOnly);
+        else if (failure === "offline") onDoc((l, key) => markOffline(l, key, true));
+        else if (failure === "deleted") onDoc(markDeleted);
+        else {
+          console.error("[file-write] save failed", { relativePath: rel, code: res.error.code, message: res.error.message });
+          onDoc((l, key) => markSaveFailed(l, key, { ...saveFailureWords(res.error), message: res.error.message }));
+        }
+        return false;
       }
-      return;
-    }
-    setLayout((l) => {
-      const cur = l.docs[key];
-      const saved = markSaved(l, key, res.result.hash, new Date().toLocaleTimeString());
-      // Keystrokes typed during the write must stay dirty against the new
-      // baseline — otherwise autosave never refires and they die on close.
-      return cur && cur.content !== target.content ? updateDocContent(saved, key, cur.content) : saved;
+      onDoc((l, key) => {
+        const cur = l.docs[key];
+        const saved = markSaved(l, key, res.result.hash, new Date().toLocaleTimeString());
+        // Keystrokes typed during the write must stay dirty against the new
+        // baseline — otherwise autosave never refires and they die on close.
+        return cur && cur.content !== target.content ? updateDocContent(saved, key, cur.content) : saved;
+      });
+      // File changed → replace exactly this index entry (content + the
+      // authoritative post-write revision: zero extra reads).
+      syncFileIndex(workspaceIndex, workspace.workspaceId, rel, target.content, res.result);
+      bumpIndex();
+      // The file now holds the truth: the recovery draft is obsolete.
+      setRecovery((p) => {
+        if (!(target.key in p)) return p;
+        const next = { ...p };
+        delete next[target.key];
+        return next;
+      });
+      safeDraftClear(workspace.workspaceId, rel);
+      return true;
     });
-    // File changed → replace exactly this index entry (content + the
-    // authoritative post-write revision: zero extra reads).
-    syncFileIndex(workspaceIndex, workspace.workspaceId, target.relativePath, target.content, res.result);
-    bumpIndex();
-    // The file now holds the truth: the recovery draft is obsolete.
-    setRecovery((p) => {
-      if (!(key in p)) return p;
-      const next = { ...p };
-      delete next[key];
-      return next;
-    });
-    safeDraftClear(workspace.workspaceId, target.relativePath);
-  }, [workspace, layout, errToast, bumpIndex]);
+  }, [workspace, queue, setLayout, toast, bumpIndex]);
 
   const autosaveMs = useSettingsStore((s) => s.settings.autosaveMs);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -310,10 +345,12 @@ export function useDocuments(
     if (!workspace) return;
     const dirtyDocs = Object.values(layout.docs).filter((d) => d.dirty && !d.saving && !d.conflict && !d.deleted && !d.readOnly && !d.offline && !d.loadError && d.revisionHash);
     if (dirtyDocs.length === 0) return;
+    // After a failed save, wait longer before trying by itself again.
+    const failing = dirtyDocs.every((d) => d.saveError);
     autosaveTimer.current = setTimeout(() => {
       autosaveTimer.current = null;
       for (const doc of dirtyDocs) void save(doc.key);
-    }, autosaveMs);
+    }, failing ? Math.max(autosaveMs, SAVE_RETRY_MS) : autosaveMs);
     return () => {
       if (autosaveTimer.current) {
         clearTimeout(autosaveTimer.current);
@@ -352,29 +389,41 @@ export function useDocuments(
   const reconcileExternalChange = useCallback(async (relativePath: string) => {
     if (!workspace) return;
     const key = `${workspace.workspaceId}:${relativePath}`;
-    const target = layout.docs[key];
     const bridge = getBridge();
     if (!bridge) return;
-    const res = await bridge.file.read(workspace.workspaceId, relativePath);
-    if (!res.ok && classifySaveFailure(res.error.code) !== "deleted") return;
-    if (!res.ok) {
-      workspaceIndex.remove(workspace.workspaceId, relativePath);
+    const reconcile = async (): Promise<void> => {
+      const res = await bridge.file.read(workspace.workspaceId, relativePath);
+      if (!res.ok && classifySaveFailure(res.error.code) !== "deleted") return;
+      if (!res.ok) {
+        workspaceIndex.remove(workspace.workspaceId, relativePath);
+        bumpIndex();
+        setLayout((l) => markDeleted(l, key));
+        return;
+      }
+      syncFileIndex(workspaceIndex, workspace.workspaceId, relativePath, res.result.content, res.result.revision);
       bumpIndex();
-      if (target) setLayout((l) => markDeleted(l, key));
-      return;
-    }
-    syncFileIndex(workspaceIndex, workspace.workspaceId, relativePath, res.result.content, res.result.revision);
-    bumpIndex();
-    if (!target) return;
-    const action = decideExternalChange({ dirty: target.dirty, baseRev: target.revisionHash }, { exists: true, rev: res.result.revision.hash });
-    if (action.kind === "conflict") setLayout((l) => markConflict(l, key));
-    else if (action.kind === "reload-quietly") {
-      // The text on screen is replaced, so keep what was there first.
-      await safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath, content: target.content, reason: "before-reload" });
-      setLayout((l) => resolveDoc(l, key, res.result.content, res.result.revision.hash));
-      toast("Updated from disk.");
-    }
-  }, [workspace, layout, bumpIndex, toast]);
+      const disk = { exists: true, rev: res.result.revision.hash };
+      // Decided on the note as it is now: words typed while the file was read
+      // count as unsaved, and are never replaced.
+      const decide = () => {
+        const cur = layoutRef.current.docs[key];
+        return cur ? decideExternalChange({ dirty: cur.dirty, baseRev: cur.revisionHash }, disk).kind : null;
+      };
+      if (decide() === "reload-quietly") {
+        // The text on screen is replaced, so keep what was there first.
+        await safeRecoveryCapture({ workspaceId: workspace.workspaceId, relativePath, content: layoutRef.current.docs[key]!.content, reason: "before-reload" });
+      }
+      const action = decide();
+      if (action === "conflict") setLayout((l) => markConflict(l, key));
+      else if (action === "reload-quietly") {
+        setLayout((l) => resolveDoc(l, key, res.result.content, res.result.revision.hash));
+        toast("Updated from disk.");
+      }
+    };
+    const open = layoutRef.current.docs[key];
+    // Waits for a save of this note, so our own write is not taken for someone else's.
+    await (open ? queue(sessionOf(open), reconcile) : reconcile());
+  }, [workspace, queue, setLayout, bumpIndex, toast]);
 
   const keepMyVersion = useCallback(async (docKey?: string) => {
     if (!workspace) return;
@@ -410,19 +459,15 @@ export function useDocuments(
     const stem = fileName(doc.relativePath).replace(/\.md$/i, "");
     const dir = parentDir(doc.relativePath);
     let rel = joinRel(dir, `${stem} (copy).md`);
-    let created = await bridge.file.create(workspace.workspaceId, rel);
+    const copy = { content: content ?? doc.content, newlineStyle: doc.newlineStyle, hadBom: doc.hadBom };
+    let created = await createNoteWith(bridge, workspace.workspaceId, rel, copy);
     for (let i = 2; !created.ok && created.error.code === "ALREADY_EXISTS" && i < 100; i += 1) {
       rel = joinRel(dir, `${stem} (copy ${i}).md`);
-      created = await bridge.file.create(workspace.workspaceId, rel);
+      created = await createNoteWith(bridge, workspace.workspaceId, rel, copy);
     }
     if (!created.ok) { errToast(created.error, "Couldn't make a new note"); return; }
-    const fresh = await bridge.file.read(workspace.workspaceId, rel);
-    if (!fresh.ok) { errToast(fresh.error, "Couldn't make a new note"); return; }
-    const wrote = await bridge.file.write({ workspaceId: workspace.workspaceId, relativePath: rel, content: content ?? doc.content, expectedHash: fresh.result.revision.hash, newlineStyle: doc.newlineStyle, hadBom: doc.hadBom });
-    if (!wrote.ok) { errToast(wrote.error, "Couldn't make a new note"); return; }
-    syncFileIndex(workspaceIndex, workspace.workspaceId, rel, content ?? doc.content, wrote.result);
+    syncFileIndex(workspaceIndex, workspace.workspaceId, rel, copy.content, created.result);
     bumpIndex();
-    setSaveFailure(null);
     await openFile(rel);
     toast(`Copied to ${fileName(rel).replace(/\.md$/i, "")}.`);
   }, [workspace, layout, errToast, toast, bumpIndex, openFile]);
@@ -455,8 +500,15 @@ export function useDocuments(
     const doc = layout.docs[docKey];
     const bridge = getBridge();
     if (!doc || !bridge) return;
-    const created = await bridge.file.create(workspace.workspaceId, doc.relativePath);
-    if (!created.ok && created.error.code !== "ALREADY_EXISTS") { errToast(created.error, "Couldn't restore the note"); return; }
+    const created = await createNoteWith(bridge, workspace.workspaceId, doc.relativePath, doc);
+    if (created.ok) {
+      setLayout((l) => markSaved(l, docKey, created.result.hash, new Date().toLocaleTimeString()));
+      syncFileIndex(workspaceIndex, workspace.workspaceId, doc.relativePath, doc.content, created.result);
+      bumpIndex();
+      toast("Note restored.");
+      return;
+    }
+    if (created.error.code !== "ALREADY_EXISTS") { errToast(created.error, "Couldn't restore the note"); return; }
     const fresh = await bridge.file.read(workspace.workspaceId, doc.relativePath);
     if (!fresh.ok) { errToast(fresh.error, "Couldn't restore the note"); return; }
     const wrote = await bridge.file.write({ workspaceId: workspace.workspaceId, relativePath: doc.relativePath, content: doc.content, expectedHash: fresh.result.revision.hash, newlineStyle: doc.newlineStyle, hadBom: doc.hadBom });
@@ -479,7 +531,7 @@ export function useDocuments(
 
   const renameNoteTitle = useCallback(async (docKey: string, title: string): Promise<boolean> => {
     if (!workspace) return false;
-    const target = layout.docs[docKey];
+    const target = layoutRef.current.docs[docKey];
     if (!target || target.loadError) return false;
     const newName = titleToFileName(title);
     if (!newName) return false;
@@ -490,21 +542,31 @@ export function useDocuments(
     if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Desktop bridge unavailable." }, "Couldn't rename note"); return false; }
     const autoUpdateLinks = useSettingsStore.getState().settings.autoUpdateLinks;
     if (!(await askRename(workspace.workspaceId, target.relativePath, newRel, false, autoUpdateLinks))) return false;
-    const res = await bridge.file.rename(workspace.workspaceId, target.relativePath, newRel, { autoUpdateLinks });
-    if (!res.ok) { errToast(res.error, "Couldn't rename note"); return false; }
-    setLayout((l) => applyRename(l, workspace.workspaceId, target.relativePath, newRel));
-    workspaceIndex.move(workspace.workspaceId, target.relativePath, newRel);
-    bumpIndex();
-    const newKey = `${workspace.workspaceId}:${newRel}`;
-    setRecovery((p) => {
-      if (!(target.key in p)) return p;
-      const next = { ...p };
-      next[newKey] = next[target.key]!;
-      delete next[target.key];
-      return next;
+    // Waits for a save of this note that is already running, then uses the
+    // note as it is now.
+    const session = sessionOf(target);
+    return queue(session, async () => {
+      const cur = docBySession(layoutRef.current, session);
+      if (!cur) return false;
+      if (cur.relativePath === newRel) return true;
+      const res = await bridge.file.rename(workspace.workspaceId, cur.relativePath, newRel, { autoUpdateLinks });
+      if (!res.ok) { errToast(res.error, "Couldn't rename note"); return false; }
+      setLayout((l) => applyRename(l, workspace.workspaceId, cur.relativePath, newRel));
+      workspaceIndex.move(workspace.workspaceId, cur.relativePath, newRel);
+      bumpIndex();
+      // The next note with the old name must not be offered this one's draft.
+      safeDraftClear(workspace.workspaceId, cur.relativePath);
+      const newKey = `${workspace.workspaceId}:${newRel}`;
+      setRecovery((p) => {
+        if (!(cur.key in p)) return p;
+        const next = { ...p };
+        next[newKey] = next[cur.key]!;
+        delete next[cur.key];
+        return next;
+      });
+      return true;
     });
-    return true;
-  }, [workspace, layout, titleToFileName, errToast, bumpIndex]);
+  }, [workspace, queue, setLayout, titleToFileName, errToast, bumpIndex]);
 
   const closeTab = useCallback((key: string) => {
     // Dirty tabs are never silently discarded: flush the dirty buffer into
@@ -597,7 +659,7 @@ export function useDocuments(
   const restoreDraft = useCallback((key: string) => {
     const rec = recovery[key];
     if (!rec) return;
-    setLayout((l) => updateDocContent(l, key, rec.content));
+    setLayout((l) => replaceDocContent(l, key, rec.content));
   }, [recovery]);
 
   const discardDraft = useCallback((key: string) => {
@@ -746,7 +808,7 @@ export function useDocuments(
   }, []);
 
   const reset = useCallback(() => {
-    setLayout(createLayout());
+    setLayout(() => createLayout());
     setCursor({ line: 1, col: 1 });
   }, []);
 
@@ -772,13 +834,14 @@ export function useDocuments(
   const saveState = !activeTab ? "clean" as const : saveStateOf({
     dirty: activeTab.dirty, saving: activeTab.saving, conflict: activeTab.conflict,
     readOnly: activeTab.readOnly ?? false, deleted: activeTab.deleted ?? false, offline: activeTab.offline ?? false,
+    failed: activeTab.saveError !== undefined,
   });
 
   return {
-    layout, activeTab, cursor, words, saveView, saveState, saveFailure, compare, openCompare, closeCompare: () => setCompare(null), restoreDeleted,
-    dismissSaveFailure: () => setSaveFailure(null), copyToNewNote, readSnapshot, copySnapshotToNewNote, setConnected, recovery, historyDialog,
+    layout, activeTab, cursor, words, saveView, saveState, compare, openCompare, closeCompare: () => setCompare(null), restoreDeleted,
+    copyToNewNote, readSnapshot, copySnapshotToNewNote, setConnected, recovery, historyDialog,
     closeHistory: () => setHistoryDialog(null),
-    openFile, onEdit, save, reloadFromDisk, reconcileExternalChange, keepMyVersion,
+    openFile, onEdit, onEditorEdit, save, reloadFromDisk, reconcileExternalChange, keepMyVersion,
     renameNoteTitle, closeTab, closeTabWithoutPreserve, togglePinnedTab, reopenClosedTab,
     renameEntryDocs, removeEntryDocs,
     restoreDraft, discardDraft, openHistory, copyRecoverySnapshot, restoreRecoverySnapshot,
