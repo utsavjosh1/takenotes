@@ -31,8 +31,9 @@ export function smallNote(i, count) {
   return lines.join("\n");
 }
 
+/** `count` notes in all, the last one in `zz-last`. The app indexes 10,000 files at most, so one more would never be read. */
 export function writeWorkspace(dir, count) {
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count - 1; i++) {
     const file = path.join(dir, noteRel(i));
     if (i % 200 === 0) mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, smallNote(i, count));

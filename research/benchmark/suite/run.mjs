@@ -249,12 +249,16 @@ async function workspaceSuite() {
     r.saveToDisk = stats(saves);
 
     // New notes, and deleting them.
-    const before = new Set(readdirSync(ws, { recursive: true }).map(String)); const creates = [];
-    for (let i = 0; i < 3; i++) {
-      creates.push(await page.evaluate(() => { const n = document.querySelectorAll("[role=tab]").length; return window.__bench.until(() => document.querySelector('.ui-titlebar-end button[aria-label="New note"]').click(), () => document.querySelectorAll("[role=tab]").length > n); }));
+    const mdFiles = () => readdirSync(ws, { recursive: true }).map(String).filter((f) => f.endsWith(".md"));
+    const before = new Set(mdFiles()); const creates = [];
+    for (let i = 0, had = before.size; i < 3; i++) {
+      // From the click until the new file is on the disk.
+      const t = Date.now(); await page.click('.ui-titlebar-end button[aria-label="New note"]');
+      while (mdFiles().length <= had && Date.now() - t < 15_000) await sleep(5);
+      const now = mdFiles().length; creates.push(now > had ? Date.now() - t : null); had = now;
       await sleep(2500);
     }
-    const made = readdirSync(ws, { recursive: true }).map(String).filter((f) => f.endsWith(".md") && !before.has(f));
+    const made = mdFiles().filter((f) => !before.has(f));
     r.createNote = { ...stats(creates), filesMade: made.length };
     const deletes = [];
     for (const f of made) {
@@ -262,8 +266,11 @@ async function workspaceSuite() {
       try {
         await row.click({ timeout: 5000 }); await row.focus(); const t = Date.now(); await page.keyboard.press("Delete");
         const ok = page.locator(".tn-dialog button, [role=dialog] button, [role=alertdialog] button", { hasText: /move to/i });
-        if (await ok.first().waitFor({ timeout: 1500 }).then(() => true, () => false)) await ok.first().click();
-        while (existsSync(path.join(ws, f)) && Date.now() - t < 15_000) await sleep(5);
+        while (existsSync(path.join(ws, f)) && Date.now() - t < 15_000) {
+          // Some settings ask first.
+          if (await ok.count() > 0) await ok.first().click({ timeout: 1000 }).catch(() => undefined);
+          await sleep(5);
+        }
         deletes.push(existsSync(path.join(ws, f)) ? null : Date.now() - t);
       } catch (e) { deletes.push(null); r.deleteError = String(e).slice(0, 300); }
       await sleep(1000);
