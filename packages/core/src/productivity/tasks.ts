@@ -7,6 +7,8 @@
  * no natural-language parsing and no recurrence in V1.
  */
 
+import { isExplicitDate } from "../index/document.js";
+
 export type TaskCaptureTarget = "daily" | "inbox";
 
 export const INBOX_RELATIVE_PATH = "Inbox.md";
@@ -40,6 +42,24 @@ export function formatTaskLine(text: string, due?: string): string {
   const dueDate = due?.trim() ? due.trim() : undefined;
   if (dueDate !== undefined && !isTaskDueDate(dueDate)) throw new Error("Due date must be YYYY-MM-DD.");
   return dueDate === undefined ? `- [ ] ${clean}` : `- [ ] ${clean} @due(${dueDate})`;
+}
+
+/** Put `@due(…)` or `@scheduled(…)` into a task's text, in place when it has
+ * one and at the end when not. An empty value takes it out. Nothing else in
+ * the text changes. Returns null when the value is not a real date: `@due`
+ * takes a date, `@scheduled` a date with or without a time. A planned time is
+ * kept when only the day is given, as when a task is dragged to another day. */
+export function setTaskDate(text: string, token: "due" | "scheduled", value: string): string | null {
+  const date = value.trim();
+  const found = new RegExp(`@${token}\\(([^)]*)\\)`, "g");
+  if (!date) return text.replace(new RegExp(`\\s*@${token}\\([^)]*\\)`, "g"), "");
+  if (!(token === "due" ? isTaskDueDate(date) : isExplicitDate(date))) return null;
+  if (text.search(found) < 0) return `${text.replace(/\s+$/, "")} @${token}(${date})`;
+  return text.replace(found, (_match, raw: string) => {
+    const old = raw.trim();
+    const time = token === "scheduled" && date.length === 10 && isExplicitDate(old) ? old.slice(10) : "";
+    return `@${token}(${date}${time})`;
+  });
 }
 
 /** Append a task line to note content, preserving a trailing newline. */

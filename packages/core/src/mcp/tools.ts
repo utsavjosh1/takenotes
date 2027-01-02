@@ -165,16 +165,18 @@ export const MCP_TOOL_SCHEMAS: Record<McpToolName, McpToolSchema> = {
       description: s("Task text; @due(...) / @scheduled(...) tokens allowed."),
       path: s("Optional target note (default Inbox.md)."),
       due: s("Optional deadline YYYY-MM-DD."),
-      scheduled: s("Optional time-block YYYY-MM-DD."),
+      scheduled: s("Optional day to do it, YYYY-MM-DD, or with a time: YYYY-MM-DDTHH:MM."),
     },
   },
   task_update: {
-    description: "Edit description and/or completed. Moved lines fail — re-list.",
+    description: "Change a task: text, done, deadline or planned day. Moved lines fail — re-list.",
     properties: {
       workspaceId: s("Opaque workspace id."),
       taskId: s("Task id from task_list."),
       description: s("New text (trailing @-tokens preserved)."),
       completed: { type: "boolean", description: "Check or uncheck." },
+      due: s("New deadline YYYY-MM-DD. Empty text removes it."),
+      scheduled: s("New planned day YYYY-MM-DD (keeps its time), or YYYY-MM-DDTHH:MM. Empty text removes it."),
     },
   },
   task_complete: {

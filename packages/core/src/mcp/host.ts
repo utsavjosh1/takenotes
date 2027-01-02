@@ -26,6 +26,7 @@ import {
   dailyNoteContent,
   dailyNotePath,
 } from "../productivity/daily.js";
+import { setTaskDate } from "../productivity/tasks.js";
 import {
   collectCalendarRange,
   eventEndOf,
@@ -95,6 +96,22 @@ const TRAILING_TOKENS_RE = /((?:\s+@(?:due|scheduled|priority)\([^)]*\))*)\s*$/;
 
 function summaryOf(reg: McpHostWorkspace): McpWorkspaceSummary {
   return { id: reg.id, displayName: reg.displayName, kind: reg.type };
+}
+
+/** Write the given dates into a task's text, or say which one is wrong. */
+function withTaskDates(text: string, dates: { due?: string; scheduled?: string }): { text: string } | { error: AppError } {
+  let out = text;
+  for (const token of ["due", "scheduled"] as const) {
+    const value = dates[token];
+    if (value === undefined) continue;
+    const next = setTaskDate(out, token, value);
+    if (next === null) {
+      const shape = token === "due" ? "YYYY-MM-DD" : "YYYY-MM-DD or YYYY-MM-DDTHH:MM";
+      return { error: appError("INVALID_REQUEST", `Task "${token}" must be a real date, written ${shape}.`) };
+    }
+    out = next;
+  }
+  return { text: out };
 }
 
 function yamlString(value: string): string {
@@ -269,32 +286,47 @@ export function createMcpPorts(deps: McpHostDeps): McpPorts {
 
     async createTask(workspaceId, input) {
       const target = input.path ?? "Inbox.md";
-      const line = `- [ ] ${input.description}`;
+      const dated = withTaskDates(input.description, input);
+      if ("error" in dated) return dated;
+      const line = `- [ ] ${dated.text}`;
+      const added = (content: string, at: number): { result: { task: McpTask } } => {
+        const entry = new WorkspaceIndex().upsert(workspaceId, target, content, { hash: "", size: 0, mtimeMs: 0 });
+        const task = entry?.tasks.find((t) => t.line === at);
+        return {
+          result: {
+            task: {
+              id: `${target}#L${at}`,
+              description: task?.description ?? input.description,
+              completed: false,
+              path: target,
+              line: at,
+              ...(task?.due ? { due: task.due } : {}),
+              ...(task?.scheduled ? { scheduled: task.scheduled } : {}),
+            },
+          },
+        };
+      };
       const existing = await notes.readFile(workspaceId, target);
       if ("error" in existing) {
         if (existing.error.code !== "NOT_FOUND") return existing;
         const created = await notes.createFile(workspaceId, target, `${line}\n`);
         if ("error" in created) return created;
-        return { result: { task: { id: `${target}#L1`, description: input.description, completed: false, path: target, line: 1 } } };
+        return added(`${line}\n`, 1);
       }
       const base = existing.result.content.endsWith("\n") || existing.result.content === ""
         ? existing.result.content
         : `${existing.result.content}\n`;
-      const nextLine = base.split("\n").length;
+      const content = `${base}${line}\n`;
       const written = await notes.writeFile(
         workspaceId,
         target,
-        `${base}${line}\n`,
+        content,
         existing.result.revision.hash,
         existing.result.newlineStyle,
         existing.result.hadBom,
       );
       if ("error" in written) return written;
-      return {
-        result: {
-          task: { id: `${target}#L${nextLine}`, description: input.description, completed: false, path: target, line: nextLine },
-        },
-      };
+      return added(content, base.split("\n").length);
     },
 
     async updateTask(workspaceId, taskId, patch) {
@@ -439,6 +471,7 @@ export function createMcpPorts(deps: McpHostDeps): McpPorts {
     if (!parsed) return { error: appError("INVALID_REQUEST", "Malformed task id (path#L<line>). Re-list tasks.") };
     let description: string | undefined;
     let completed: boolean | undefined = complete ? true : undefined;
+    const dates: { due?: string; scheduled?: string } = {};
     for (const [key, value] of Object.entries(patch)) {
       if (key === "description") {
         if (typeof value !== "string" || !value.trim()) {
@@ -450,8 +483,11 @@ export function createMcpPorts(deps: McpHostDeps): McpPorts {
           return { error: appError("INVALID_REQUEST", 'Task "completed" must be a boolean.') };
         }
         completed = value;
+      } else if (key === "due" || key === "scheduled") {
+        if (typeof value !== "string") return { error: appError("INVALID_REQUEST", `Task "${key}" must be a date in text.`) };
+        dates[key] = value;
       } else {
-        return { error: appError("INVALID_REQUEST", `Cannot update task field "${key}" (description/completed only).`) };
+        return { error: appError("INVALID_REQUEST", `Cannot update task field "${key}" (description, completed, due or scheduled only).`) };
       }
     }
     const current = await readLines(workspaceId, parsed.path);
@@ -467,6 +503,9 @@ export function createMcpPorts(deps: McpHostDeps): McpPorts {
       const tokens = TRAILING_TOKENS_RE.exec(rest)?.[1] ?? "";
       rest = `${description}${tokens}`;
     }
+    const dated = withTaskDates(rest, dates);
+    if ("error" in dated) return dated;
+    rest = dated.text;
     current.lines[parsed.line - 1] = `${match[1]}${done ? "x" : " "}${match[3]}${rest}`;
     const built = new WorkspaceIndex();
     const joined = current.lines.join("\n");

@@ -87,6 +87,11 @@ All notable changes to takenotes.
 
 ### Fixed
 
+- An AI tool that adds a task with a due or planned date now gets that date
+  written in the note. Before, the date was dropped without a word. It can also
+  change or remove a task's dates.
+- On a server, an AI tool can add the first event or daily note. Before, it
+  failed until the folder had been made by hand.
 - With thousands of notes the window no longer freezes after each save, delete,
   move or rename. It stopped for about five seconds with 2,000 notes on a slow
   computer.

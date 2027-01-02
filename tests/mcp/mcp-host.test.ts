@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -92,6 +92,38 @@ describe("mcp host (real services)", () => {
       }
       const bogus = await h.call("task_update", { taskId: id, color: "red" });
       expect(bogus.ok).toBe(false);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it("writes the dates an agent gives, and moves them", async () => {
+    const h = harness();
+    const inbox = (): string => readFileSync(join(h.root, "Inbox.md"), "utf8");
+    try {
+      const made = await h.call("task_create", { description: "call bank", due: "2027-01-05", scheduled: "2027-01-04T14:00" });
+      if (!made.ok) expect.unreachable();
+      const task = (made.result as { task: { id: string } }).task;
+      expect(task).toMatchObject({ description: "call bank", due: "2027-01-05", scheduled: "2027-01-04T14:00" });
+      expect(inbox()).toBe("- [ ] call bank @due(2027-01-05) @scheduled(2027-01-04T14:00)\n");
+
+      const moved = await h.call("task_update", { taskId: task.id, due: "2027-01-09", scheduled: "2027-01-08" });
+      expect(moved.ok).toBe(true);
+      // Only the day moves; the planned time stays.
+      expect(inbox()).toBe("- [ ] call bank @due(2027-01-09) @scheduled(2027-01-08T14:00)\n");
+
+      expect((await h.call("task_update", { taskId: task.id, scheduled: "" })).ok).toBe(true);
+      expect(inbox()).toBe("- [ ] call bank @due(2027-01-09)\n");
+
+      for (const due of ["tomorrow", "2027-02-30", "2027-01-09T10:00"]) {
+        expect((await h.call("task_create", { description: "bad", due })).ok).toBe(false);
+        expect((await h.call("task_update", { taskId: task.id, due })).ok).toBe(false);
+      }
+      expect(inbox()).toBe("- [ ] call bank @due(2027-01-09)\n");
+
+      // A date already in the text is replaced, not repeated.
+      expect((await h.call("task_create", { description: "pay @due(2027-01-01) rent", due: "2027-01-02" })).ok).toBe(true);
+      expect(inbox()).toContain("- [ ] pay @due(2027-01-02) rent\n");
     } finally {
       h.cleanup();
     }

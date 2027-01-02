@@ -13,7 +13,7 @@ import type { McpPipeResponse } from "@takenotes/core/mcp/transport";
 import { CoreNoteService, type CoreWorkspace } from "@takenotes/core/services/note-service";
 import { AGENT_TOKEN_PREFIX, type AgentTokenStore } from "./agent-tokens.js";
 import { RateLimiter } from "./rate-limit.js";
-import { listDirectory } from "./runtime-files.js";
+import { createDirectory, listDirectory } from "./runtime-files.js";
 import type { PersistentServerWorkspaceRegistry } from "./workspace-registry.js";
 
 /** Request body cap (ADR-0017). Notes are capped far below this per file. */
@@ -69,7 +69,14 @@ export function createServerMcpNotes(
     },
     async createFile(workspaceId, relativePath, content = "") {
       const r = resolve(workspaceId);
-      return "error" in r ? r : notes.create(r.ws, relativePath, content);
+      if ("error" in r) return r;
+      const created = await notes.create(r.ws, relativePath, content);
+      // A first event or daily note has no folder yet. Make it, as the desktop
+      // app does. The path has passed every check by the time this is reached.
+      const folder = path.posix.dirname(relativePath);
+      if (!("error" in created) || created.error.code !== "NOT_FOUND" || folder === ".") return created;
+      const made = await createDirectory(r.ws.root, folder);
+      return "error" in made ? made : notes.create(r.ws, relativePath, content);
     },
     async writeFile(workspaceId, relativePath, content, expectedHash, newlineStyle, hadBom) {
       const r = resolve(workspaceId);
