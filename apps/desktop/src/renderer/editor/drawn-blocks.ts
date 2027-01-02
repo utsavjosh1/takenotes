@@ -1,11 +1,12 @@
 import { syntaxTree } from "@codemirror/language";
 import { Prec, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { diagramDrawer } from "./diagrams";
 import { mathsDrawer } from "./maths";
 
 /**
- * Blocks that are shown as a drawing: formulas on lines of their own.
+ * Blocks that are shown as a drawing: formulas on lines of their own, and diagrams.
  *
  * The drawing stands where the text is, and the text comes back, with the
  * drawing under it, while the caret is in it. Only what is shown changes.
@@ -17,11 +18,13 @@ export type Drawer = {
   /** Draws into the element, or throws when the text has a mistake. */
   draw(source: string, into: HTMLElement): void | Promise<void>;
   /** What to say, in plain words, when it can't be drawn. */
-  problem: string;
+  problem(error: unknown): string;
+  /** The colours it draws with: it draws again when they change. */
+  look?(): string;
 };
-export type DrawnKind = "maths";
-const DRAWERS: Record<DrawnKind, Drawer> = { maths: mathsDrawer };
-const FENCES: Record<string, DrawnKind> = { math: "maths", katex: "maths" };
+export type DrawnKind = "maths" | "diagram";
+const DRAWERS: Record<DrawnKind, Drawer> = { maths: mathsDrawer, diagram: diagramDrawer };
+const FENCES: Record<string, DrawnKind> = { math: "maths", katex: "maths", mermaid: "diagram", mmd: "diagram" };
 
 export type DrawnBlock = {
   kind: DrawnKind;
@@ -66,7 +69,7 @@ export function findDrawnBlocks(state: EditorState): DrawnBlock[] {
       }
       if (ref.name === "FencedCode") {
         const info = ref.node.getChild("CodeInfo");
-        const kind = info ? FENCES[state.sliceDoc(info.from, info.to).toLowerCase()] : undefined;
+        const kind = info ? FENCES[/^\{?\.?(\w*)/.exec(state.sliceDoc(info.from, info.to))![1]!.toLowerCase()] : undefined;
         const fences = ref.node.getChildren("CodeMark");
         if (kind && fences.length === 2) add(ref.node, kind, ref.node.getChildren("CodeText").map((t) => state.sliceDoc(t.from, t.to)).join(""));
         return false;
@@ -85,10 +88,10 @@ export function findDrawnBlocks(state: EditorState): DrawnBlock[] {
 const heights = new Map<string, number>();
 
 class DrawnWidget extends WidgetType {
-  constructor(readonly block: DrawnBlock, readonly editing: boolean) { super(); }
+  constructor(readonly block: DrawnBlock, readonly editing: boolean, readonly look: string) { super(); }
   private get key(): string { return `${this.block.kind}|${this.editing}|${this.block.source}`; }
   eq(other: DrawnWidget): boolean {
-    return other.key === this.key && other.block.outer === this.block.outer && other.block.quoted === this.block.quoted;
+    return other.key === this.key && other.look === this.look && other.block.outer === this.block.outer && other.block.quoted === this.block.quoted;
   }
   get estimatedHeight(): number { return heights.get(this.key) ?? -1; }
   ignoreEvent(): boolean { return true; }
@@ -124,6 +127,7 @@ class DrawnWidget extends WidgetType {
     wrap.className = `wys-drawn wys-drawn-${this.block.kind}${this.editing ? " is-editing" : ""}${this.block.quoted ? " is-quoted" : ""}`;
     wrap.style.setProperty("--outer", String(this.block.outer));
     wrap.dataset.source = this.block.source;
+    wrap.dataset.look = this.look;
   }
 
   private async show(wrap: HTMLElement, view: EditorView): Promise<void> {
@@ -131,8 +135,10 @@ class DrawnWidget extends WidgetType {
     const drawer = DRAWERS[kind];
     const into = document.createElement("div");
     into.className = "wys-drawn-body";
+    /** The text changed while this was being drawn. */
+    const stale = (): boolean => wrap.dataset.source !== source || wrap.dataset.look !== this.look;
     const settle = (shown: HTMLElement): void => {
-      if (wrap.dataset.source !== source) return;
+      if (stale()) return;
       wrap.replaceChildren(shown);
       view.requestMeasure({ key: wrap, read: () => { if (wrap.isConnected) heights.set(this.key, wrap.offsetHeight); } });
     };
@@ -142,17 +148,18 @@ class DrawnWidget extends WidgetType {
       if (drawing) await drawing;
       settle(into);
     } catch (error) {
-      if (wrap.dataset.source !== source) return;
+      if (stale()) return;
       const words = document.createElement("div");
       words.className = "wys-drawn-problem";
-      words.textContent = drawer.problem;
+      words.textContent = drawer.problem(error);
       words.title = error instanceof Error ? error.message : String(error);
       const last = wrap.querySelector<HTMLElement>(":scope > .wys-drawn-body");
       const box = document.createElement("div");
       if (this.editing) {
         // Half-written: what was drawn last stays in view.
-        words.textContent = "Not finished yet, or there is a mistake in it.";
-        if (last) { last.classList.add("is-old"); wrap.replaceChildren(last, words); } else wrap.replaceChildren(words);
+        const line = (error as { line?: unknown } | null)?.line;
+        words.textContent = typeof line === "number" ? `Line ${line} isn't finished yet, or has a mistake in it.` : "Not finished yet, or there is a mistake in it.";
+        if (last) { last.classList.add("is-old"); wrap.replaceChildren(words, last); } else wrap.replaceChildren(words);
         view.requestMeasure();
         return;
       }
@@ -165,6 +172,7 @@ class DrawnWidget extends WidgetType {
 }
 
 const focusChanged = StateEffect.define<boolean>();
+const lookChanged = StateEffect.define<null>();
 type Drawn = { blocks: DrawnBlock[]; focused: boolean; deco: DecorationSet };
 
 /** The caret is in it, or something in it is selected (as when finding words). */
@@ -172,9 +180,11 @@ const isOpen = (state: EditorState, focused: boolean, block: DrawnBlock): boolea
   state.selection.ranges.some((r) => (focused || !r.empty) && r.head >= block.from && r.head <= block.to);
 
 function build(state: EditorState, blocks: DrawnBlock[], focused: boolean): Drawn {
+  const looks: Partial<Record<DrawnKind, string>> = {};
+  for (const { kind } of blocks) looks[kind] ??= typeof document === "undefined" ? "" : DRAWERS[kind].look?.() ?? "";
   const deco = Decoration.set(blocks.map((b) => (isOpen(state, focused, b)
-    ? Decoration.widget({ widget: new DrawnWidget(b, true), side: 1, block: true }).range(b.to)
-    : Decoration.replace({ widget: new DrawnWidget(b, false), block: true }).range(b.from, b.to))));
+    ? Decoration.widget({ widget: new DrawnWidget(b, true, looks[b.kind]!), side: 1, block: true }).range(b.to)
+    : Decoration.replace({ widget: new DrawnWidget(b, false, looks[b.kind]!), block: true }).range(b.from, b.to))));
   return { blocks, focused, deco };
 }
 
@@ -183,7 +193,7 @@ export const drawnField = StateField.define<Drawn>({
   update: (value, tr) => {
     const focused = tr.effects.find((e) => e.is(focusChanged))?.value ?? value.focused;
     const read = tr.docChanged || syntaxTree(tr.state) !== syntaxTree(tr.startState);
-    if (!read && !tr.selection && focused === value.focused) return value;
+    if (!read && !tr.selection && focused === value.focused && !tr.effects.some((e) => e.is(lookChanged))) return value;
     const blocks = read ? findDrawnBlocks(tr.state) : value.blocks;
     if (blocks.length === 0 && value.blocks.length === 0) return focused === value.focused ? value : { ...value, focused };
     return build(tr.state, blocks, focused);
@@ -227,9 +237,20 @@ function deleting(view: EditorView, forward: boolean): boolean {
   return true;
 }
 
+/** Light to dark, or another accent: what is drawn in the old colours is drawn again. */
+const watchLook = ViewPlugin.fromClass(class {
+  private readonly watch: MutationObserver;
+  constructor(view: EditorView) {
+    this.watch = new MutationObserver(() => { if (view.state.field(drawnField).blocks.length > 0) view.dispatch({ effects: lookChanged.of(null) }); });
+    this.watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-accent", "style"] });
+  }
+  destroy(): void { this.watch.disconnect(); }
+});
+
 export function drawnBlocks(): Extension {
   return [
     drawnField,
+    watchLook,
     EditorView.focusChangeEffect.of((_state, focusing) => focusChanged.of(focusing)),
     Prec.high(keymap.of([
       { key: "ArrowDown", run: (view) => vertical(view, true) },

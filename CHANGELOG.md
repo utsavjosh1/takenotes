@@ -11,6 +11,9 @@ All notable changes to takenotes.
 - Formulas are drawn: `$x$` in a sentence, `$$` on lines of its own, and the
   `\(x\)` and `\[x\]` that AI chats write. Put the caret in one to change its text,
   with the drawing under it as you type.
+- Diagrams written in Mermaid are drawn, in the app's colours, light and dark.
+  Click one to change its text. One with a mistake is shown as written, and says
+  which line to look at.
 
 ### Changed
 

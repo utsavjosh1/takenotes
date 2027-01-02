@@ -342,6 +342,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .wys-drawn-body.is-old { opacity: 0.5; }
 .wys-drawn pre { margin: 0; padding: 10px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; background: var(--code); border-radius: var(--r-in); }
 .wys-drawn-problem { padding-top: 4px; color: var(--muted); font-size: 13px; }
+.wys-drawn-diagram svg { display: block; margin-inline: auto; height: auto; }
 .wys-drawn .katex-display { margin: 0; padding-block: 4px; }
 
 /* Tables: a grid of the note's own lines. Wide ones move sideways alone. */
