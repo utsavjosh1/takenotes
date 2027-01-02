@@ -8,7 +8,7 @@
          'unsafe-inline' remains a documented exception: CodeMirror and React
          set inline styles at runtime. Vite rebases /theme-init.js to ./ on
          build (base './'), same as the favicon above. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none';" />
     <!-- Brand: absolute public paths are rebased to ./ by Vite on build (base './'). -->
     <!-- Theme-aware tile favicons: dark tile for light UI, light tile for dark UI. Symbol stays in-app. -->
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" media="(prefers-color-scheme: light)" />

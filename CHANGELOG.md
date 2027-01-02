@@ -12,6 +12,10 @@ All notable changes to takenotes.
 - A collection gets its name and its search in one dialog, which counts the
   notes that match. Both can be changed later. Before, the search had to be
   written into a file by hand. Comments and anything else in that file stay.
+- Pictures show inside notes, with their name or your words as the caption.
+  Only pictures in the workspace are shown: nothing is loaded from the web, and
+  Linux folders can't show them yet. If one is missing or can't be opened, the
+  note says why in its place.
 
 ### Changed
 

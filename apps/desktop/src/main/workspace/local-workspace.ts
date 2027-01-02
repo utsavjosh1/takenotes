@@ -14,6 +14,7 @@ function pathModuleFor(kind: WorkspaceKind): PathModule {
   return kind === "windows-local" ? path.win32 : path.posix;
 }
 import { appError, mapFsError, type AppError } from "@takenotes/contracts/errors";
+import type { PictureReadResult } from "@takenotes/contracts/ipc";
 import {
   decodeUtf8,
   detectNewline,
@@ -371,6 +372,38 @@ export async function writeBinaryFile(
   }
   const stat = await fs.stat(r.absolutePath);
   return { revision: revisionOfBytes(bytes, stat.mtimeMs) };
+}
+
+/** Biggest picture a note shows. */
+export const MAX_PICTURE_BYTES = 50 * 1024 * 1024;
+
+/** The only kinds of file `readPictureFile` opens. */
+const PICTURE_TYPES: Record<string, string> = {
+  avif: "image/avif", bmp: "image/bmp", gif: "image/gif", jpeg: "image/jpeg", jpg: "image/jpeg",
+  png: "image/png", svg: "image/svg+xml", webp: "image/webp",
+};
+
+/** Read a picture so that a note can show it. The same path rules as every
+ * other read, for picture files only, and it never writes. */
+export async function readPictureFile(
+  root: string,
+  kind: WorkspaceKind,
+  relativePath: string,
+): Promise<{ result: PictureReadResult } | { error: AppError }> {
+  const v = validateNativeRel(kind, relativePath);
+  if ("error" in v) return v;
+  const type = PICTURE_TYPES[/\.([^./\\]+)$/.exec(v.relativePath)?.[1]?.toLowerCase() ?? ""];
+  if (!type) return { error: appError("INVALID_REQUEST", "This file is not a picture.") };
+  const r = await resolveInsideRoot(root, kind, v.relativePath);
+  if ("error" in r) return r;
+  try {
+    const stat = await fs.stat(r.absolutePath);
+    if (!stat.isFile()) return { error: appError("INVALID_REQUEST", "This file is not a picture.") };
+    if (stat.size > MAX_PICTURE_BYTES) return { error: appError("TOO_LARGE", "This picture is too large to show (over 50 MB).") };
+    return { result: { bytes: await fs.readFile(r.absolutePath), type } };
+  } catch (err) {
+    return { error: mapFsError(err as NodeJS.ErrnoException, "picture") };
+  }
 }
 
 /** Create a directory (parents created recursively). */

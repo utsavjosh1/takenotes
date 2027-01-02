@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { createEditor } from "../editor/create-editor";
@@ -16,7 +16,10 @@ import {
   wikilinkAt,
 } from "../editor/format";
 import { cmdBold, cmdItalic, cmdStrike } from "../editor/typing-marks";
-import { titleChanged } from "../editor/wysiwyg";
+import { picturesChanged, titleChanged } from "../editor/wysiwyg";
+import { loadPicture } from "../editor/pictures";
+import type { DirectoryEntry } from "@takenotes/contracts/ipc";
+import { pictureFinder } from "@takenotes/core/attachments/pictures";
 import { Button, Dialog, Icon, TextField } from "@takenotes/ui/dom";
 import { resolveLinkTarget } from "@takenotes/core/index/edges";
 import { appZoom, displayPath, fileName } from "./types";
@@ -64,6 +67,7 @@ export function PaneView({
   content,
   relativePath,
   workspaceId,
+  pictureFiles,
   lineNumbers,
   wordWrap,
   livePreview,
@@ -97,6 +101,8 @@ export function PaneView({
   /** Off writes `[label](path.md)` file links instead of `[[…]]`. */
   useWikilinks: boolean;
   workspaceId: string;
+  /** Every picture in the workspace, where the ones a note links to are looked up. Null while it is being read. */
+  pictureFiles: DirectoryEntry[] | null;
   fullWidth: boolean;
   inlineTitle?: boolean;
   /** Only the active pane reports cursor position to the status strip. */
@@ -185,6 +191,18 @@ export function PaneView({
   // title renames never remount the editor mid-typing.
   const linkCtx = useRef({ workspaceId, relativePath, linkFormat, useWikilinks });
   linkCtx.current = { workspaceId, relativePath, linkFormat, useWikilinks };
+
+  // Pictures: looked up in the workspace's own list of files, so a note can
+  // only ever show what is in the workspace.
+  const pictureList = useMemo(
+    () => pictureFiles?.map((f) => `${f.relativePath}|${f.size}|${f.mtimeMs}`).join("\n") ?? null,
+    [pictureFiles],
+  );
+  // Remade only when a picture came, went or changed, not on every save.
+  const findPicture = useMemo(() => (pictureFiles ? pictureFinder(pictureFiles) : null), [pictureList]);
+  const findPictureRef = useRef(findPicture);
+  findPictureRef.current = findPicture;
+
   const completerRef = useRef<LinkCompleteDeps | null>(null);
   if (!completerRef.current) {
     completerRef.current = {
@@ -234,6 +252,10 @@ export function PaneView({
         return resolveLinkTarget(target, files) !== null || files.some((f) => noteTitle(f).toLowerCase() === target.trim().toLowerCase());
       },
       ...(linkCompleter ? { linkCompleter } : {}),
+      pictures: {
+        find: (ref) => findPictureRef.current?.(ref, linkCtx.current.relativePath) ?? null,
+        load: (file) => loadPicture(linkCtx.current.workspaceId, file),
+      },
       onChange: (c) => {
         renderedRef.current = c;
         // Text that arrived from outside is already the note's text. Sending
@@ -271,6 +293,10 @@ export function PaneView({
     // document or settings switch; content/callbacks flow through refs
     // and effects so typing never recreates the editor.
   }, [sessionKey]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: picturesChanged.of(null) });
+  }, [pictureList, relativePath]);
 
   // Find and replace share one CodeMirror search panel: it ships with
   // replace / replace-all controls, so both events open the same panel.
@@ -317,7 +343,9 @@ export function PaneView({
       const text = (e as CustomEvent<string>).detail;
       if (!text || typeof text !== "string") return;
       const head = view.state.selection.main.head;
-      view.dispatch({ changes: { from: head, to: head, insert: text }, scrollIntoView: true });
+      // After a picture the writing goes on below it, not in front of it.
+      const after = e.type === "takenotes:insert-attachment-text" ? { selection: { anchor: head + text.length } } : {};
+      view.dispatch({ changes: { from: head, to: head, insert: text }, ...after, scrollIntoView: true });
       view.focus();
     };
     // Attachment inserts (Step 4) land exactly like template text: at

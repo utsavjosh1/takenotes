@@ -4,11 +4,13 @@ import { history, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import {
   buildMediaPreviewDecorations,
+  mediaChangeAffectsPreviews,
   collectWysiwygRanges,
   rawCopyText,
   selectionActiveLines,
   toggleTaskMarkInText,
 } from "../../apps/desktop/src/renderer/editor/wysiwyg";
+import type { Pictures } from "../../apps/desktop/src/renderer/editor/pictures";
 
 function stateOf(doc: string): EditorState {
   return EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] });
@@ -240,14 +242,65 @@ describe("media block previews (PaneView RangeError regression)", () => {
   // EditorView creation — the <PaneView> crash in App.tsx:1405 on any note
   // with an image/media line. Previews must come from the StateField
   // channel (buildMediaPreviewDecorations), never the ViewPlugin path.
-  it("emits one block widget per media line, none for plain text", () => {
-    expect(buildMediaPreviewDecorations(stateOf("hello\n")).size).toBe(0);
-    expect(buildMediaPreviewDecorations(stateOf("![](photo.png)\n")).size).toBe(1);
-    expect(buildMediaPreviewDecorations(stateOf("![[photo.png]]\n")).size).toBe(1);
-    expect(buildMediaPreviewDecorations(stateOf("hello\n\n![](a.png)\n\ntext\n![](b.mp4)\n")).size).toBe(2);
+  const file = { relativePath: "photo.png", size: 1, mtimeMs: 1 };
+  const pictures: Pictures = {
+    find: (ref) => (ref.target.startsWith("photo") ? { file } : { problem: "missing" }),
+    load: async () => "unreadable",
+  };
+  /** `at` is where the block sits; what it shows is told apart by its class. */
+  const blocks = (doc: string, using: Pictures | undefined = pictures): Array<[number, string]> => {
+    const out: Array<[number, string]> = [];
+    for (const it = buildMediaPreviewDecorations(stateOf(doc), using).iter(); it.value; it.next()) out.push([it.from, it.value.spec.widget.constructor.name]);
+    return out;
+  };
+
+  it("shows a picture above its own line, and below a line with words", () => {
+    expect(blocks("hello\n")).toEqual([]);
+    expect(blocks("hi\n![](photo.png)\n")).toEqual([[3, "PictureWidget"]]);
+    expect(blocks("hi\n![[photo.png]] ![](photo.png)\n")).toEqual([[3, "PictureWidget"], [3, "PictureWidget"]]);
+    expect(blocks("see ![[photo.png]]\n")).toEqual([[18, "PictureWidget"]]);
   });
 
-  it("skips media syntax inside fenced code", () => {
-    expect(buildMediaPreviewDecorations(stateOf("```\n![](photo.png)\n```\n")).size).toBe(0);
+  it("says why a picture isn't there, and waits while the files are being listed", () => {
+    expect(blocks("![[gone.png]]\n")).toEqual([[13, "PictureProblemWidget"]]);
+    expect(blocks("![[gone.png]]\n", { ...pictures, find: () => null })).toEqual([]);
+    expect(buildMediaPreviewDecorations(stateOf("![[photo.png]]\n")).size).toBe(0);
+  });
+
+  it("names a sound, a film or a PDF once", () => {
+    expect(blocks("![](b.mp4)\n")).toEqual([[10, "FileWidget"]]);
+    expect(blocks("![[b.mp4]]\n")).toEqual([]);
+  });
+
+  it("skips media syntax inside code", () => {
+    expect(blocks("```\n![](photo.png)\n```\n")).toEqual([]);
+    expect(blocks("`![](photo.png)`\n")).toEqual([]);
+    expect(blocks("text\n\n    ![](photo.png)\n")).toEqual([]);
+  });
+
+  it("looks again when a name is typed between brackets that are already there", () => {
+    const state = stateOf("text\n![[phot.png]]\n");
+    expect(mediaChangeAffectsPreviews(state.update({ changes: { from: 12, insert: "o" } }))).toBe(true);
+    expect(mediaChangeAffectsPreviews(state.update({ changes: { from: 2, insert: "o" } }))).toBe(false);
+  });
+});
+
+describe("links and embeds that are being typed", () => {
+  const hidden = (doc: string, caret: number): string[] => {
+    const state = EditorState.create({ doc, selection: { anchor: caret }, extensions: [markdown({ base: markdownLanguage })] });
+    const r = collectWysiwygRanges(state, 0, doc.length);
+    return [...r.hide, ...r.embeds].map((h) => doc.slice(h.from, h.to));
+  };
+
+  it("keeps the address in view until the caret leaves it", () => {
+    expect(hidden("[web]() x", 6)).toEqual([]);
+    expect(hidden("[web](https://a.bc) x", 10)).toEqual([]);
+    expect(hidden("[web](https://a.bc) x", 19)).toEqual(["[", "](https://a.bc)"]);
+    expect(hidden("[web](https://a.bc) x", 2)).toEqual(["[", "](https://a.bc)"]);
+  });
+
+  it("does not draw an embed around the caret", () => {
+    expect(hidden("![[ph]] x", 5)).not.toContain("![[ph]]");
+    expect(hidden("![[ph]] x", 7)).toContain("![[ph]]");
   });
 });
