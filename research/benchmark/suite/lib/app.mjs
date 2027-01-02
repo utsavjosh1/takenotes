@@ -1,4 +1,4 @@
-/* global document, window, performance, requestAnimationFrame, MessageChannel, PerformanceObserver, MutationObserver, setInterval */
+/* global document, window, performance, requestAnimationFrame, MessageChannel, PerformanceObserver, location, setInterval */
 /** Starts the packaged app the way a person would, then attaches over the Chromium debugging port.
  *  (Playwright's Electron launcher needs Node's --inspect, which the packaged app switches off.) */
 import { spawn } from "node:child_process";
@@ -39,6 +39,7 @@ export async function launch({ exe, userData, workspace, sampler: withSampler = 
   if (!isWindows) args.push("--no-sandbox", "--disable-gpu");
   const t0 = Date.now();
   const proc = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: false });
+  process.once("exit", () => { if (proc.exitCode === null) proc.kill("SIGKILL"); });
   let stderr = "";
   proc.stderr.on("data", (d) => { if (stderr.length < 200_000) stderr += d; });
   proc.stdout.resume();
@@ -122,9 +123,12 @@ export async function waitIndexed(page, timeout = 300_000) {
 }
 
 /** Clicks a file in the list. Resolves with ms until its text is painted. */
-export const openFile = (page, rel, text) => page.evaluate(([r, t]) => window.__bench.until(
-  () => document.querySelector(`.tree-row[data-rel="${r}"]`).click(),
-  () => document.querySelector(".cm-content")?.textContent.includes(t) ?? false), [rel, text]);
+export async function openFile(page, rel, text) {
+  await page.waitForSelector(`.tree-row[data-rel="${rel}"]`, { timeout: 30_000 });
+  return page.evaluate(([r, t]) => window.__bench.until(
+    () => document.querySelector(`.tree-row[data-rel="${r}"]`).click(),
+    () => document.querySelector(".cm-content")?.textContent.includes(t) ?? false), [rel, text]);
+}
 
 export async function expandFolder(page, rel) {
   const row = page.locator(`.tree-row[data-rel="${rel}"]`);

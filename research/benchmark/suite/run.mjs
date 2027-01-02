@@ -1,4 +1,4 @@
-/* global document, window, performance */
+/* global document, window, performance, Event, HTMLInputElement */
 /** Usage: node run.mjs --exe <packaged app> --suite startup|editor|workspace|soak --out <folder> [--label name] [--runs 10] [--notes 1000] [--minutes 30] */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -70,6 +70,7 @@ async function startupSuite() {
   for (let i = 0; i < Number(opt.runs); i++) { await sleep(1000); await one("warm"); }
   const keys = ["firstPaintMs", "firstScreenMs", "editorReadyMs", "everythingReadyMs", "documentStartMs", "cpuMsToFirstScreen"];
   const summary = Object.fromEntries(["cold", "warm"].map((k) => [k, Object.fromEntries(keys.map((m) => [m, stats(runs.filter((r) => r.kind === k).map((r) => r[m]))]))]));
+  save("startup", { summary, cacheCleared: canClear, runs });
   let windowVisible = null;
   if (isWindows) {
     const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(here, "lib", "window-visible.ps1"), "-Exe", exe, "-UserData", userData, "-Runs", opt.runs], { encoding: "utf8", timeout: 300_000 });
@@ -84,9 +85,8 @@ async function startupSuite() {
   await sleep(15_000);
   const idle = await measure(a.sampler, () => sleep(30_000));
   const memory = { startScreen, oneNoteOpen: memoryOf(await a.sampler.sample(true)) };
-  const args = isWindows ? null : a.stderr().slice(0, 0);
   await a.close();
-  save("startup", { summary, windowVisible, cacheCleared: canClear, memory, idleCpu: idle.usage, runs, args });
+  save("startup", { summary, windowVisible, cacheCleared: canClear, memory, idleCpu: idle.usage, runs });
   app.removeDir(ws); app.removeDir(userData);
 }
 
@@ -251,8 +251,7 @@ async function workspaceSuite() {
     // New notes, and deleting them.
     const before = new Set(readdirSync(ws, { recursive: true }).map(String)); const creates = [];
     for (let i = 0; i < 3; i++) {
-      const old = await page.title(); void old;
-      creates.push(await page.evaluate(() => { const n = document.querySelectorAll("[role=tab]").length; return window.__bench.until(() => document.querySelector(".ui-titlebar-end button").click(), () => document.querySelectorAll("[role=tab]").length > n); }));
+      creates.push(await page.evaluate(() => { const n = document.querySelectorAll("[role=tab]").length; return window.__bench.until(() => document.querySelector('.ui-titlebar-end button[aria-label="New note"]').click(), () => document.querySelectorAll("[role=tab]").length > n); }));
       await sleep(2500);
     }
     const made = readdirSync(ws, { recursive: true }).map(String).filter((f) => f.endsWith(".md") && !before.has(f));
