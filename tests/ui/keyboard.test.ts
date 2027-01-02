@@ -123,6 +123,6 @@ describe("keyboard wiring", () => {
     const source = rendererSource("App.tsx");
     expect(source).toContain('className="skip-link"');
     expect(source).toContain('href="#main-content"');
-    expect(source).toContain('id="main-content"');
+    expect(rendererSource(join("components", "note-area.tsx"))).toContain('id="main-content"');
   });
 });

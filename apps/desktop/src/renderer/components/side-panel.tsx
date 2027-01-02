@@ -27,9 +27,11 @@ function useTrailing<T>(value: T, ms: number): T {
 export type SidePanelDoc = { key: string; relativePath: string; content: string };
 
 export function SidePanel({
-  doc, entries, edges, registry, onClose, onGotoLine, onOpen, onCreate, onLinkIt, onEditContent, onFixAsText, onPinHeading,
+  doc, sliding, entries, edges, registry, onClose, onGotoLine, onOpen, onCreate, onLinkIt, onEditContent, onFixAsText, onPinHeading,
 }: {
   doc: SidePanelDoc | null;
+  /** Slides over the note instead of sitting beside it. */
+  sliding: boolean;
   entries: DocumentIndexEntry[];
   edges: Edge[];
   registry: PropertyRegistry;
@@ -48,7 +50,7 @@ export function SidePanel({
 }): JSX.Element {
   const shown = useTrailing(doc, 200);
   return (
-    <aside className="sidebar right rightpanel" aria-label="Note panel">
+    <aside className={`sidebar right rightpanel${sliding ? " is-sliding" : ""}`} aria-label="Note panel">
       <div className="sidebar-head">
         <span className="grow" />
         <IconButton label="Close side panel" onClick={onClose}><Icon name="x" /></IconButton>

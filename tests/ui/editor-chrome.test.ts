@@ -25,7 +25,7 @@ describe("editor chrome contracts", () => {
   });
 
   it("draft notice is polite with restore and discard", () => {
-    const source = rendererSource("App.tsx");
+    const source = rendererSource("components/note-area.tsx");
     expect(source).toContain('title="An unsaved draft is available"');
     expect(source).toContain('announcement="polite"');
     expect(source).toContain("Restore draft");
@@ -33,7 +33,7 @@ describe("editor chrome contracts", () => {
   });
 
   it("empty and load-error states stay actionable", () => {
-    const source = rendererSource("App.tsx");
+    const source = rendererSource("components/note-area.tsx");
     expect(source).toContain('title="Choose a note to start writing."');
     expect(source).toContain("Create note");
     expect(source).toContain("Couldn’t open");

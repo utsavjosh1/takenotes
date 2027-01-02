@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { menuMove, typeaheadAppend, typeaheadFind, type TypeaheadState } from "../overlays";
 import { Icon, type IconName } from "./icon";
 import { Kbd } from "./badges";
@@ -48,15 +48,17 @@ export type MenuProps = {
   label: string;
   onSelect: (id: string) => void;
   onClose: () => void;
+  /** The button that opened it, when a second press should close it. */
+  trigger?: RefObject<HTMLElement | null>;
 };
 
 /** Arrow keys, Home/End, typeahead, Escape. Focus lands on the first enabled
  * item and returns to the opener on close. Selecting closes the menu. */
-export function Menu({ items, anchor, label, onSelect, onClose }: MenuProps) {
+export function Menu({ items, anchor, label, onSelect, onClose, trigger }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const type = useRef<TypeaheadState>({ buffer: "", at: 0 });
   const firstEnabled = items.findIndex((i) => !i.separator && !i.disabled);
-  const { style } = useOverlay(ref, { anchor, onClose, focusFirst: `[data-index="${Math.max(0, firstEnabled)}"]` });
+  const { style } = useOverlay(ref, { anchor, onClose, trigger, focusFirst: `[data-index="${Math.max(0, firstEnabled)}"]` });
 
   const focusAt = (i: number) => ref.current?.querySelector<HTMLElement>(`[data-index="${i}"]`)?.focus();
   const current = () => Number((document.activeElement as HTMLElement | null)?.dataset.index ?? -1);

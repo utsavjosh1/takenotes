@@ -31,6 +31,7 @@ export const colors = {
     "danger-surface": "#fcebed",
     selection: "#e3dcff",
     "shadow-overlay": "0 12px 40px rgba(40,30,10,.18)",
+    "scrim-overlay": "rgba(20,16,8,.32)",
     "code-surface": "#f3ecdd",
     "highlight-surface": "#ffdf8e",
     // 6e: darkened to hold 3:1 (non-text) on every surface incl. hover.
@@ -71,6 +72,7 @@ export const colors = {
     "danger-surface": "#3b2025",
     selection: "#493968",
     "shadow-overlay": "0 12px 40px rgba(0,0,0,.5)",
+    "scrim-overlay": "rgba(0,0,0,.5)",
     "code-surface": "#26211a",
     "highlight-surface": "#59451b",
     // 6e: lightened to hold 3:1 (non-text) on every surface incl. hover.
@@ -111,7 +113,7 @@ export const publicColors = {
   accent: "accent", "accent-soft": "accent-soft", "accent-hover": "accent-hover", "on-accent": "on-accent",
   btn: "action-fill", "btn-text": "action-text",
   ok: "success-text", "ok-bg": "success-surface", warn: "warning-text", "warn-bg": "warning-surface",
-  bad: "danger-text", "bad-bg": "danger-surface", shadow: "shadow-overlay",
+  bad: "danger-text", "bad-bg": "danger-surface", shadow: "shadow-overlay", scrim: "scrim-overlay",
   selection: "selection", scrollbar: "scrollbar",
   "graph-1": "graph-1", "graph-2": "graph-2", "graph-3": "graph-3", "graph-4": "graph-4", "graph-5": "graph-5", "graph-6": "graph-6",
 } as const satisfies Record<string, ColorToken>;
@@ -126,8 +128,16 @@ export const canvasPalette = { 1: "#e45649", 2: "#d2842a", 3: "#b09a2a", 4: "#50
 
 /** Layout in px. `measure` is the writing column (plus 48px side padding). */
 export const layout = {
-  measure: 760, sb: 248, rp: 300, rail: 48, "titlebar-h": 40, "statusbar-h": 26, "tabstrip-h": 36, "sidebar-head-h": 40, "row-h": 28, indent: 14,
+  measure: 760, sb: 248, rp: 300, rail: 48, "rail-btn": 40, "titlebar-h": 40, "statusbar-h": 26, "tabstrip-h": 36, "sidebar-head-h": 36, "row-h": 28, indent: 14,
+  "find-w": 380,
+  /** Kept clear for the window buttons: Windows on the right, macOS on the left. */
+  "caption-end": 138, "caption-start": 78,
 } as const;
+
+/** Window widths, in CSS px after zoom. From `wide` up everything sits side by
+ * side. Below it the side panel slides over the note; below `medium` the
+ * sidebar does too. */
+export const shellWidths = { wide: 1200, medium: 900 } as const;
 
 /** Control heights: 30 default on desktop, 36 "large", 44 on touch and in mobile. */
 export const controlHeight = { default: 30, sm: 26, lg: 36, touch: 44, icon: 28 } as const;

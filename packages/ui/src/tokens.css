@@ -30,6 +30,7 @@
   --bad: #a53240;
   --bad-bg: #fcebed;
   --shadow: 0 12px 40px rgba(40,30,10,.18);
+  --scrim: rgba(20,16,8,.32);
   --selection: #e3dcff;
   --scrollbar: #8a7d63;
   --graph-1: #e45649;
@@ -71,6 +72,7 @@
     --bad: #ffadb5;
     --bad-bg: #3b2025;
     --shadow: 0 12px 40px rgba(0,0,0,.5);
+    --scrim: rgba(0,0,0,.5);
     --selection: #493968;
     --scrollbar: #857861;
     --graph-1: #e06c75;
@@ -112,6 +114,7 @@
   --bad: #ffadb5;
   --bad-bg: #3b2025;
   --shadow: 0 12px 40px rgba(0,0,0,.5);
+  --scrim: rgba(0,0,0,.5);
   --selection: #493968;
   --scrollbar: #857861;
   --graph-1: #e06c75;
@@ -149,12 +152,16 @@
   --sb: 248px;
   --rp: 300px;
   --rail: 48px;
+  --rail-btn: 40px;
   --titlebar-h: 40px;
   --statusbar-h: 26px;
   --tabstrip-h: 36px;
-  --sidebar-head-h: 40px;
+  --sidebar-head-h: 36px;
   --row-h: 28px;
   --indent: 14px;
+  --find-w: 380px;
+  --caption-end: 138px;
+  --caption-start: 78px;
   --control-h: 30px;
   --control-h-sm: 26px;
   --control-h-lg: 36px;

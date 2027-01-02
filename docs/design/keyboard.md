@@ -10,7 +10,8 @@
 | `Ctrl+S` | Save |
 | `Ctrl+W` | Close tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
-| `Ctrl+\` | Toggle sidebar |
+| `Ctrl+B` | Toggle sidebar |
+| `Ctrl+\` | Toggle side panel |
 | `Ctrl+.` | Focus mode |
 | `Ctrl+,` | Settings |
 | `Ctrl+F` | Find in note (CodeMirror search) |

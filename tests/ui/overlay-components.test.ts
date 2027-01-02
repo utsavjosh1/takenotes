@@ -145,12 +145,14 @@ describe("shell", () => {
     expect(file).toContain('aria-selected="true"');
   });
   it("rail buttons are named and mark the current page", () => {
-    const out = html(h(Rail, { items: [{ id: "f", label: "Files", icon: "file", active: true, onSelect: noop }, { id: "s", label: "Search", icon: "search", hint: "Ctrl+F", onSelect: noop }],
+    const out = html(h(Rail, { groups: [[{ id: "f", label: "Files", icon: "file", active: true, onSelect: noop }, { id: "s", label: "Search", icon: "search", hint: "Ctrl+F", onSelect: noop }]],
       footer: [{ id: "g", label: "Settings", icon: "gear", onSelect: noop }] }));
     expect(out).toContain('aria-label="Files" aria-current="page"');
     expect(out).toContain('title="Search (Ctrl+F)"');
     expect(out).toContain('aria-label="Settings"');
     expect(out).toContain('<nav class="ui-rail"');
+    // One Tab stop: the current place. Arrow keys reach the others.
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
   });
   it("title bar is the banner landmark; status bar is the footer", () => {
     expect(html(h(TitleBar, { start: "a" }))).toContain('role="banner"');

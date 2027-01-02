@@ -1,4 +1,5 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { moveRovingIndex } from "../behavior";
 import { saveStatus, type DocState } from "../overlays";
 import { Pill } from "./badges";
 import { Icon, type IconName } from "./icon";
@@ -37,22 +38,37 @@ export function TreeRow({ label, depth = 0, expanded, folder = false, count, act
 }
 
 export type RailItem = { id: string; label: string; icon: IconName; active?: boolean; hint?: string; onSelect: () => void };
-/** 48px column of 36px icon buttons with a 2px accent bar on the active one. */
-export function Rail({ items, footer = [], label = "Activity" }: { items: RailItem[]; footer?: RailItem[]; label?: string }) {
+/** 48px column of 40px icon buttons in groups, with a thin line between groups
+ * and a 2px accent bar on the active one. One Tab stop: arrow keys move inside. */
+export function Rail({ groups, footer = [], label = "Places" }: { groups: RailItem[][]; footer?: RailItem[]; label?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const all = [...groups.flat(), ...footer];
+  const stop = (all.find((it) => it.active) ?? all[0])?.id;
+  const onKeyDown = (e: KeyboardEvent) => {
+    const buttons = [...(ref.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    const next = moveRovingIndex(buttons.indexOf(document.activeElement as HTMLElement), buttons.length, e.key, "vertical");
+    if (next === null) return;
+    e.preventDefault();
+    buttons[next]?.focus();
+  };
   const btn = (it: RailItem) => <button key={it.id} type="button" className={`ui-rail-btn${it.active ? " is-on" : ""}`}
     aria-label={it.label} aria-current={it.active ? "page" : undefined} title={it.hint ? `${it.label} (${it.hint})` : it.label}
-    onClick={it.onSelect}><Icon name={it.icon} /></button>;
-  return <nav className="ui-rail" aria-label={label}>{items.map(btn)}<span className="ui-rail-gap" />{footer.map(btn)}</nav>;
+    tabIndex={it.id === stop ? 0 : -1} onClick={it.onSelect}><Icon name={it.icon} /></button>;
+  return <nav ref={ref} className="ui-rail" aria-label={label} onKeyDown={onKeyDown}>
+    {groups.map((g, i) => <div key={g[0]?.id ?? i} role="group" className="ui-rail-group">{g.map(btn)}</div>)}
+    <span className="ui-rail-gap" />{footer.map(btn)}
+  </nav>;
 }
 
-/** 40px bar. Keep to three small icon buttons in `end`. */
-export function TitleBar({ start, center, end }: { start?: ReactNode; center?: ReactNode; end?: ReactNode }) {
-  return <header className="ui-titlebar" role="banner">
+/** 40px bar. `center` sits in the middle of the window and shrinks before the
+ * other two. `caption` keeps the window buttons' corner clear. */
+export function TitleBar({ start, center, end, caption = "none" }: { start?: ReactNode; center?: ReactNode; end?: ReactNode; caption?: "start" | "end" | "none" }) {
+  return <header className="ui-titlebar" role="banner" data-caption={caption}>
     <div className="ui-titlebar-start">{start}</div><div className="ui-titlebar-center">{center}</div><div className="ui-titlebar-end">{end}</div>
   </header>;
 }
 
-/** 26px bar: connection, save state, counts. Counts that change per keystroke
+/** 26px bar: save state and problems on the left, word count on the right. Counts that change per keystroke
  * must not be live regions, so only SaveStatePill announces. */
 export function StatusBar({ start, end }: { start?: ReactNode; end?: ReactNode }) {
   return <footer className="ui-statusbar"><div className="ui-statusbar-start">{start}</div><div className="ui-statusbar-end">{end}</div></footer>;

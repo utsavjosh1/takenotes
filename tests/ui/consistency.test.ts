@@ -48,7 +48,7 @@ describe("one token source", () => {
 
 describe("one theme switch", () => {
   it("every app themes through data-theme", () => {
-    expect(read("apps/desktop/src/renderer/App.tsx")).toContain("dataset.theme");
+    expect(read("apps/desktop/src/renderer/hooks/use-appearance.ts")).toContain("dataset.theme");
     expect(read("apps/web/src/theme.ts")).toContain("dataset.theme");
     expect(read("packages/ui/src/tokens.css")).toContain(':root:not([data-theme="light"])');
     expect(read("packages/ui/src/dom/theme-api.ts")).toContain("dataset.theme");

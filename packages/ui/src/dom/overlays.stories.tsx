@@ -94,7 +94,7 @@ export const TabStrip: Story = { render: () => {
 export const Shell: Story = { render: () => <div style={{ inlineSize: 600, border: "1px solid var(--line)" }}>
   <TitleBar start={<strong>takenotes</strong>} end={<IconButton label="Settings"><Icon name="gear" /></IconButton>} />
   <div style={{ display: "flex", blockSize: 220 }}>
-    <Rail items={[{ id: "f", label: "Files", icon: "file", active: true, onSelect: () => {} }, { id: "s", label: "Search", icon: "search", onSelect: () => {} }, { id: "t", label: "Tasks", icon: "tasks", onSelect: () => {} }]}
+    <Rail groups={[[{ id: "f", label: "Files", icon: "file", active: true, onSelect: () => {} }, { id: "s", label: "Search", icon: "search", onSelect: () => {} }], [{ id: "d", label: "Today", icon: "sun", onSelect: () => {} }, { id: "t", label: "Tasks", icon: "tasks", onSelect: () => {} }]]}
       footer={[{ id: "g", label: "Settings", icon: "gear", onSelect: () => {} }]} />
     <div role="tree" aria-label="Notes" style={{ padding: 4, flex: 1, background: "var(--side)" }}>
       <TreeRow label="Projects" folder expanded count={2} />

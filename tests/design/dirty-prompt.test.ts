@@ -11,7 +11,8 @@ function rendererSource(...parts: string[]): string {
  * Save/Discard/Cancel. Bulk-close, quit, and crash stay silent-preserve.
  */
 describe("TN-DESIGN-002b dirty prompt (Save/Discard/Cancel)", () => {
-  const app = rendererSource("App.tsx");
+  // The shell decides when to ask; the dialog itself lives beside the other note dialogs.
+  const app = rendererSource("App.tsx") + rendererSource("components", "note-dialogs.tsx");
 
   it("single dirty close prompts instead of silent close", () => {
     expect(app).toContain("requestCloseTab");
@@ -31,7 +32,7 @@ describe("TN-DESIGN-002b dirty prompt (Save/Discard/Cancel)", () => {
   it("dialog contract: one primary (Save), destructive never default, safe initial focus", () => {
     expect(app).toContain('variant="primary"');
     expect(app).toContain('variant="destructive"');
-    expect(app).toContain("initialFocus={dirtySaveRef}");
+    expect(app).toContain("initialFocus={saveRef}");
     // Backdrop must not dismiss a destructive decision (explicit choice only).
     expect(app).not.toContain("closeOnBackdrop");
   });

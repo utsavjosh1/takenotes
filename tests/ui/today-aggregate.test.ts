@@ -34,10 +34,12 @@ describe("today aggregate contract", () => {
 
   it("App feeds the aggregate from the index + recents, via the command registry", () => {
     const app = rendererSource("App.tsx");
+    const pages = rendererSource("components", "page-body.tsx");
     expect(app).toContain("dailyNotePath(today)");
+    expect(app).toContain("executeCommand={commandsApi.executeCommand}");
     expect(app).toContain("recents.recents.filter");
-    expect(app).toContain('commandsApi.executeCommand("note.new")');
-    expect(app).toContain('commandsApi.executeCommand("task.new")');
-    expect(app).toContain('commandsApi.executeCommand("note.openToday")');
+    expect(pages).toContain('executeCommand("note.new")');
+    expect(pages).toContain('executeCommand("task.new")');
+    expect(pages).toContain('executeCommand("note.openToday")');
   });
 });

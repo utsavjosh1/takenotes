@@ -1,196 +1,131 @@
 import type { JSX, ReactNode } from "react";
-import { Badge, Button, Icon as SharedIcon, IconButton, Pill, Rail, StatusBar as SharedStatusBar, TitleBar as SharedTitleBar, type RailItem } from "@takenotes/ui/dom";
+import { Button, Icon as SharedIcon, IconButton, Pill, Rail, StatusBar as SharedStatusBar, TitleBar as SharedTitleBar, type RailItem } from "@takenotes/ui/dom";
 import appMarkUrl from "../assets/brand/takenotes-symbol-violet.svg";
+import type { CommandId } from "@takenotes/core/commands/registry";
 import type { WorkspaceInfo } from "@takenotes/contracts/ipc";
-import { isWslKind } from "@takenotes/platform/filesystem";
-import { statusSegments, type DocSaveView } from "../status";
+import { connectionProblem, saveLabel, type ConnectionView, type DocSaveView } from "../status";
 import { SAVE_STATES } from "@takenotes/core/save/decisions";
-import type { PlatformState } from "../hooks/use-platform";
 import type { PageView } from "./pages";
 
 /* ---------- title bar ---------- */
-export function TitleBar({
-  workspace,
-  platform,
-  onQuickOpen,
-  onNewNote,
-  rightOpen,
-  onToggleRight,
-  switcher,
-}: {
+export function TitleBar({ workspace, caption, shortcut, onQuickOpen, onNewNote, panelOpen, onTogglePanel, switcher }: {
   workspace: WorkspaceInfo | null;
-  platform: PlatformState;
-  onQuickOpen: () => void;
+  /** The side the system draws its window buttons on. */
+  caption: "start" | "end" | "none";
+  shortcut: (id: CommandId) => string;
+  onQuickOpen?: () => void;
   onNewNote?: () => void;
-  rightOpen?: boolean;
-  onToggleRight?: () => void;
-  /** Interactive workspace switcher; falls back to a static badge. */
+  panelOpen?: boolean;
+  /** Left out while no note is showing: the side panel belongs to a note. */
+  onTogglePanel?: () => void;
   switcher?: ReactNode;
 }): JSX.Element {
-  const quickOpen = platform.shortcutLabel("quickOpen.open");
-  const newNote = platform.shortcutLabel("note.new");
   const start = (
     <>
       <img src={appMarkUrl} className="app-mark" alt="" aria-hidden="true" draggable={false} />
-      {workspace && switcher ? switcher : workspace ? (
-        <span className="ws-switch" title={workspace.displayName}>
-          <Badge tone={isWslKind(workspace.type) ? "neutral" : "neutral"}>
-            {isWslKind(workspace.type) ? "WSL" : workspace.type === "macos-local" ? "macOS" : workspace.type === "linux-local" ? "Linux" : "Windows"}
-          </Badge>
-          <span className="ws-name">{workspace.displayName}</span>
-        </span>
-      ) : null}
+      {workspace ? switcher : <span className="ws-name">takenotes</span>}
     </>
   );
-  const center = (
-    <button
-      className="quickopen-launcher"
-      onClick={onQuickOpen}
-      title={workspace ? `Quick open (${quickOpen})` : "Open a workspace before using quick open"}
-      aria-label={workspace ? "Quick open notes" : "Quick open unavailable until a workspace is open"}
-      disabled={!workspace}
-    >
+  const center = workspace && onQuickOpen && (
+    <button type="button" className="quickopen-launcher" onClick={onQuickOpen} aria-label="Find a note" title={`Find a note (${shortcut("quickOpen.open")})`}>
       <SharedIcon name="search" size="sm" />
-      <span>Search files…</span>
-      <kbd className="ui-kbd">{quickOpen}</kbd>
+      <span>Find a note…</span>
+      <kbd className="ui-kbd" aria-hidden="true">{shortcut("quickOpen.open")}</kbd>
     </button>
   );
-  const end = (
+  const end = workspace && (
     <>
-      {workspace && onToggleRight && (
-        <IconButton label="Toggle side panel" title="Toggle side panel" aria-pressed={rightOpen} onClick={onToggleRight}>
+      {onTogglePanel && (
+        <IconButton label="Side panel" title={`Side panel (${shortcut("view.toggleRightPanel")})`} aria-pressed={panelOpen} className={panelOpen ? "on" : undefined} onClick={onTogglePanel}>
           <SharedIcon name="split" size="sm" />
         </IconButton>
       )}
-      {workspace && onNewNote && (
-        <Button size="sm" variant="primary" onClick={onNewNote} title={`New note (${newNote})`} aria-label="New note">
+      {onNewNote && (
+        <Button size="sm" variant="primary" onClick={onNewNote} title={`New note (${shortcut("note.new")})`} aria-label="New note">
           <SharedIcon name="plus" size="xs" />New
         </Button>
       )}
     </>
   );
-  return <SharedTitleBar start={start} center={center} end={end} />;
+  return <SharedTitleBar start={start} center={center} end={end} caption={caption} />;
 }
 
 /* ---------- activity rail ---------- */
-/** Step 2 shell seam: fixed-order left panes. Right sidebar is an empty
- * slot until Steps 3/4/6 fill it; pane drag-reorder deferred. */
-export const SIDEBAR_VIEWS = ["files", "search", "outline", "recent", "favorites", "today", "calendar", "tags", "properties", "collections", "graph"] as const;
+/** What the sidebar can show, in rail order. Everything else is a page. */
+export const SIDEBAR_VIEWS = ["files", "search", "favorites"] as const;
 export type SidebarView = (typeof SIDEBAR_VIEWS)[number];
-export const VIEW_TITLES: Record<SidebarView, string> = {
-  files: "Files", search: "Search", outline: "On this page", recent: "Recent", favorites: "Favourites", today: "Today",
-  calendar: "Calendar", tags: "Tags", properties: "Details", collections: "Collections", graph: "Graph",
-};
+export const VIEW_TITLES: Record<SidebarView, string> = { files: "Files", search: "Search", favorites: "Favourites" };
 
-export function ActivityRail({
-  view,
-  page,
-  platform,
-  onView,
-  onPage,
-  onSettings,
-  onShortcuts,
-}: {
-  view: SidebarView;
-  page: PageView | null;
-  platform: PlatformState;
+/** One place looks active: the page, Settings, or else the sidebar view. */
+export function ActivityRail({ active, shortcut, onView, onPage, onSettings }: {
+  active: SidebarView | PageView | "settings";
+  shortcut: (id: CommandId) => string;
   onView: (v: SidebarView) => void;
   onPage: (v: PageView) => void;
   onSettings: () => void;
-  onShortcuts: () => void;
 }): JSX.Element {
-  const searchLabel = platform.shortcutLabel("search.open");
-  const settingsLabel = platform.shortcutLabel("settings.open");
-  const todayLabel = platform.shortcutLabel("today.open");
-  const item = (id: string, label: string, icon: RailItem["icon"], active: boolean, onSelect: () => void, hint?: string): RailItem =>
-    ({ id, label, icon, active, onSelect, ...(hint ? { hint } : {}) });
-  const items: RailItem[] = [
-    item("files", "Files", "file", view === "files" && !page, () => onView("files")),
-    item("search", "Search", "search", view === "search" && !page, () => onView("search"), searchLabel),
-    item("favorites", "Favourites", "star", view === "favorites" && !page, () => onView("favorites")),
-    item("recent", "Recent", "today", view === "recent" && !page, () => onView("recent")),
-    item("calendar", "Calendar", "grid", page === "calendar", () => onPage("calendar")),
-    item("tags", "Tags", "tag", page === "tags", () => onPage("tags")),
-    item("tasks", "Tasks", "tasks", page === "tasks", () => onPage("tasks")),
-    item("today", "Today", "calendar", page === "today", () => onPage("today"), todayLabel),
+  const item = (id: SidebarView | PageView | "settings", label: string, icon: RailItem["icon"], onSelect: () => void, command?: CommandId): RailItem => {
+    const hint = command ? shortcut(command) : "";
+    return { id, label, icon, active: active === id, onSelect, ...(hint ? { hint } : {}) };
+  };
+  const groups: RailItem[][] = [
+    [
+      item("files", "Files", "file", () => onView("files")),
+      item("search", "Search", "search", () => onView("search"), "search.open"),
+      item("favorites", "Favourites", "star", () => onView("favorites")),
+    ],
+    [
+      item("today", "Today", "sun", () => onPage("today"), "today.open"),
+      item("tasks", "Tasks", "tasks", () => onPage("tasks"), "tasks.open"),
+      item("calendar", "Calendar", "calendar", () => onPage("calendar"), "calendar.open"),
+    ],
+    [
+      item("tags", "Tags", "tag", () => onPage("tags"), "tags.open"),
+      item("collections", "Collections", "table", () => onPage("collections"), "collections.open"),
+      item("graph", "Graph", "graph", () => onPage("graph"), "graph.open"),
+    ],
   ];
-  const footer: RailItem[] = [
-    item("shortcuts", "Shortcuts", "keyboard", false, onShortcuts),
-    item("settings", "Settings", "gear", false, onSettings, settingsLabel),
-  ];
-  return <Rail items={items} footer={footer} label="Activity" />;
+  return <Rail groups={groups} footer={[item("settings", "Settings", "gear", onSettings, "settings.open")]} />;
 }
 
 /* ---------- status bar ---------- */
-/** Identity strip (P1-06): `Workspace name · Windows|WSL [distro · user] ·
- * Saved|Dirty|Conflict · connection · index (n files)`. Distro/user come
- * from the explicit WorkspaceInfo identity (P1-03) — never parsed. */
-export function StatusBar({
-  workspace,
-  words,
-  line,
-  col,
-  doc,
-  savedAt,
-  connection,
-  fileCount,
-  indexWarning,
-  onOpenHistory,
-  updateVersion,
-  onReviewUpdate,
-}: {
-  workspace: WorkspaceInfo | null;
-  words: number;
-  line: number;
-  col: number;
+const BAD_SAVE: readonly DocSaveView[] = ["conflict", "failed", "error", "deleted", "disconnected"];
+
+/** Left: is my writing safe, then anything that needs attention. Right: the
+ * open note's history and length. Nothing that is fine or said elsewhere. */
+export function StatusBar({ doc, savedAt, connection, indexWarning, updateVersion, onReviewUpdate, note }: {
   doc: DocSaveView;
   savedAt: string;
-  connection: "connected" | "disconnected" | "reconnecting" | "failed";
-  fileCount: number;
-  /** Completeness notice from the parse-once index build (H-04): when
-   * safety bounds may have omitted notes, the strip says so. */
+  connection: ConnectionView;
+  /** Set when some notes were left out of search and links. */
   indexWarning: string | null;
-  /** Recovery history for the active note (moved down from the editor
-   * pane-bar so the note surface stays chrome-free). */
-  onOpenHistory?: () => void;
-  /** Newer version found by the update check; the pill outlives the dialog. */
+  /** Newer version found by the update check; outlives its dialog. */
   updateVersion?: string | null;
   onReviewUpdate?: () => void;
+  /** The note being shown. Null on a page, in Settings, or with nothing open. */
+  note: { words: number; onHistory: () => void } | null;
 }): JSX.Element {
-  if (!workspace) {
-    // Step 9: no live region here — words/cursor update per keystroke and
-    // must never announce. Save/connection states (below) are the only
-    // polite announcements in the strip.
-    return <SharedStatusBar start={<span>No workspace</span>} end={<><span>{words} words</span><span>Ln {line}, Col {col}</span></>} />;
-  }
-  const seg = statusSegments({
-    displayName: workspace.displayName,
-    kind: workspace.type,
-    distro: workspace.distro,
-    linuxUser: workspace.linuxUser,
-    connection,
-    doc,
-    savedAt,
-    fileCount,
-  });
-  const badSave = doc === "conflict" || doc === "failed" || doc === "error" || doc === "deleted" || doc === "disconnected";
-  const badConn = connection === "disconnected" || connection === "failed";
+  const save = saveLabel(doc, savedAt);
+  const tip = doc === "clean" || doc === "error" ? undefined : SAVE_STATES[doc].tip;
+  const problem = connectionProblem(connection, doc);
   return (
     <SharedStatusBar
       start={<>
-        <Pill tone={badConn ? "bad" : "ok"} dot title={`Workspace: ${workspace.displayName}`}>{seg.workspace} · {seg.platform} · {seg.connection}</Pill>
+        {/* The only live region here: words change with every key and must not be announced. */}
         <span role="status">
-          {seg.save && <Pill title={doc === "clean" || doc === "error" ? undefined : SAVE_STATES[doc].tip} tone={badSave ? "bad" : doc === "unsaved" || doc === "saving" || doc === "readonly" ? "warn" : "ok"} dot>{seg.save}</Pill>}
+          {save && (BAD_SAVE.includes(doc) || doc === "readonly"
+            ? <Pill tone={doc === "readonly" ? "warn" : "bad"} dot title={tip}>{save}</Pill>
+            : <span className={`save-state${doc === "saved" ? " is-saved" : ""}`} title={tip}>{doc === "saved" && <SharedIcon name="check" size="xs" />}{save}</span>)}
+          {problem && <Pill tone={connection === "reconnecting" ? "warn" : "bad"} dot>{problem}</Pill>}
         </span>
-        {indexWarning && <Pill tone="warn" title={indexWarning} role="note">Index partial</Pill>}
+        {indexWarning && <Pill tone="warn" title={indexWarning} role="note">Search may miss some notes</Pill>}
         {updateVersion && onReviewUpdate && (
-          <Button size="sm" variant="ghost" onClick={onReviewUpdate} title="Review the available update">Update {updateVersion} available · Review</Button>
+          <Button size="sm" variant="ghost" onClick={onReviewUpdate}>Update to {updateVersion}</Button>
         )}
       </>}
-      end={<>
-        {onOpenHistory && <Button size="sm" variant="ghost" onClick={onOpenHistory} title="Open recovery history" aria-label="Open recovery history">History</Button>}
-        <span>{words} {words === 1 ? "word" : "words"}</span>
-        <span title="Notes in this workspace">{fileCount.toLocaleString()} notes</span>
+      end={note && <>
+        <Button size="sm" variant="ghost" onClick={note.onHistory} title="Earlier versions of this note">History</Button>
+        <span>{note.words.toLocaleString()} {note.words === 1 ? "word" : "words"}</span>
       </>}
     />
   );

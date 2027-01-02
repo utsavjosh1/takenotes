@@ -73,7 +73,7 @@ describe("destructive-copy contract (F-033)", () => {
   });
 
   it("recovery notice orders safe-first (Restore) with destructive second, no autofocus theft", () => {
-    const app = rendererSource("App.tsx");
+    const app = rendererSource("components", "note-area.tsx");
     const notice = app.slice(app.indexOf("An unsaved draft is available"));
     expect(notice.indexOf("Restore draft")).toBeLessThan(notice.indexOf("Discard draft"));
     expect(notice).toContain('variant="destructive"');

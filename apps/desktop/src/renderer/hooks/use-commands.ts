@@ -8,6 +8,7 @@ import type { CommandItem } from "../components/palette";
 import { getBridge } from "../bridge";
 import type { PlatformState } from "./use-platform";
 import type { SidebarView } from "../components/chrome";
+import type { PageView } from "../components/pages";
 import type { DocumentsApi } from "./use-documents";
 import type { FileTreeApi } from "./use-file-tree";
 
@@ -27,9 +28,9 @@ export type CommandsDeps = {
   /** Shows Search with the caret in its field. */
   openSearch: () => void;
   setSidebarOpen: (v: boolean | ((p: boolean) => boolean)) => void;
-  setRightOpen: (v: boolean | ((p: boolean) => boolean)) => void;
+  toggleSidePanel: () => void;
   /** Opens a main-column page (same as the rail buttons). */
-  openPage: (p: "today" | "calendar" | "tags" | "tasks") => void;
+  openPage: (p: PageView) => void;
   openShortcuts: () => void;
   toggleFocusMode: () => void;
   openSettings: () => void;
@@ -73,8 +74,8 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
 
   const newNote = useCallback(() => {
     if (!workspace) { deps.openLocal(); return; }
+    // A closed sidebar stays closed: the new note opens in the note column.
     deps.setView("files");
-    deps.setSidebarOpen(true);
     void tree.createUntitledNote(tree.preferredNewNoteDir());
   }, [workspace, deps, tree]);
 
@@ -120,7 +121,7 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "quickOpen.open": () => deps.openPalette(""),
       "palette.open": () => deps.openPalette(">"),
       "view.toggleSidebar": () => deps.setSidebarOpen((v) => !v),
-      "view.toggleRightPanel": () => deps.setRightOpen((v) => !v),
+      "view.toggleRightPanel": () => deps.toggleSidePanel(),
       "view.toggleFocus": () => deps.toggleFocusMode(),
       // Step 9 zoom quick-adjust: events keep settings (the persisted
       // factor) as the single source — App applies them without
@@ -153,9 +154,9 @@ export function useCommands(deps: CommandsDeps): CommandsApi {
       "tasks.open": () => deps.openPage("tasks"),
       "folder.new": () => { deps.setView("files"); deps.setSidebarOpen(true); tree.beginCreate(tree.preferredNewNoteDir(), true); },
       "shortcuts.show": () => deps.openShortcuts(),
-      "properties.open": () => { deps.setView("properties"); deps.setSidebarOpen(true); },
-      "collections.open": () => { deps.setView("collections"); deps.setSidebarOpen(true); },
-      "graph.open": () => { deps.setView("graph"); deps.setSidebarOpen(true); },
+      "properties.open": () => deps.openPage("properties"),
+      "collections.open": () => deps.openPage("collections"),
+      "graph.open": () => deps.openPage("graph"),
       "canvas.new": () => { void tree.createUntitledCanvas(tree.preferredNewNoteDir()); },
       "file.import": () => window.dispatchEvent(new CustomEvent("takenotes:open-import-dialog")),
     };
