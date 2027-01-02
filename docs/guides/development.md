@@ -22,7 +22,7 @@ four system libs (NSS/NSPR) — fetch them WITHOUT sudo and run the CDP smoke:
 apt download libnss3 libnspr4
 mkdir -p .dev-libs && dpkg -x libnspr4_*.deb .dev-libs/ && dpkg -x libnss3_*.deb .dev-libs/
 npm run build
-LD_LIBRARY_PATH=$PWD/.dev-libs/usr/lib/x86_64-linux-gnu node scripts/smoke-linux.mjs
+LD_LIBRARY_PATH=$PWD/.dev-libs/usr/lib/x86_64-linux-gnu node tools/scripts/smoke-linux.mjs
 ```
 
 The smoke spawns the built app, attaches via CDP (Node built-in WebSocket),

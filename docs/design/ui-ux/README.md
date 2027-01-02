@@ -100,4 +100,4 @@ This is the target **visual and interaction** specification. Once a migration sl
 
 This guide does **not** supersede filesystem safety, revision/conflict rules, platform capability checks, accepted architecture decisions, or release evidence. If a proposed interaction needs a new capability—such as durable mobile drafts or browser access to a workspace—implement and verify that capability before enabling the interaction.
 
-No new runtime dependency is required merely to adopt the visual design. See the existing [client stack note](../client-stack-state-validation-ui.md) for dependency direction, not a mandate to install every suggested library.
+No new runtime dependency is required merely to adopt the visual design.

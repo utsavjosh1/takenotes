@@ -4,7 +4,7 @@
  *   1. a renderer page loads,
  *   2. React mounted content into #root,
  *   3. window.takenotes exposes the narrow bridge (no ipcRenderer/fs leak).
- * Usage: LD_LIBRARY_PATH=.dev-libs/usr/lib/x86_64-linux-gnu node scripts/smoke-linux.mjs
+ * Usage: LD_LIBRARY_PATH=.dev-libs/usr/lib/x86_64-linux-gnu node tools/scripts/smoke-linux.mjs
  */
 import { spawn } from "node:child_process";
 

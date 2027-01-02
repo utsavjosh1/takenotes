@@ -351,7 +351,7 @@ function handlerRel(
 
 export function registerIpc(broadcast: (kind: string, payload: unknown) => void): void {
   broadcastEvent = broadcast;
-  // Platform report for the renderer hook + `npm run test:platform` (§210).
+  // Platform report for the renderer hook (§210).
   // Uses app.getPath — never hardcoded platform paths (§19–§20, §100–§102).
   ipcMain.handle("app:platform", (event) => {
     if (!senderIsOurs(event)) throw new Error("Unauthorized sender.");

@@ -12,7 +12,7 @@ Part of the [UI/UX guide](README.md). This is a delivery plan, not a completed-w
 | Shell / status | `apps/desktop/src/renderer/components/chrome.tsx` | Titlebar, rail, status hierarchy; separate live announcements from counters |
 | Files | `components/tree.tsx`, `hooks/use-file-tree.ts` under the renderer | Row presentation, keyboard/menu alternatives, scoped loading/error states |
 | Tabs / overlays | `components/overlays.tsx`, `components/palette.tsx`, `components/menus.ts` | Tab/focus semantics, palette behavior, modal/menu consistency |
-| Editor | `components/pane-view.tsx`, `editor/create-editor.ts`, `hooks/use-editor.ts` | Theme/selection visibility; protect cursor/undo/scroll across appearance updates |
+| Editor | `components/pane-view.tsx`, `editor/create-editor.ts` | Theme/selection visibility; protect cursor/undo/scroll across appearance updates |
 | Documents / panes | `hooks/use-documents.ts`, `panes.ts` | Preserve revision-aware state and pane identity; test any necessary behavior fixes separately |
 | Search | `components/search.tsx`, `hooks/use-search.ts`, `index/workspace-index.ts` | Result hierarchy, accessible search states, partial-index disclosure |
 | Workspace / WSL | `components/wsl-dialog.tsx`, `hooks/use-workspace.ts`, `hooks/use-wsl-connect.ts` | Progressive setup, exact host/user identity, error handling |

@@ -2,7 +2,7 @@
  *
  * Fuse choices (Electron 44, `@electron/fuses` 2.1.3; semantics verified
  * against the Electron fuses tutorial and the installed `@electron/fuses`
- * README before setting each fuse — see `docs/audit/electron-fuses.md`):
+ * README before setting each fuse — see `docs/archive/audits/electron-fuses.md`):
  *
  * - RunAsNode=false — the app must never run as a Node runtime
  *   (`ELECTRON_RUN_AS_NODE`). Nothing relies on it.
