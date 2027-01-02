@@ -28,7 +28,7 @@ export type MenuOps = {
   moveToFolder: (rels: string[]) => void;
 };
 
-/** What deleting a note does here, in the words of this system. */
+/** What deleting a note or a folder does here, in the words of this system. */
 export const deleteLabel = (kind: WorkspaceInfo["type"], platform: DesktopPlatform): string =>
   (isWslKind(kind) ? "Delete for good…" : moveToTrashLabel(platform));
 
@@ -55,7 +55,7 @@ export function buildFileMenu(
       { label: "Add to Favourites", run: () => ops.addFavorite(entry) },
       { label: revealLabel(platform.platform), run: () => void getBridge()?.shell.reveal(ctx.workspaceId, entry.relativePath) },
       { label: "---", run: () => undefined },
-      { label: "Delete folder…", danger: true, run: () => void ops.removeEntry(entry) },
+      { label: deleteLabel(ctx.workspaceType, platform.platform), shortcut: shortcut("tree.trash"), danger: true, run: () => void ops.removeEntry(entry) },
     ] : [
       ...(openable ? [{ label: "Open", run: () => ops.openFile(entry.relativePath) }] : []),
       { label: "Rename", shortcut: shortcut("tree.rename"), run: () => ops.beginRename(entry.relativePath) },

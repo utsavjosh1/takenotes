@@ -6,8 +6,8 @@
 - **Tree:** single click opens (markdown/text). Chevron toggles folder. Hover
   reveals a `···` button; all else via right-click menu. `F2` inline rename
   (Enter save, Esc cancel, inline error). `Delete` moves a note to the trash
-  (no confirm; the toast offers Undo). Deleting a folder is permanent, so it
-  asks first unless the folder is empty. `→` expand / `←` collapse-or-parent.
+  (no confirm; the toast offers Undo). A folder goes there too, and asks first
+  unless it is empty. In Linux (WSL) folders both are permanent and always ask. `→` expand / `←` collapse-or-parent.
 - **Tabs:** click activate, middle-click close, drag reorder (native DnD),
   overflow scrolls horizontally. Dirty = `●` + "Unsaved changes" tooltip.
 - **Quick open (`Ctrl+P`):** 560–640px modal at ~30% viewport height. Empty

@@ -7,8 +7,9 @@ function rendererSource(...parts: string[]): string {
 }
 
 /**
- * A delete that can't be undone always asks, and says so. A note in a local
- * workspace goes to the system trash, so that one stays a setting.
+ * A delete that can't be undone always asks, and says so. A note or a
+ * folder in a local workspace goes to the system trash. For a note asking is a
+ * setting.
  */
 describe("deletes that can't be undone always ask first", () => {
   const tree = rendererSource("hooks", "use-file-tree.ts");
@@ -18,11 +19,17 @@ describe("deletes that can't be undone always ask first", () => {
     expect(tree).toMatch(/if \(wsl\) \{\s*if \(!await ask\(\{\s*title: "Delete this note for good\?"[^}]*destructive: true/);
   });
 
-  it("a folder with something in it asks on every system, and never promises the trash", () => {
-    // Folders are removed from the disk, not moved to the trash.
-    expect(tree).toContain("if (named || confirmTrash || isWslKind(ws.type)) {");
-    expect(tree).toContain("It does not go to the ${trashName(platform.platform)}, so you can’t undo this.");
-    expect(tree).toContain("if (!named && !await askToDelete(");
+  it("a folder in a Linux folder always asks, and says it is gone", () => {
+    expect(tree).toMatch(/let erased = isWslKind\(ws\.type\);\s*if \(erased\) \{\s*if \(!await askForGood\(/);
+    expect(tree).toContain("if (inside === 0 && !await askForGood(");
+  });
+
+  it("a local folder goes to the bin, asks unless it is empty, and is never erased without a second yes", () => {
+    const local = tree.slice(tree.indexOf("A folder takes everything in it along"), tree.indexOf("docs.removeEntryDocs(ws.workspaceId, entry.relativePath);"));
+    expect(local).toContain("if ((!empty || confirmTrash) && !await ask({");
+    expect(local).toContain("bridge.file.trash(ws.workspaceId, entry.relativePath)");
+    expect(local.indexOf("askForGood(")).toBeGreaterThan(-1);
+    expect(local.indexOf("askForGood(")).toBeLessThan(local.indexOf("bridge.directory.delete("));
   });
 
   it("a local note asks only when the setting is on", () => {

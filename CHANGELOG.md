@@ -97,8 +97,9 @@ All notable changes to takenotes.
 - "Insert a template" finds the templates, and "Create a workspace…" in the
   workspace menu opens its dialog. "Rename" and "Delete" work from the command
   list.
-- Deleting a folder says that it is permanent. Before, it spoke of the trash,
-  which folders never went to.
+- A deleted folder goes to the Recycle Bin or Trash, as a note does. Before, it
+  was erased with everything in it, although the question spoke of the trash.
+  Linux (WSL) folders have no bin, and there the question says so.
 - Deleting a note with unsaved changes always asks first, also with the Delete
   key and from the note's menu.
 - A shortcut that was changed or removed in Settings stops working. Before, the
