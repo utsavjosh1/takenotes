@@ -1,12 +1,14 @@
 import { IconButton } from "@takenotes/ui/dom";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./components/Icon";
-import { AppPicture, Compare } from "./components/AppPreview";
+import { AppPreview } from "./components/AppPreview";
 import { Blog, BlogArticle, BlogNotFound } from "./components/Blog";
+import { Week } from "./components/Week";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { dayName, isoDate, nextDays, noteFile, notePath, openTasks, SAMPLE_TEXT, type Line } from "./line";
 import { findPost } from "./blog-content";
 import { pageFromHash, useLocationHash } from "./navigation";
-import { detectSystem, everyday, forCoders, limits, navigation, openTasks, pictures, site, systems, type SystemId } from "./site-content";
+import { detectSystem, forCoders, limits, navigation, site, systems, type SystemId } from "./site-content";
 import "./App.css";
 import "./blog.css";
 
@@ -34,43 +36,54 @@ function Header({ blogActive }: { blogActive: boolean }) {
 
 const isSystem = (id: SystemId | null) => systems.find((s) => s.id === id);
 
-function Hero({ system, started, onDownload }: DownloadState) {
+function Hero({ system, started, onDownload, children }: DownloadState & { children: ReactNode }) {
   const mine = isSystem(system);
   return <section className="hero" aria-labelledby="hero-title">
     <div className="container">
       <div className="hero-words">
-        <h1 id="hero-title">Notes that stay on your own computer</h1>
+        <h1 id="hero-title">Write one line and it lands on the right day</h1>
         <div>
-          <p className="lead">Write things down, tick off tasks and plan your week. It’s free, and you don’t need an account.</p>
-          <div className="hero-actions">
-            {mine ? <a className="tn-button tn-button--primary tn-button--lg" href={mine.main.href} onClick={() => onDownload(mine.id)}>{mine.main.label}</a>
-              : <a className="tn-button tn-button--primary tn-button--lg" href="#download">See the downloads</a>}
-            <p role="status">{mine && started === mine.id ? <>Your download is starting. <a href="#download">What to do next</a></>
-              : mine ? <>For {mine.needs}. <a href="#download">Another computer?</a></> : "For Windows, Mac and Linux computers."}</p>
-          </div>
+          <p className="lead">takenotes keeps your notes, tasks and calendar together, on your own computer. It’s free and there’s no account.</p>
+          {mine ? <a className="tn-button tn-button--primary tn-button--lg" href={mine.main.href} onClick={() => onDownload(mine.id)}>{mine.main.label}</a>
+            : <a className="tn-button tn-button--primary tn-button--lg" href="#download">See the downloads</a>}
+          <p role="status">{mine && started === mine.id ? <>Your download is starting. <a href="#download">What to do next</a></>
+            : mine?.id === "mac" ? <>For Apple chips. <a href="#download">Older Mac, Windows or Linux?</a></>
+            : <>For <a href="#download">Windows, Mac and Linux</a>.</>}</p>
         </div>
       </div>
-      <div id="preview"><Compare /></div>
+      {children}
     </div>
   </section>;
 }
 
-function Everyday() {
-  return <section className="everyday container" id="features" aria-labelledby="features-title">
-    <h2 id="features-title">Good for shopping lists, school, work and the garden</h2>
-    {everyday.map(({ id, title, text }) => <figure key={id} className={`shot shot--${id}`}>
-      <figcaption><h3>{title}</h3><p>{text}</p></figcaption>
-      <AppPicture picture={pictures[id]} />
-    </figure>)}
+function Places({ line, onDone }: { line: Line; onDone: (done: boolean) => void }) {
+  const day = dayName(line.date);
+  const tick = <label className="tick"><input type="checkbox" checked={line.done} onChange={(event) => onDone(event.target.checked)} /><span>{line.text}</span></label>;
+  return <section className="places container" aria-labelledby="places-title">
+    <h2 id="places-title">Tick it in one place and it’s ticked in the other</h2>
+    <div className="places-pair">
+      <div><h3>In your note</h3><p>Write it wherever it belongs, next to whatever it’s about.</p>{tick}</div>
+      <div><h3>On {day}</h3><p>{isoDate(line.date) === isoDate(new Date()) ? "The Today page shows it" : `When ${day} comes, the Today page shows it`} with everything else for that day.</p>{tick}</div>
+    </div>
   </section>;
 }
 
-function ForCoders() {
+function RealApp() {
+  return <section className="real container" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Here’s the app</h2>
+    <div id="preview"><AppPreview /></div>
+    <p className="real-search">Lost something? Type any word you remember and it lists every note that has it.</p>
+  </section>;
+}
+
+function ForCoders({ line }: { line: Line }) {
+  const file = noteFile(line);
   return <section className="coders" id="code" aria-labelledby="code-title">
     <div className="container">
-      <div className="coders-top">
-        <h2 id="code-title">If you write code, it’s a folder of .md files</h2>
-        <figure><figcaption>Open tasks, from a terminal</figcaption><pre><b>$ grep -rn &quot;\[ \]&quot; Notes/Projects</b>{"\n"}{openTasks}</pre></figure>
+      <h2 id="code-title">For coders: your line is text in a .md file</h2>
+      <div className="coders-files">
+        <figure><figcaption>{notePath}</figcaption><pre>{file.split("\n").map((row, i) => <span key={i} className={i === 2 ? "mine" : undefined}>{row}{"\n"}</span>)}</pre></figure>
+        <figure><figcaption>Open tasks, from a terminal</figcaption><pre><b>$ grep -rn &quot;\[ \]&quot; Notes</b>{"\n"}{openTasks(file)}</pre></figure>
       </div>
       <dl>{forCoders.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text.split("`").map((part, i) => i % 2 ? <code key={i}>{part}</code> : part)}</dd></div>)}</dl>
       <p className="coders-links"><a href={site.repository}>Read the source</a> (MIT license)</p>
@@ -82,12 +95,11 @@ function Download({ system, started, onDownload }: DownloadState) {
   const next = isSystem(started ?? system) ?? systems[0]!;
   return <section id="download" className="download container" aria-labelledby="download-title">
     <h2 id="download-title">Download takenotes {site.version}</h2>
-    <div className="systems">{systems.map(({ id, name, needs, main, other }) => <div key={id} className="system">
+    <ul className="systems">{systems.map(({ id, name, needs, main, other }) => <li key={id}>
       <h3>{name}</h3>
-      <p>{needs}</p>
+      <p>{needs}<br /><a href={other.href} onClick={() => onDownload(id)}>{other.label}</a></p>
       <a className={`tn-button tn-button--lg${id === (system ?? "windows") ? " tn-button--primary" : ""}`} href={main.href} onClick={() => onDownload(id)}>{main.label}</a>
-      <a href={other.href} onClick={() => onDownload(id)}>{other.label}</a>
-    </div>)}</div>
+    </li>)}</ul>
     <div className="after">
       <div role="status"><h3>{started ? `Your download is starting. Next, on ${next.name}` : `After the download, on ${next.name}`}</h3>
         <ol>{next.steps.map((step) => <li key={step}>{step}</li>)}</ol></div>
@@ -100,8 +112,14 @@ function Download({ system, started, onDownload }: DownloadState) {
 function Home() {
   const [system] = useState(() => detectSystem(navigator.userAgent, navigator.maxTouchPoints));
   const [started, setStarted] = useState<SystemId | null>(null);
+  const [days] = useState(() => nextDays(new Date()));
+  const [typed, setTyped] = useState("");
+  const [date, setDate] = useState(days[1]!);
+  const [done, setDone] = useState(false);
+  const line: Line = { text: typed.trim() || SAMPLE_TEXT, date, done };
   const state = { system, started, onDownload: setStarted };
-  return <><Hero {...state} /><Everyday /><ForCoders /><Download {...state} /></>;
+  return <><Hero {...state}><Week line={line} typed={typed} days={days} onType={setTyped} onDay={setDate} onDone={setDone} /></Hero>
+    <Places line={line} onDone={setDone} /><RealApp /><ForCoders line={line} /><Download {...state} /></>;
 }
 
 function Footer() {
@@ -120,7 +138,7 @@ export function App() {
   useLayoutEffect(() => {
     const currentPage = pageFromHash(hash);
     const article = currentPage.kind === "post" ? findPost(currentPage.slug) : undefined;
-    document.title = currentPage.kind === "home" ? "takenotes: notes that stay on your own computer" : currentPage.kind === "blog" ? "Blog | takenotes" : article ? `${article.title} | takenotes` : "Page not found | takenotes";
+    document.title = currentPage.kind === "home" ? "takenotes: notes, tasks and a calendar on your own computer" : currentPage.kind === "blog" ? "Blog | takenotes" : article ? `${article.title} | takenotes` : "Page not found | takenotes";
     document.querySelector('meta[name="description"]')?.setAttribute("content", article?.excerpt ?? (currentPage.kind === "home" ? "A free notes app for Windows, Mac and Linux, with tasks and a calendar. Your notes are ordinary files in a folder on your computer. No account." : "How takenotes works and why it is built the way it is."));
     const initial = previousHash.current === null;
     previousHash.current = hash;

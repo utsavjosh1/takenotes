@@ -1,29 +1,22 @@
 /* Marketing-only layer. Everything else on the site uses the product tokens
- * from @takenotes/ui. Raw colours are allowed in this file only.
- * The page is a legal pad: a violet binding, yellow paper, a red margin line. */
+ * from @takenotes/ui. Raw colours are allowed in this file only. They are the
+ * app's own violet, ink, cream and amber, used in large flat areas. */
 :root, [data-theme] {
   --brand-ink: #191817;
   --brand-cream: #fffdf7;
   --brand-cream-2: #d5cfc2;
   --brand-amber: #ffdf8e;
-  --brand-band: #4335b8;
-  --brand-band-hover: #5446cc;
-  --brand-pad: #ffd34d;
-  --brand-pad-text: #191817;
-  --brand-pad-text-2: #43360a;
-  --brand-pad-hover: #f2c233;
-  --brand-margin: #d8452e;
+  --brand-violet: #4f41d6;
+  --brand-violet-2: #6154e0;
+  --brand-violet-soft: #e4e0ff;
+  --brand-day: #a79eff;
   --brand-night: #191817;
   --brand-night-2: #2a2825;
-  --brand-rule: #47433c;
 }
 [data-theme="dark"] {
-  --brand-band: #3a2e9e;
-  --brand-pad: #33290d;
-  --brand-pad-text: #ffdf8e;
-  --brand-pad-text-2: #ead9a8;
-  --brand-pad-hover: #463913;
-  --brand-margin: #b8523f;
+  --brand-violet: #2f2591;
+  --brand-violet-2: #43389f;
+  --brand-day: #9388f0;
   --brand-night: #24211d;
   --brand-night-2: #332f29;
 }

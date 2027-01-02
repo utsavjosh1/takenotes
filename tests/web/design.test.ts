@@ -67,7 +67,7 @@ describe("web uses the product design", () => {
 
   it("shows the app in pictures, in the site's theme", () => {
     const preview = read("components/AppPreview.tsx");
-    expect(preview).toContain("<Button");
+    expect(preview).toContain("<Segment");
     expect(preview).toContain("useSiteTheme()");
   });
 

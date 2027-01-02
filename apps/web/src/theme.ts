@@ -33,6 +33,6 @@ export function useSiteTheme(): Theme {
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
   // The browser chrome follows the header colour; read it from the style, not a copy.
-  const page = getComputedStyle(document.documentElement).getPropertyValue("--brand-band").trim();
+  const page = getComputedStyle(document.documentElement).getPropertyValue("--brand-violet").trim();
   if (page) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
 }

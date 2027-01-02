@@ -6,7 +6,9 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
-The site is a legal pad: a violet binding for the header, a yellow first page with a red margin line, then plain pages and one dark page for people who write code. Titles use Bricolage Grotesque, served from the site; everything else uses the app's font and colours. It loads nothing from other companies.
+The page is built round one line of text. The visitor types it at the top and picks a day, and the same line turns up below: in a note, on that day, in the file and in a terminal. Ticking it anywhere ticks it everywhere. What they type stays in the page.
+
+It uses the app's own violet, ink, cream and amber in large flat areas, and very large type in place of cards and icons. Titles use Bricolage Grotesque, served from the site; everything else uses the app's font. It loads nothing from other companies.
 
 It has two readers. The first screen, the everyday part and the download are for people who have never seen a .md file, so they use no technical words. Anything technical goes in the coders' part.
 
@@ -26,12 +28,14 @@ Do not add made-up customers or statistics, or claim a feature the released app 
 | Section | What it answers |
 |---|---|
 | Header | Brand, four links, GitHub, light or dark |
-| First screen | What it is, what it costs, and the installer for this computer |
-| One note, two ways | The note in the app and the same note as a file, either side of a line to drag |
-| Everyday part | Today, search and the calendar, in pictures |
-| For coders | Files, MCP, keys, changes from outside, WSL, the source |
+| First screen | What it is, what it costs, the installer for this computer, and a line to type and put on a day |
+| The same line, twice | That a task in a note and on Today are one thing |
+| The app | Real pictures: Write, Today, Calendar |
+| For coders | The line as text in a file, then files, MCP, keys, changes from outside, WSL, the source |
 | Download | One button for each system, what to do next, what to know first |
 | Footer | Who made it, license, where to report a problem |
+
+Name Windows, Mac and Linux as equals. Say which Linux systems work inside WSL only as far as they have been tested.
 
 Downloads start from the site's own address (`apps/web/vercel.json`). Never send people to a GitHub page to find a file.
 
@@ -59,8 +63,8 @@ Downloads start from the site's own address (`apps/web/vercel.json`). Never send
 
 ## 4. AppPreview: the real app, in pictures
 
-- Show screenshots of the real app with made-up notes, never a drawn imitation of it.
-- The first picture shares its frame with the note's file. The line between them is a range input, so arrow keys move it, and a button at each end shows one side whole.
+- Show screenshots of the real app with made-up notes, never a drawn imitation of it. The line a visitor types is plain text on the page and never dressed up as an app window.
+- One picture at a time, chosen with the shared `Segment` switch: Write, Today, Calendar.
 - Pictures follow the site's theme. At 760px and narrower, use the narrow-window version so its text stays readable.
 - Every picture has a text description and a short caption.
 - How to retake them: `apps/web/ASSETS.md`.

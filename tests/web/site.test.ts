@@ -5,8 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { blogPosts, findPost } from "../../apps/web/src/blog-content";
 import { Blog, BlogArticle, BlogNotFound } from "../../apps/web/src/components/Blog";
 import { pageFromHash, postHref } from "../../apps/web/src/navigation";
-import { detectSystem, everyday, forCoders, limits, openTasks, pictures, sampleFile, site, systems } from "../../apps/web/src/site-content";
+import { appViews, detectSystem, forCoders, limits, site, systems } from "../../apps/web/src/site-content";
 import hosting from "../../apps/web/vercel.json";
+import { parseDocument } from "../../packages/core/src/index/document";
+import { dayName, isoDate, nextDays, noteFile, notePath, openTasks } from "../../apps/web/src/line";
 import { parseTheme, resolveTheme } from "../../apps/web/src/theme";
 
 describe("web navigation", () => {
@@ -88,7 +90,7 @@ describe("blog content and rendering", () => {
 
 describe("website wording", () => {
   const words = [
-    JSON.stringify([everyday, forCoders, limits, blogPosts, systems, Object.values(pictures).map(({ alt }) => alt)]),
+    JSON.stringify([forCoders, limits, blogPosts, systems, appViews.map(({ caption, alt }) => [caption, alt])]),
     ...[createElement(Blog), createElement(BlogNotFound)].map((page) => renderToStaticMarkup(page)),
     readFileSync(new URL("../../apps/web/src/App.tsx", import.meta.url), "utf8"),
     readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8"),
@@ -100,18 +102,30 @@ describe("website wording", () => {
     expect(words).not.toMatch(/\b(seamless|effortless|elevate|unlock|empower|delve|thoughtful(ly)?|a little|quiet(er)? home|walled garden|peace of mind|out of (the|your) way)\b/i);
   });
 
-  it("shows the same note on disk as in the picture", () => {
-    expect(sampleFile.path).toContain("Kitchen garden.md");
-    for (const line of ["Measure the beds", "Order tomato and basil seeds", "Mend the cold frame", "Turn the compost"]) expect(sampleFile.text).toContain(line);
+  it("doesn't put one system before the others", () => {
+    expect(words).not.toMatch(/Windows(?: 11)? first/i);
+  });
+});
+
+describe("the line a visitor types", () => {
+  const date = new Date(2027, 0, 3);
+
+  it("offers today and the six days after it, across a month end and a clock change", () => {
+    expect(nextDays(new Date(2027, 0, 29, 23, 30)).map(isoDate)).toEqual(["2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04"]);
+    expect(new Set(nextDays(new Date(2027, 2, 26)).map(dayName)).size).toBe(7);
   });
 
-  it("lists the open tasks as grep would", () => {
-    const lines = sampleFile.text.split("\n");
-    expect(openTasks.split("\n")).toHaveLength(3);
-    for (const task of openTasks.split("\n")) {
-      const [, number, text] = task.match(/\.md:(\d+):(.*)$/)!;
-      expect(lines[Number(number) - 1]).toBe(text);
+  it("is written the way the app reads it", () => {
+    for (const done of [false, true]) {
+      const { tasks } = parseDocument("w", notePath, noteFile({ text: "Call Mum", date, done }), { hash: "h", mtimeMs: 0, size: 0 });
+      expect(tasks[0]).toMatchObject({ description: "Call Mum", completed: done, due: "2027-01-03" });
+      expect(tasks).toHaveLength(3);
     }
+  });
+
+  it("is listed with its line number until it is ticked", () => {
+    expect(openTasks(noteFile({ text: "Call Mum", date, done: false })).split("\n")[0]).toBe("Notes/To do.md:3:- [ ] Call Mum @due(2027-01-03)");
+    expect(openTasks(noteFile({ text: "Call Mum", date, done: true }))).not.toContain("Call Mum");
   });
 });
 
