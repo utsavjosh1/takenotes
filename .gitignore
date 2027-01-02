@@ -21,6 +21,9 @@ Thumbs.db
 .dev-libs/
 smoke-artifacts/
 reference/
+/docs/later/
+/docs/v2/
+/docs/research/
 demo-workspace/
 demo-workspace-worst/
 packages/ui/storybook-static/

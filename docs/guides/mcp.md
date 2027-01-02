@@ -1,6 +1,6 @@
 # MCP guide — how it works and how to build for it
 
-Applies to the local server today; the remote/OAuth parts are deferred (see `docs/later/`).
+Applies to the local server today; the remote/OAuth parts are deferred.
 
 ## 4. MCP — a proper guide
 

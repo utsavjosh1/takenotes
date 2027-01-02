@@ -16,7 +16,7 @@ Date: 2026-10-27 · Status: accepted · Amends: ADR-0012 · Builds on: ADR-0009,
 
 ## Out of scope (still deferred)
 
-OAuth, remote exposure, SSE streaming, delete/command tools, hosted MCP (`docs/later/`).
+OAuth, remote exposure, SSE streaming, delete/command tools, hosted MCP.
 
 ## Consequences
 
