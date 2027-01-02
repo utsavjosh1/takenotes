@@ -17,7 +17,7 @@ export const site = {
 export const navigation = [
   { label: "Features", href: "/#features" },
   { label: "For coders", href: "/#code" },
-  { label: "Good to know", href: "/#questions" },
+  { label: "Good to know", href: "/#faq" },
   { label: "Blog", href: "/blog" },
 ];
 

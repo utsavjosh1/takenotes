@@ -97,7 +97,7 @@ function Download({ system, started, onDownload }: DownloadState) {
 }
 
 function Questions() {
-  return <section id="questions" className="questions container" aria-labelledby="questions-title">
+  return <section id="faq" className="questions container" aria-labelledby="questions-title">
     <h2 id="questions-title">Good to know</h2>
     <dl>{questions.map(({ question, answer }) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}</dl>
   </section>;
