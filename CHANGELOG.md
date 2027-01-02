@@ -15,6 +15,16 @@ All notable changes to takenotes.
   sidebar does too. The side panel button works at every width.
 - Only one place looks selected: a page or Settings no longer leaves a note tab
   or another icon marked as open.
+- The file list always shows the open note: its folder opens and its row scrolls
+  into view. Letters, Home and End move through the list, and a new folder is
+  named where it will be.
+- Search shows notes named like the search first, then the latest. Lines read as
+  plain words, three for each note, and the options are behind Filters.
+- Favourites are one line each, with saved searches and recent notes in their
+  own sections. Removing one offers Undo.
+- The sidebar edge can be moved with the arrow keys.
+- The file list is sorted by name or by last change. "Created" is gone, because
+  it sorted by last change too.
 
 ### Fixed
 
@@ -37,6 +47,12 @@ All notable changes to takenotes.
 - Behind dialogs the dark theme dims the page instead of making it lighter.
 - Menus take the keyboard focus when they open, and a second press on the
   button closes them.
+- The Delete key only removes a file while the keyboard is in the file list.
+  Before, it removed the last chosen note from any page.
+- Renaming a note in the file list keeps its `.md` ending, so the note no longer
+  drops out of the notes.
+- Folders stay open when notes are added, moved or read again.
+- A note can be dragged to the top folder.
 - Choosing the open note in the file list leaves a page and shows the note.
 - "Save and switch" stays in the workspace when a note could not be saved.
 

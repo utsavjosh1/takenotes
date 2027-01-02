@@ -16,8 +16,10 @@
 | `Ctrl+,` | Settings |
 | `Ctrl+F` | Find in note (CodeMirror search) |
 | `F2` | Rename selected file |
-| `Delete` | Move selected file to trash |
+| `Delete` | Move the file to trash. Only while the keyboard is in the file list |
 | `↑ ↓ → ← Enter` | Tree + palette navigation |
+| Letters, `Home`, `End` | In the file list: jump to a name, the first row, the last row |
+| `↓` / `Enter` | In the search field: go to the results / open the first one |
 | `Esc` | Close topmost transient layer |
 
 Notes: `Ctrl+K` was considered for palette but conflicts with link insertion

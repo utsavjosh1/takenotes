@@ -1,6 +1,6 @@
 import { layout } from "@takenotes/ui";
-import { useEffect, useRef, type JSX, type MouseEvent as ReactMouseEvent } from "react";
-import { IconButton } from "@takenotes/ui/dom";
+import { useEffect, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
+import { Button, IconButton } from "@takenotes/ui/dom";
 import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import type { CommandId } from "@takenotes/core/commands/registry";
 import { lineForBlockId, lineForHeadingFragment } from "@takenotes/core/outline/extract";
@@ -16,24 +16,49 @@ import { VIEW_TITLES, type SidebarView } from "./chrome";
 import { FavoritesPane } from "./favorites";
 import { Icon } from "./icons";
 import { SearchPanel } from "./search";
-import { FileTree } from "./tree";
-import { displayPath, fileName, parentDir, type CtxMenu } from "./types";
+import { FileTree, NameRow } from "./tree";
+import type { CtxMenu } from "./types";
 
-/** Notes opened lately, newest first. Sits under the favourites. */
-function RecentNotes({ recents, files, onOpen }: { recents: string[]; files: DirectoryEntry[]; onOpen: (rel: string) => void }): JSX.Element | null {
-  const known = new Set(files.map((f) => f.relativePath));
-  const rows = recents.filter((r) => known.has(r));
-  if (rows.length === 0) return null;
+const MIN_WIDTH = 200;
+const MAX_WIDTH = 360;
+const fit = (px: number): number => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
+
+/** The edge between the sidebar and the note. Drag it, or use the arrow keys; double-click sets it back. */
+function ResizeEdge({ width, onWidth }: { width: number; onWidth: (px: number) => void }): JSX.Element {
+  const [dragging, setDragging] = useState(false);
   return (
-    <section aria-labelledby="recent-notes-title">
-      <h3 id="recent-notes-title" className="fav-group">Recent</h3>
-      {rows.map((rel) => (
-        <button key={rel} type="button" className="tree-row recent-row" title={displayPath(rel)} onClick={() => onOpen(rel)}>
-          <span className="label">{fileName(rel).replace(/\.md$/i, "")}</span>
-          {parentDir(rel) && <span className="count">{parentDir(rel)}</span>}
-        </button>
-      ))}
-    </section>
+    <div
+      className={`resize-handle${dragging ? " dragging" : ""}`}
+      role="separator"
+      tabIndex={0}
+      aria-orientation="vertical"
+      aria-label="Sidebar width"
+      aria-valuemin={MIN_WIDTH} aria-valuemax={MAX_WIDTH} aria-valuenow={fit(width)}
+      onKeyDown={(e) => {
+        const to = e.key === "ArrowLeft" ? width - 16 : e.key === "ArrowRight" ? width + 16 : e.key === "Home" ? MIN_WIDTH : e.key === "End" ? MAX_WIDTH : null;
+        if (to === null) return;
+        e.preventDefault();
+        onWidth(fit(to));
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        const el = e.currentTarget;
+        const from = e.clientX;
+        // The pointer is measured in screen pixels, the sidebar in app pixels.
+        const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+        el.setPointerCapture(e.pointerId);
+        setDragging(true);
+        const move = (ev: PointerEvent): void => onWidth(fit(width + (ev.clientX - from) / zoom));
+        const stop = (): void => {
+          setDragging(false);
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("lostpointercapture", stop);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("lostpointercapture", stop);
+      }}
+      onDoubleClick={() => onWidth(layout.sb)}
+    />
   );
 }
 
@@ -41,8 +66,8 @@ function RecentNotes({ recents, files, onOpen }: { recents: string[]; files: Dir
 export function Sidebar({
   view, sliding, workspace, width: sidebarWidth, onWidth: setSidebarWidth, docs: docsApi, tree: treeApi, search: searchApi,
   favorites: favoritesApi, recents, healthError, indexNotice, folderCounts, favFilesLower, favDirsLower,
-  searchFocus, onSearchFocused, collapsed: paneCollapsed, onToggleCollapse: togglePaneCollapse, shortcut: sc,
-  executeCommand, toast, setMenu, showView, onOpenNote, showFileMenu, hoverFilePreview, clearHover,
+  searchFocus, onSearchFocused, shortcut: sc, onReadAgain,
+  executeCommand, toast, setMenu, showView, onOpenNote, showFileMenu, showSidebarMenu, hoverFilePreview, clearHover,
   importNoteFiles, importAttachmentFiles,
 }: {
   view: SidebarView;
@@ -63,8 +88,8 @@ export function Sidebar({
   favDirsLower: Set<string>;
   searchFocus: boolean;
   onSearchFocused: () => void;
-  collapsed: Record<SidebarView, boolean>;
-  onToggleCollapse: (v: SidebarView) => void;
+  /** Reads the workspace again after it could not be read. */
+  onReadAgain: () => void;
   shortcut: (id: CommandId) => string;
   executeCommand: (id: CommandId) => void;
   toast: Notify["toast"];
@@ -72,6 +97,7 @@ export function Sidebar({
   showView: (v: SidebarView) => void;
   onOpenNote: (rel: string, line?: number) => void;
   showFileMenu: (e: ReactMouseEvent, entry: DirectoryEntry) => void;
+  showSidebarMenu: (e: ReactMouseEvent) => void;
   hoverFilePreview: (rel: string, x: number, y: number) => void;
   clearHover: () => void;
   importNoteFiles: (files: File[], dir: string) => Promise<string[]>;
@@ -79,32 +105,39 @@ export function Sidebar({
 }): JSX.Element {
   // A row that goes away under the pointer never reports the pointer leaving.
   useEffect(() => clearHover, [view, clearHover]);
-  const dragResize = useRef<{ startX: number; startW: number } | null>(null);
+  const query = searchApi.query.trim();
+  const group = favoritesApi.doc.groups.find((g) => g.entries.some((x) => x.type === "search" && x.target === query));
+  const saveSearch = (): void => {
+    if (group) favoritesApi.removeWithUndo(group.name, group.entries.findIndex((x) => x.type === "search" && x.target === query), query);
+    else {
+      void favoritesApi.addEntry(favoritesApi.doc.groups[0]?.name ?? "default", { type: "search", target: query });
+      toast("Search saved to Favourites.");
+    }
+  };
+  const readError = healthError ?? treeApi.loadError;
+  const { creating } = treeApi;
   return (
     <>
-      <aside className={`sidebar${sliding ? " is-sliding" : ""}`} style={{ width: Math.min(360, Math.max(200, sidebarWidth)) }} aria-label={VIEW_TITLES[view]}>
+      <aside className={`sidebar${sliding ? " is-sliding" : ""}`} style={{ width: fit(sidebarWidth) }} aria-label={VIEW_TITLES[view]}>
         <div className="sidebar-head">
           <h2 className="sidebar-title" title={view === "files" ? workspace.displayName : undefined}>{VIEW_TITLES[view]}</h2>
           <div className="sidebar-actions">
             {view === "files" ? (
               <>
-                <IconButton label="Sort" title="Sort files" onClick={(e) => {
+                <IconButton label="Sort" title="Sort files" aria-haspopup="menu" onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  const cur = treeApi.sort;
-                  const pick = (key: "name" | "modified" | "created", dir: "asc" | "desc"): void => treeApi.setSort({ key, dir });
+                  const byName = treeApi.sort.key === "name";
                   setMenu({ x: r.left, y: r.bottom + 4, items: [
-                    { label: `${cur.key === "name" ? "✓ " : ""}Name`, run: () => pick("name", "asc") },
-                    { label: `${cur.key === "modified" ? "✓ " : ""}Modified`, run: () => pick("modified", "desc") },
-                    { label: `${cur.key === "created" ? "✓ " : ""}Created`, run: () => pick("created", "desc") },
+                    { label: `${byName ? "✓ " : ""}Name`, run: () => treeApi.setSort({ key: "name", dir: "asc" }) },
+                    { label: `${byName ? "" : "✓ "}Last changed`, run: () => treeApi.setSort({ key: "modified", dir: "desc" }) },
                   ] });
                 }}><Icon name="sort" /></IconButton>
                 <IconButton title={`New note (${sc("note.new")})`} label="New note" onClick={() => executeCommand("note.new")}><Icon name="plus" /></IconButton>
                 <IconButton title="New folder" label="New folder" onClick={() => treeApi.beginCreate(treeApi.preferredNewNoteDir(), true)}><Icon name="folderPlus" /></IconButton>
               </>
-            ) : (
-              <IconButton label={paneCollapsed[view] ? "Expand pane" : "Collapse pane"} onClick={() => togglePaneCollapse(view)}>
-                <Icon name={paneCollapsed[view] ? "chevronRight" : "chevronDown"} />
-              </IconButton>
+            ) : view === "search" && query && !searchApi.searchError && (
+              <IconButton label="Save this search to Favourites" title={group ? "Remove this search from Favourites" : "Save this search to Favourites"}
+                className={group ? "is-on" : ""} aria-pressed={group !== undefined} onClick={saveSearch}><Icon name="star" /></IconButton>
             )}
           </div>
         </div>
@@ -129,34 +162,17 @@ export function Sidebar({
             })();
           }}
         >
-          {paneCollapsed[view] ? (
-            <div className="panel-title">{VIEW_TITLES[view]} (collapsed)</div>
-          ) : view === "files" ? (
+          {view === "files" ? (
             <>
-              {treeApi.creating && (
-                <div className="tree-row">
-                  <input
-                    className="rename-input"
-                    autoFocus
-                    placeholder={treeApi.creating.folder ? "folder-name" : "note-name"}
-                    value={treeApi.createName}
-                    aria-label={treeApi.creating.folder ? "New folder name" : "New note name"}
-                    onChange={(e) => treeApi.setCreateName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void treeApi.commitCreate();
-                      else if (e.key === "Escape") treeApi.cancelCreate();
-                      e.stopPropagation();
-                    }}
-                    onBlur={() => { if (treeApi.createName.trim()) void treeApi.commitCreate(); else treeApi.cancelCreate(); }}
-                  />
-                </div>
-              )}
               {treeApi.sidebarLoading ? (
-                <div className="panel-title">Opening…</div>
-              ) : healthError ? (
-                <div style={{ padding: 12 }}>
-                  <p style={{ fontSize: 13, color: "var(--text2)" }}>Couldn&apos;t list this workspace.</p>
-                  <p className="inline-error">{healthError}</p>
+                <div className="side-wait" role="status" aria-label="Reading files">
+                  {[70, 54, 62, 40].map((w) => <span key={w} className="sk" style={{ width: `${w}%` }} />)}
+                </div>
+              ) : readError ? (
+                <div className="side-note" role="alert">
+                  <p>Couldn’t read this workspace.</p>
+                  <Button size="sm" onClick={onReadAgain}>Try again</Button>
+                  <details className="err-details"><summary>Details</summary><pre>{readError}</pre></details>
                 </div>
               ) : (
                 <FileTree
@@ -172,6 +188,25 @@ export function Sidebar({
                   }}
                   onSelect={(rel) => treeApi.select(rel)}
                   onContext={showFileMenu}
+                  onEmptyContext={showSidebarMenu}
+                  creating={creating && {
+                    dir: creating.dir,
+                    row: (
+                      <NameRow
+                        depth={creating.dir ? creating.dir.split("/").length : 0}
+                        value={treeApi.createName}
+                        label={creating.folder ? "Name of the new folder" : "Name of the new note"}
+                        placeholder={creating.folder ? "Folder name" : "Note name"}
+                        error={treeApi.createError}
+                        onChange={treeApi.setCreateName}
+                        onCommit={(from) => {
+                          if (from === "leave" && (!treeApi.createName.trim() || treeApi.createError)) treeApi.cancelCreate();
+                          else if (treeApi.createName.trim()) void treeApi.commitCreate();
+                        }}
+                        onCancel={treeApi.cancelCreate}
+                      />
+                    ),
+                  }}
                   onRenameCommit={(en, n) => void treeApi.commitRename(en, n)}
                   onRenameCancel={() => treeApi.cancelRename()}
                   onHoverFile={(rel, x, y) => hoverFilePreview(rel, x, y)}
@@ -193,11 +228,9 @@ export function Sidebar({
               context={searchApi.context}
               onContext={searchApi.setContext}
               notice={indexNotice}
-              onPin={(q) => { void favoritesApi.addEntry(favoritesApi.doc.groups[0]?.name ?? "default", { type: "search", target: q }); toast("Search saved to Favourites."); }}
               onOpen={onOpenNote}
             />
           ) : (
-            <>
               <FavoritesPane
                 doc={favoritesApi.doc}
                 favorites={favoritesApi}
@@ -221,33 +254,13 @@ export function Sidebar({
                     onOpenNote(rel, line ?? undefined);
                   })();
                 }}
+                recents={recents}
+                allFiles={treeApi.allFiles}
               />
-              <RecentNotes recents={recents} files={treeApi.allFiles} onOpen={onOpenNote} />
-            </>
           )}
         </div>
       </aside>
-      {!sliding && <div
-        className="resize-handle"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize sidebar"
-        onMouseDown={(e) => {
-          dragResize.current = { startX: e.clientX, startW: sidebarWidth };
-          const onMove = (ev: MouseEvent): void => {
-            if (!dragResize.current) return;
-            setSidebarWidth(Math.min(360, Math.max(200, dragResize.current.startW + ev.clientX - dragResize.current.startX)));
-          };
-          const onUp = (): void => {
-            dragResize.current = null;
-            window.removeEventListener("mousemove", onMove);
-            window.removeEventListener("mouseup", onUp);
-          };
-          window.addEventListener("mousemove", onMove);
-          window.addEventListener("mouseup", onUp);
-        }}
-        onDoubleClick={() => setSidebarWidth(layout.sb)}
-      />}
+      {!sliding && <ResizeEdge width={sidebarWidth} onWidth={setSidebarWidth} />}
     </>
   );
 }

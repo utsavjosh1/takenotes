@@ -7,9 +7,9 @@ what to do.
 
 - **First run:** "Desktop Notes / Open your notes / [ Open Windows folder ]
   [ Open WSL folder ] / Your notes stay where they are…" + Recent workspaces.
-- **Empty workspace:** "This folder has no notes yet." + [ New note ].
+- **Empty workspace:** "No notes yet. Notes you add show up here."
 - **Empty editor:** "No note open" + `Ctrl+P Quick open` · `Ctrl+N New note`.
-- **Loading:** workspace open → sidebar rows pulse "Opening…"; WSL connect →
+- **Loading:** workspace open → still grey lines in the sidebar; WSL connect →
   "Connecting to Ubuntu…" (first run: "Preparing Desktop Notes for Ubuntu…",
   details behind Show details). Note open is instant; search streams partials.
 - **Save:** status text only — Saving… → Saved HH:MM:SS / Unsaved ● / Conflict /

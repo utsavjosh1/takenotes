@@ -8,7 +8,7 @@ const names = {
   x: "x", plus: "plus", more: "dots", terminal: "terminal", list: "list", calendar: "calendar", grid: "grid", command: "command",
   tag: "tag", sliders: "sliders", table: "table", alert: "warn", tasks: "tasks", panel: "split", star: "star", info: "info",
   cloud: "cloud", check: "check", bolt: "bolt", lock: "lock", sort: "sort", folderPlus: "folderPlus", clock: "today",
-  keyboard: "keyboard", graph: "graph",
+  keyboard: "keyboard", graph: "graph", canvas: "canvas", heading: "heading",
 } as const satisfies Record<string, SharedName>;
 
 export type IconName = keyof typeof names;

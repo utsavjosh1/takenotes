@@ -101,7 +101,19 @@ describe("keyboard wiring", () => {
     const source = rendererSource(join("components", "search.tsx"));
     expect(source).toContain("moveRovingIndex");
     expect(source).toContain("data-search-idx");
-    expect(source).toContain("tabIndex={hitIdx[hi] === focused ? 0 : -1}");
+    expect(source).toContain("tabIndex: i === focused ? 0 : -1");
+  });
+
+  it("favourites and recent notes are one Tab stop", () => {
+    const source = rendererSource(join("components", "favorites.tsx"));
+    expect(source).toContain("moveRovingIndex");
+    expect(source).toContain("tabIndex: i === at ? 0 : -1");
+  });
+
+  it("Delete needs the keyboard to be in the file list", () => {
+    const source = rendererSource(join("hooks", "use-global-keyboard.ts"));
+    expect(source).toMatch(/e\.key === "Delete" && sel && inTree/);
+    expect(source).toMatch(/e\.key === "Backspace" && sel && inTree/);
   });
 
   it("tags rows rove across tree and flat modes", () => {

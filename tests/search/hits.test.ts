@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDocument } from "@takenotes/core/index/document";
 import { parseSearchQuery } from "@takenotes/core/search/query";
-import { bodyLines, plainSearchError, plainTerms, searchNotes } from "@takenotes/core/search/hits";
+import { bodyLines, matchSnippet, plainLine, plainSearchError, plainTerms, searchNotes } from "@takenotes/core/search/hits";
 
 const doc = (rel: string, body: string) => parseDocument("w", rel, body, { hash: rel, size: body.length, mtimeMs: 1 });
 const entries = [
@@ -63,5 +63,41 @@ describe("hits", () => {
   });
   it("body lines line up with file lines", () => {
     expect(bodyLines(entries[0]!).find((l) => l.text === "Ship the Editor.")!.line).toBe(6);
+  });
+});
+
+describe("order of results", () => {
+  const at = (rel: string, body: string, mtimeMs: number) => parseDocument("w", rel, body, { hash: rel, size: body.length, mtimeMs });
+  it("puts notes named like the search first, then the latest", async () => {
+    const list = [
+      at("A old.md", "budget meeting\n", 1),
+      at("B new.md", "the meeting about budget\n", 9),
+      at("Z/Meeting Budget.md", "nothing else\n", 2),
+    ];
+    const r = await searchNotes(list, "meeting budget", { matchCase: false, context: 0 });
+    expect(r.notes.map((n) => n.relativePath)).toEqual(["Z/Meeting Budget.md", "B new.md", "A old.md"]);
+  });
+});
+
+describe("result lines", () => {
+  it("leave out the heading that is the note's name", async () => {
+    const r = await run("roadmap");
+    expect(r.notes[0]!.title).toBe("Roadmap");
+    expect(r.notes[0]!.hits).toEqual([]);
+  });
+  it("read as plain words", () => {
+    expect(plainLine("## Big **plans** for `x`")).toBe("Big plans for x");
+    expect(plainLine("- [ ] Ask [[People/Ana|Ana]] about [the site](https://a.b)")).toBe("Ask Ana about the site");
+    expect(plainLine("> 1. ==Quote== [[Roadmap#Goals]]")).toBe("Quote Roadmap#Goals");
+    expect(plainLine("2 * 3 * 4 and snake_case__name")).toBe("2 * 3 * 4 and snake_case__name");
+  });
+  it("show the text as written when the match is in the marks", () => {
+    expect(matchSnippet("[site](https://example.org)", /(example)/gi)).toBe("[site](https://example.org)");
+  });
+  it("start near a match that sits far into the line", () => {
+    const line = `${"word ".repeat(30)}needle at the end`;
+    const out = matchSnippet(line, /(needle)/gi);
+    expect(out.startsWith("…")).toBe(true);
+    expect(out.indexOf("needle")).toBeLessThan(40);
   });
 });

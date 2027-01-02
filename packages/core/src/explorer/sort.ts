@@ -88,3 +88,37 @@ export function uniqueCopyName(filename: string, existingLower: Set<string>): st
   }
   return `${stem} ${Date.now()}${ext}`;
 }
+
+/** What is wrong with a file or folder name, in plain words. Null when it can be used on every system. */
+export function nameProblem(raw: string): string | null {
+  const name = raw.trim();
+  if (!name) return "Enter a name.";
+  // eslint-disable-next-line no-control-regex
+  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) return "A name can’t have any of these: < > : \" / \\ | ? *";
+  if (name.endsWith(".")) return "A name can’t end with a dot.";
+  if (/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i.test(name)) return `Windows keeps the name “${name}” for itself.`;
+  return null;
+}
+
+/** The ending the file list leaves out, because a note is shown by its name alone. */
+const HIDDEN_ENDING = /\.(?:md|canvas)$/i;
+export const shownName = (fileName: string): string => fileName.replace(HIDDEN_ENDING, "");
+
+/** The file name for a name typed in the list: the hidden ending comes back unless another one was typed. */
+export function typedFileName(current: string, typed: string): string {
+  const name = typed.trim();
+  const ending = HIDDEN_ENDING.exec(current)?.[0];
+  return !ending || /\.(?:md|markdown|txt|canvas)$/i.test(name) ? name : name + ending;
+}
+
+/** The next row, after `from` and around the end, whose name starts with `typed`. -1 when there is none. */
+export function findByFirstLetters(names: readonly string[], from: number, typed: string): number {
+  const want = typed.toLowerCase();
+  // One letter moves on to the next match. More letters narrow down the match you are on.
+  const start = typed.length > 1 ? Math.max(from, 0) : from + 1;
+  for (let k = 0; k < names.length; k++) {
+    const i = (start + k) % names.length;
+    if (names[i]!.toLowerCase().startsWith(want)) return i;
+  }
+  return -1;
+}

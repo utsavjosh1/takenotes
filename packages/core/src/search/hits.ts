@@ -15,10 +15,46 @@ export type SearchHit = {
 };
 export type NoteHits = { relativePath: string; title: string; hits: SearchHit[]; total: number };
 
-export const HITS_PER_PAGE = 50;
+export const NOTES_PER_PAGE = 30;
+/** Matching lines shown under a note until the person asks for the rest. */
+export const HITS_PER_NOTE = 3;
 
-/** Filters offered as chips, in the order shown. */
-export const SEARCH_FILTERS = ["file:", "path:", "tag:", "task:open", "task:done", "[status:active]", "-", "\"phrase\""] as const;
+/** Filters offered as buttons, in the order shown. `insert` is what they add to the search. */
+export const SEARCH_FILTERS = [
+  { label: "In a file", insert: "file:" },
+  { label: "In a folder", insert: "path:" },
+  { label: "Tag", insert: "tag:" },
+  { label: "Detail", insert: "[status:active]" },
+  { label: "Open tasks", insert: "task:open" },
+  { label: "Done tasks", insert: "task:done" },
+] as const;
+
+/** A note line as it reads, without the marks that format it. */
+export function plainLine(text: string): string {
+  return text.trim()
+    .replace(/^(?:>\s*)+/, "")
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?/, "")
+    .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|~~|==)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/`([^`]+)`/g, "$1");
+}
+
+/** How far into a line a match may sit before the start of the line is cut. A sidebar row shows about 30 letters. */
+const SNIPPET_LEAD = 20;
+
+/** A result line: plain words, starting near the first match. Falls back to the text as written when the match is in the marks. */
+export function matchSnippet(text: string, match: RegExp | null): string {
+  if (!match) return plainLine(text);
+  const find = new RegExp(match.source, match.flags.replace("g", ""));
+  const plain = plainLine(text);
+  const line = find.test(plain) ? plain : text.trim();
+  const at = line.search(find);
+  if (at <= SNIPPET_LEAD) return line;
+  const cut = line.indexOf(" ", at - 16) + 1;
+  return cut > 0 && cut <= at ? `…${line.slice(cut)}` : `…${line.slice(at - 10)}`;
+}
 
 /** Plain-words problem for a bad query. */
 export function plainSearchError(err: SearchParseError): string {
@@ -76,6 +112,7 @@ export async function searchNotes(entries: readonly DocumentIndexEntry[], raw: s
     return texts.some((t) => low.includes(t)) || regexes.some((r) => r.test(line));
   };
   const notes: NoteHits[] = [];
+  const rank = new Map<NoteHits, { named: boolean; changed: number }>();
   for (let i = 0; i < entries.length; i++) {
     if (i % 100 === 99) {
       await yieldToUi();
@@ -93,6 +130,10 @@ export async function searchNotes(entries: readonly DocumentIndexEntry[], raw: s
     } else if (taskLines) {
       hits = entry.tasks.map((t) => ({ line: t.line, text: bodyLinePreview(entry, t.line, 200) ?? t.description, before: [], after: [] }));
     }
+    const fileStem = entry.relativePath.replace(/^.*\//, "").replace(/\.md$/i, "");
+    const title = entry.title ?? fileStem;
+    // The result already shows the note's name, so its heading is not a line of its own.
+    hits = hits.filter((h) => !/^#\s/.test(h.text) || plainLine(h.text) !== title);
     if (opts.context > 0) {
       for (const h of hits) {
         const k = byLine.get(h.line);
@@ -101,7 +142,15 @@ export async function searchNotes(entries: readonly DocumentIndexEntry[], raw: s
         h.after = lines.slice(k + 1, k + 1 + opts.context).map((l) => l.text);
       }
     }
-    notes.push({ relativePath: entry.relativePath, title: entry.title ?? entry.relativePath.replace(/^.*\//, "").replace(/\.md$/i, ""), hits, total: hits.length });
+    const note: NoteHits = { relativePath: entry.relativePath, title, hits, total: hits.length };
+    const name = `${note.title}\n${fileStem}`.toLowerCase();
+    rank.set(note, { named: texts.length > 0 && texts.every((t) => name.includes(t)), changed: entry.revision.mtimeMs });
+    notes.push(note);
   }
+  // Notes named like the search come first, then the ones changed last.
+  notes.sort((a, b) => {
+    const x = rank.get(a)!, y = rank.get(b)!;
+    return Number(y.named) - Number(x.named) || y.changed - x.changed || a.relativePath.localeCompare(b.relativePath);
+  });
   return { notes, error: null, cancelled: false };
 }

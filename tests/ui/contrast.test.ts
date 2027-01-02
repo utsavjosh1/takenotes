@@ -127,7 +127,7 @@ describe("reduced motion + highlight safety nets", () => {
 
   it("search highlights pin primary text (muted/accent-on-highlight never occur)", () => {
     const app = css("apps", "desktop", "src", "renderer", "styles", "app.css");
-    expect(app).toMatch(/\.sres-hit mark \{[^}]*color: var\(--text\)/);
+    expect(app).toMatch(/\.search-results mark \{[^}]*color: var\(--text\)/);
   });
 
   it("editor find matches use the verified highlight pair", () => {

@@ -22,8 +22,15 @@ How the desktop window is put together. Every size below is a token in
 - **Rail.** Files, Search, Favourites / Today, Tasks, Calendar / Tags,
   Collections, Graph. Settings at the foot. One place looks active. One Tab
   stop, arrow keys inside.
-- **Sidebar.** Files, Search or Favourites. Recent notes sit under Favourites.
-  Everything else is a page in the note column.
+- **Sidebar.** Files, Search or Favourites. Everything else is a page in the
+  note column. 200 to 360 wide: drag its edge, or use the arrow keys on it.
+  - *Files.* The open note is always on screen: its folder opens and its row
+    scrolls into view. Names are typed where the entry will be. Reading the
+    files again keeps the folders as they are.
+  - *Search.* Notes named like the search first, then the ones changed last.
+    Three lines a note, as plain words. Options wait behind Filters. The star
+    keeps the search.
+  - *Favourites.* Favourites, then saved searches, then recent notes.
 - **Status bar.** Says how the writing is, then only what is wrong. Nothing that
   is fine and nothing said elsewhere.
 - **Focus mode** (`Ctrl+.`) leaves only the page.

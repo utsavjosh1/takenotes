@@ -136,6 +136,14 @@ export function removeEntry(doc: FavoritesDoc, group: string, index: number): Fa
   return { ...doc, groups: doc.groups.map((g) => (g.name === group ? { ...g, entries: g.entries.filter((_, i) => i !== index) } : g)) };
 }
 
+/** Puts an entry back where it was. Does nothing when the list already has it. */
+export function insertEntry(doc: FavoritesDoc, group: string, index: number, entry: FavoriteEntry): FavoritesDoc {
+  const count = (d: FavoritesDoc): number => d.groups.find((g) => g.name === group)?.entries.length ?? 0;
+  const added = addEntry(doc, group, entry);
+  if (count(added) === count(doc)) return doc;
+  return moveEntry(added, group, count(doc), Math.min(index, count(doc)));
+}
+
 export function moveEntry(doc: FavoritesDoc, group: string, from: number, to: number): FavoritesDoc {
   return {
     ...doc,
