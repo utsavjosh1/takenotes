@@ -1,4 +1,4 @@
-/* Ported from design/prototype/assets/ui.js (ICONS, ART), plus the few glyphs the
+/* Ported from the original design prototype (ICONS, ART), plus the few glyphs the
  * desktop app needs that the prototype lacks (command, sliders, folderPlus), drawn
  * to the same rules. Static, trusted SVG markup. */
 export const ICONS = {
