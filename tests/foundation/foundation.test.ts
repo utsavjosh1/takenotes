@@ -6,9 +6,9 @@ import { editBlock, parseNote, serializeNote } from "@takenotes/core/markdown/bl
 import { FileStoreError, MemoryFileStore } from "@takenotes/core/ports/file-store";
 import { parseDocument } from "@takenotes/core/index/document";
 
-/** Sample notes come straight from the reference prototype's data layer. */
+/** Sample notes, kept from the original design prototype's data layer. */
 function sampleNotes(): Record<string, string> {
-  const code = readFileSync(path.resolve(__dirname, "../../design/prototype/assets/data.js"), "utf8");
+  const code = readFileSync(path.resolve(__dirname, "../fixtures/sample-notes.js"), "utf8");
   const DB = vm.runInNewContext(`${code}\n;DB`, {}) as { ws: Record<string, { files: Record<string, { body: string }> }> };
   const out: Record<string, string> = {};
   for (const [w, ws] of Object.entries(DB.ws)) for (const [p, f] of Object.entries(ws.files)) out[`${w}/${p}`] = f.body;

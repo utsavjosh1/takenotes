@@ -1,3 +1,4 @@
+/* eslint-disable -- sample notes kept exactly as they were in the old design prototype */
 /* takenotes prototype: data layer.
  * Every read and write goes through FS. To connect this prototype to real
  * files, replace FS.read/write/remove/list with your file or IPC calls and

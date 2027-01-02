@@ -2,8 +2,6 @@
 
 Local-first Markdown notes app. Notes are plain `.md` files the user owns; the app is a calm page-style editor around them, with Today/Tasks/Calendar planning views and an MCP server so agents can read and write the same files.
 
-The reference UI lives in design/prototype/index.html. Open it in a browser to compare. Never edit or ship it.
-
 ## Stack
 
 - Desktop: Electron 44 (`apps/desktop`: `main/`, `preload/`, `renderer/`), React 19.
@@ -17,7 +15,6 @@ The reference UI lives in design/prototype/index.html. Open it in a browser to c
 - `packages/core/src/ports/file-store.ts` – the `FileStore` interface + `MemoryFileStore` for tests. Disk implementation: `apps/desktop/src/main/services/file-store.ts` (wraps `NoteService`: native folders and WSL, atomic writes, revision hash).
 - `packages/core/src/markdown/blocks.ts` – lossless note model (`parseNote` / `serializeNote` / `editBlock`).
 - `packages/core/src/index/document.ts` – the one parser for links, tags, headings, tasks (`@due @scheduled @priority`), YAML details.
-- `design/prototype/` – reference prototype (HTML/JS/CSS, read-only).
 
 ## Run and test
 
@@ -41,7 +38,7 @@ The reference UI lives in design/prototype/index.html. Open it in a browser to c
 
 ## Design system
 
-One package, `packages/ui`, serves every app. The prototype is the reference; never copy it in.
+One package, `packages/ui`, serves every app.
 
 - **Tokens** live in `packages/ui/src/theme.ts` only. Use the public names (`--app --side --editor --panel --overlay --hover --selected --text --text2 --muted --faint --line --control --accent --btn --ok --warn --bad`, `--r-ctl/in/dlg/max/pill`, `--space-N`, `--z-*`, `--dur-*`, `--control-h*`). Dark is under `[data-theme="dark"]` and, when no theme is pinned, `prefers-color-scheme`. To add one: add it to `theme.ts` (a colour in both themes, then `publicColors`), run `npm run ui:tokens`, commit both generated files.
 - **Components** live in `packages/ui/src/dom` (React DOM) and `packages/ui/src/native` (pure style rules for React Native; `apps/mobile/components/ui.tsx` renders them). Apps may not define their own Button, Dialog, Menu, Toast, Banner, Input, Select, Chip, Card, Tabs and so on (ESLint enforces the names). To add one: write the behaviour as pure functions in `overlays.ts`/`behavior.ts` and test them; add markup in `dom/`, styles in `dom/styles.css` using tokens only, a story in `*.stories.tsx`, and tests in `tests/ui/`.
