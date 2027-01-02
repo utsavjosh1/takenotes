@@ -30,6 +30,7 @@ import { FileDetailsDialog, UnsavedDialog, type UnsavedPrompt } from "./componen
 import { PageBody } from "./components/page-body";
 import { Sidebar } from "./components/sidebar";
 import { CommandMenu } from "./components/palette";
+import { MoveDialog } from "./components/move-dialog";
 import { TemplatePicker } from "./components/template-picker";
 import { ImportDialog } from "./components/import-dialog";
 import { TaskDialog } from "./components/task-dialog";
@@ -495,6 +496,8 @@ export default function App(): JSX.Element {
     // updatesApi.check is stable (closeSettings is memoized), so this runs once.
   }, []);
 
+  /** What "Move to folder" is asking about, and where it was asked. */
+  const [moving, setMoving] = useState<{ rels: string[]; from: "list" | "note" } | null>(null);
   const menuOps: MenuOps = useMemo(() => ({
     openFile: (rel) => void docsApi.openFile(rel),
     beginRename: (rel) => treeApi.beginRename(rel),
@@ -515,14 +518,16 @@ export default function App(): JSX.Element {
         ? { type: "folder", target: entry.relativePath }
         : { type: "file", target: entry.relativePath });
     },
+    moveToFolder: (rels) => setMoving({ rels, from: "list" }),
   }), [requestCloseTab, requestRemoveEntry, treeApi, commandsApi.executeCommand, workspaceApi, refreshWorkspace, favoritesApi]);
 
-  const showFileMenu = useCallback((e: React.MouseEvent, entry: DirectoryEntry) => {
+  const showFileMenu = useCallback((e: React.MouseEvent, entry: DirectoryEntry, chosen: string[]) => {
     e.preventDefault();
     e.stopPropagation();
     const ws = workspaceApi.workspace;
     if (!ws) return;
     setMenu(buildFileMenu(e, entry, {
+      chosen,
       workspaceId: ws.workspaceId, workspaceType: ws.type, platform, shortcut: sc, ops: menuOps,
     }));
   }, [workspaceApi.workspace, platform, menuOps]);
@@ -756,6 +761,7 @@ export default function App(): JSX.Element {
         { label: "Find in note", shortcut: sc("editor.find"), run: () => window.dispatchEvent(new Event("takenotes:editor-find")) },
         { label: "Show file details", run: () => setFileDetails(key) },
         { label: "Rename", shortcut: "F2", run: renameOpenNote },
+        { label: "Move to folder…", run: () => setMoving({ rels: [doc.relativePath], from: "note" }) },
         { label: "Make a copy", run: () => void makeCopy(key) },
         { label: "Insert from a template…", run: () => window.dispatchEvent(new Event("takenotes:open-template-picker")) },
         { label: "Version history…", run: () => void docsApi.openHistory(key) },
@@ -1062,6 +1068,17 @@ export default function App(): JSX.Element {
         <FileDetailsDialog doc={docsApi.layout.docs[fileDetails]!} words={docsApi.words}
           mtimeMs={treeApi.allFiles.find((x) => x.relativePath === docsApi.layout.docs[fileDetails]!.relativePath)?.mtimeMs}
           onClose={() => setFileDetails(null)} />
+      )}
+      {moving && workspaceApi.workspace && (
+        <MoveDialog
+          workspace={workspaceApi.workspace}
+          rels={moving.rels}
+          files={treeApi.allFiles}
+          folders={treeApi.allFolders}
+          updateLinks={settings.autoUpdateLinks}
+          onMove={(dir) => { setMoving(null); void (moving.from === "list" ? treeApi.moveAndShow : treeApi.moveEntries)(moving.rels, dir); }}
+          onClose={() => setMoving(null)}
+        />
       )}
       {templatePickerOpen && workspaceApi.workspace && docsApi.activeTab && (
         <TemplatePicker

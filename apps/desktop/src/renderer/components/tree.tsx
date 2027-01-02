@@ -61,7 +61,8 @@ export function FileTree({
   onToggle: (dir: string) => void;
   onOpen: (entry: DirectoryEntry) => void;
   onSelect: (rel: string | null) => void;
-  onContext: (e: React.MouseEvent, entry: DirectoryEntry) => void;
+  /** `chosen` holds every chosen row when this row is one of them. */
+  onContext: (e: React.MouseEvent, entry: DirectoryEntry, chosen: string[]) => void;
   onRenameCommit: (entry: DirectoryEntry, newName: string) => void;
   onRenameCancel: () => void;
   /** Step 2 explorer hover preview (App debounces + renders the card). */
@@ -161,7 +162,7 @@ export function FileTree({
           onToggle={onToggle}
           onOpen={onOpen}
           onSelect={onSelect}
-          onContext={onContext}
+          onContext={(e, entry) => onContext(e, entry, multi.has(entry.relativePath) ? [...multi] : [entry.relativePath])}
           onRenameCommit={onRenameCommit}
           onRenameCancel={onRenameCancel}
           onHoverFile={onHoverFile}
