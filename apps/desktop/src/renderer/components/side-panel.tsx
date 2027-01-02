@@ -97,6 +97,14 @@ function NoteRow({ rel, onOpen }: { rel: string; onOpen: (rel: string) => void }
   );
 }
 
+function isInView(row: HTMLElement): boolean {
+  const panel = row.closest<HTMLElement>(".sp-body");
+  if (!panel) return true;
+  const box = panel.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  return at.bottom > box.top && at.top < box.bottom;
+}
+
 function PanelSections({ doc, live, entries, edges, registry, onGotoLine, onOpen, onCreate, onLinkIt, onEditContent, onFixAsText, onPinHeading, onOpenDetails }: {
   doc: SidePanelDoc; live: SidePanelDoc | null; entries: DocumentIndexEntry[]; edges: Edge[]; registry: PropertyRegistry;
   onGotoLine: (n: number) => void; onOpen: (rel: string) => void; onCreate: (t: string) => void;
@@ -106,6 +114,16 @@ function PanelSections({ doc, live, entries, edges, registry, onGotoLine, onOpen
   const title = stem(doc.relativePath);
   const headings = useMemo(() => panelHeadings(doc.content, title), [doc.content, title]);
   const current = headingAt(headings, useReadingLine());
+  const currentRow = useRef<HTMLDivElement>(null);
+  const lastRow = useRef<HTMLDivElement | null>(null);
+  // A long outline follows the text, but only while its marked row is in view:
+  // someone who scrolled down to Details stays there.
+  useEffect(() => {
+    const row = currentRow.current;
+    const seen = !lastRow.current?.isConnected || isInView(lastRow.current);
+    lastRow.current = row;
+    if (row && seen) row.scrollIntoView({ block: "nearest" });
+  }, [current]);
   const { linked, unlinked } = useMemo(() => backlinksFor(edges, entries, doc.relativePath), [edges, entries, doc.relativePath]);
   const outgoing = useMemo(() => {
     const seen = new Set<string>();
@@ -127,7 +145,7 @@ function PanelSections({ doc, live, entries, edges, registry, onGotoLine, onOpen
       {headings.length > 0 && (
         <Section title="On this page">
           {headings.map((h) => (
-            <div key={`${h.line}:${h.text}`} className={`side-row${h === current ? " is-current" : ""}`}>
+            <div key={`${h.line}:${h.text}`} ref={h === current ? currentRow : undefined} className={`side-row${h === current ? " is-current" : ""}`}>
               <button type="button" className="side-main" aria-current={h === current ? "location" : undefined} title={h.text}
                 style={{ paddingInlineStart: 8 + h.indent * 12 }} onClick={() => onGotoLine(h.line)}>
                 <span className="side-label" dir="auto">{h.text}</span>
@@ -161,7 +179,7 @@ function PanelSections({ doc, live, entries, edges, registry, onGotoLine, onOpen
             <div key={`?${o.target}`} className="sp-missing">
               <span className="side-label" dir="auto" title={classifyAttachment(o.target) === "unsupported" ? "No note with this name yet" : o.target}>{o.target || "Empty link"}</span>
               {/* A picture or a recording is not a note waiting to be written. */}
-              {o.target && classifyAttachment(o.target) === "unsupported" && <Button size="sm" aria-label={`Create ${o.target}`} onClick={() => onCreate(o.target)}>Create it</Button>}
+              {o.target && classifyAttachment(o.target) === "unsupported" && <Button size="sm" aria-label={`Create it: ${o.target}`} onClick={() => onCreate(o.target)}>Create it</Button>}
             </div>
           ))}
         </Section>

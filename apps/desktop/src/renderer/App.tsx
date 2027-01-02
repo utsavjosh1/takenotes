@@ -537,10 +537,15 @@ export default function App(): JSX.Element {
     setMenu(buildTabMenu(e, key, docsApi.layout, { shortcut: sc, ops: menuOps }));
   }, [docsApi.layout, menuOps]);
 
-  const quickOpenFiles = useMemo(
-    () => (workspace ? workspaceIndex.list(workspace.workspaceId).map(indexedEntryToQuickOpenItem) : []),
-    [workspace?.workspaceId, indexVersion],
-  );
+  // Names are known before the notes have been read, so a large workspace can be
+  // searched by name at once.
+  const quickOpenFiles = useMemo(() => {
+    if (!workspace) return [];
+    const read = workspaceIndex.list(workspace.workspaceId);
+    return read.length > 0
+      ? read.map(indexedEntryToQuickOpenItem)
+      : treeApi.allFiles.map((f) => ({ workspaceId: workspace.workspaceId, relativePath: f.relativePath }));
+  }, [workspace?.workspaceId, indexVersion, treeApi.allFiles]);
 
   // Everything the pages show is read from the document index, again each time
   // it changes. `todayKey` ticks at local midnight, so Today rolls over.

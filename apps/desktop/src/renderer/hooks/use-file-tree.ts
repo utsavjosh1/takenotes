@@ -3,7 +3,7 @@ import type { DirectoryEntry, WorkspaceInfo } from "@takenotes/contracts/ipc";
 import { ancestorsOf, DEFAULT_EXPLORER_SORT, findByFirstLetters, nameProblem, parseExplorerSort, sortEntries, type ExplorerSort } from "@takenotes/core/explorer/sort";
 import { isWslKind, moveToTrashLabel, trashName } from "@takenotes/platform/filesystem";
 import { useAsk } from "@takenotes/ui/dom";
-import { workspaceIndex } from "../index/workspace-index";
+import { MAX_LISTED_FILES, workspaceIndex } from "../index/workspace-index";
 import { fileName, joinRel, noteName, parentDir } from "../components/types";
 import type { TreeState } from "../components/tree";
 import { useIndexMeta } from "../stores/index-meta";
@@ -102,6 +102,8 @@ export function useFileTree(
   const [sort, setSortState] = useState<ExplorerSort>(DEFAULT_EXPLORER_SORT);
   /** Set by refresh(); the next rebuild() opens small top-level folders. */
   const autoExpandRef = useRef(false);
+  /** Counts the runs of rebuild(), so a slow old one never replaces a newer one. */
+  const rebuildRun = useRef(0);
   /** The workspace the list on screen belongs to. */
   const loadedFor = useRef<string | null>(null);
   const treeRef = useRef(tree);
@@ -170,6 +172,7 @@ export function useFileTree(
   }, [errToast, reportHealth]);
 
   const rebuild = useCallback(async (ws: WorkspaceInfo) => {
+    const run = ++rebuildRun.current;
     const bridge = getBridge();
     if (!bridge) return;
     // Quick-open index builds from directory.list, which is helper-backed
@@ -177,7 +180,7 @@ export function useFileTree(
     const out: DirectoryEntry[] = [];
     const listings = new Map<string, DirectoryEntry[]>();
     const queue = [""];
-    for (let i = 0; i < queue.length && out.length < 2000; i++) {
+    for (let i = 0; i < queue.length && out.length < MAX_LISTED_FILES; i++) {
       const dir = queue[i]!;
       const res = await bridge.directory.list(ws.workspaceId, dir);
       if (!res.ok) break;
@@ -187,6 +190,8 @@ export function useFileTree(
         else if (e.fileClass === "markdown" || e.fileClass === "text") out.push(e);
       }
     }
+    // A later run knows more than this one.
+    if (run !== rebuildRun.current) return;
     setAllFiles(out);
     // Folders with more than 40 notes start collapsed; smaller ones start open.
     if (autoExpandRef.current) {
@@ -211,6 +216,7 @@ export function useFileTree(
    * repopulates via explicit loads; nothing from the old workspace lingers. */
   const resetTree = useCallback(() => {
     loadedFor.current = null;
+    rebuildRun.current += 1;
     setLoadError(null);
     setEntries([]);
     setTree({ expanded: new Set(), children: new Map(), loading: new Set(), renaming: null, selected: null });
@@ -348,8 +354,9 @@ export function useFileTree(
     await rebuild(ws);
   }, [workspace, errToast, refresh, rebuild, docs, bumpIndex, autoUpdateLinks]);
 
-  const deleteDirectory = useCallback(async (entry: DirectoryEntry) => {
-    if (!workspace) return;
+  /** True once the folder is gone. */
+  const deleteDirectory = useCallback(async (entry: DirectoryEntry): Promise<boolean> => {
+    if (!workspace) return false;
     const ws = workspace;
     // A deleted folder never goes to the system trash, on any system: the
     // whole folder is gone. Always say so before anything in it is lost.
@@ -361,21 +368,21 @@ export function useFileTree(
     });
     const named = inside > 0;
     if (named || confirmTrash || isWslKind(ws.type)) {
-      if (!await askToDelete(named ? `“${entry.name}” and the ${inside === 1 ? "file" : `${inside.toLocaleString()} files`} in it will be deleted.` : `“${entry.name}” will be deleted.`)) return;
+      if (!await askToDelete(named ? `“${entry.name}” and the ${inside === 1 ? "file" : `${inside.toLocaleString()} files`} in it will be deleted.` : `“${entry.name}” will be deleted.`)) return false;
     }
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, `Couldn’t delete the folder “${entry.name}”`); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }, `Couldn’t delete the folder “${entry.name}”`); return false; }
     const res = await bridge.directory.delete(ws.workspaceId, entry.relativePath);
     if (!res.ok) {
       // Non-empty folders need an explicit recursive confirm (no silent wipe).
       if (res.error.code === "DIRECTORY_NOT_EMPTY") {
         // Said already, unless what is inside is something the file list doesn't show.
-        if (!named && !await askToDelete(`“${entry.name}” holds files that are not in the list here. They will be deleted too.`)) return;
+        if (!named && !await askToDelete(`“${entry.name}” holds files that are not in the list here. They will be deleted too.`)) return false;
         const res2 = await bridge.directory.delete(ws.workspaceId, entry.relativePath, true);
-        if (!res2.ok) { errToast(res2.error, `Couldn’t delete the folder “${entry.name}”`); return; }
+        if (!res2.ok) { errToast(res2.error, `Couldn’t delete the folder “${entry.name}”`); return false; }
       } else {
         errToast(res.error, `Couldn’t delete the folder “${entry.name}”`);
-        return;
+        return false;
       }
     }
     docs.removeEntryDocs(ws.workspaceId, entry.relativePath);
@@ -389,10 +396,12 @@ export function useFileTree(
     } else await refresh(ws);
     await rebuild(ws);
     toast(`Folder “${entry.name}” deleted.`);
+    return true;
   }, [workspace, confirmTrash, allFiles, ask, platform.platform, errToast, toast, refresh, rebuild, docs, bumpIndex]);
 
-  const trashEntry = useCallback(async (entry: DirectoryEntry) => {
-    if (!workspace) return;
+  /** True once the note is gone. */
+  const trashEntry = useCallback(async (entry: DirectoryEntry): Promise<boolean> => {
+    if (!workspace) return false;
     const ws = workspace;
     // WSL delete is permanent-delete in P1 (helper `file.delete`): label it
     // honestly — never "Move to trash" / Recycle Bin for WSL workspaces.
@@ -403,17 +412,17 @@ export function useFileTree(
       if (!await ask({
         title: "Delete this note for good?", confirm: "Delete for good", destructive: true,
         body: `“${shown}” is in a Linux folder, which has no ${trashName(platform.platform)}. You can’t undo this.`,
-      })) return;
+      })) return false;
     } else if (confirmTrash && !await ask({
       title: `Move to the ${trashName(platform.platform)}?`, confirm: moveToTrashLabel(platform.platform),
       body: `“${shown}” leaves your workspace. You can put it back from the ${trashName(platform.platform)}.`,
-    })) return;
+    })) return false;
     const bridge = getBridge();
-    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return; }
+    if (!bridge) { errToast({ code: "INTERNAL_ERROR", message: "Files can only be opened in the takenotes app." }); return false; }
     // Keep the text so Undo can put the note back (the OS trash has no restore call).
     const before = wsl ? null : await bridge.file.read(ws.workspaceId, entry.relativePath);
     const res = await bridge.file.trash(ws.workspaceId, entry.relativePath);
-    if (!res.ok) { errToast(res.error, `Couldn’t delete “${shown}”`); return; }
+    if (!res.ok) { errToast(res.error, `Couldn’t delete “${shown}”`); return false; }
     docs.removeEntryDocs(ws.workspaceId, entry.relativePath);
     workspaceIndex.removePrefix(ws.workspaceId, entry.relativePath);
     bumpIndex();
@@ -422,7 +431,10 @@ export function useFileTree(
       const res2 = await bridge.directory.list(ws.workspaceId, dir);
       if (res2.ok) setTree((p) => ({ ...p, children: new Map(p.children).set(dir, res2.result) }));
     } else await refresh(ws);
-    await rebuild(ws);
+    // Reading every folder again takes seconds in a very large workspace. The
+    // message with Undo does not wait for it.
+    setAllFiles((files) => files.filter((f) => f.relativePath !== entry.relativePath));
+    void rebuild(ws);
     if (isWslKind(ws.type)) toast(`“${shown}” deleted.`);
     else {
       const saved = before && before.ok ? before.result : null;
@@ -440,11 +452,14 @@ export function useFileTree(
             workspaceIndex.upsert(ws.workspaceId, entry.relativePath, saved.content, written.result);
             bumpIndex();
             await reloadDir(ws, parentDir(entry.relativePath));
+            setTree((p) => ({ ...p, selected: entry.relativePath }));
+            focusRow(entry.relativePath);
             await rebuild(ws);
           })();
         },
       } : undefined);
     }
+    return true;
   }, [workspace, confirmTrash, ask, errToast, toast, refresh, rebuild, docs, bumpIndex, platform.platform]);
 
   /** Re-list one directory without collapsing anything else. */
@@ -524,12 +539,13 @@ export function useFileTree(
     const at = visibleRows.findIndex((r) => r.relativePath === entry.relativePath);
     const next = visibleRows.slice(at + 1).find((r) => !r.relativePath.startsWith(under)) ?? visibleRows[at - 1];
     // Folders delete through directory.delete; files move to OS trash.
-    await (entry.kind === "directory" ? deleteDirectory(entry) : trashEntry(entry));
-    const stillThere = document.querySelector(`[role="treeitem"][data-rel="${CSS.escape(entry.relativePath)}"]`) !== null;
-    const target = stillThere ? entry : next;
+    const gone = await (entry.kind === "directory" ? deleteDirectory(entry) : trashEntry(entry));
+    const target = gone ? next : entry;
     if (!inTree || !target) {
       // What had the focus went with the note.
-      if (document.activeElement === document.body) document.getElementById("main-content")?.focus();
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) document.getElementById("main-content")?.focus();
+      });
       return;
     }
     setTree((p) => ({ ...p, selected: target.relativePath }));

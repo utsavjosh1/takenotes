@@ -103,8 +103,9 @@ export function CommandMenu({
       }
       if (text) {
         const none = out.length === 0;
-        out.push({ id: "__create", label: <>Create a note named “{text}”</>, ...(none ? { group: "No note by that name" } : {}), run: () => { onCreateFile(text); } });
-        out.push({ id: "__inside", label: <>Look for “{text}” inside the notes</>, run: () => { onSearch(text); } });
+        // Looking comes first, so Enter after a slip of the finger never makes a file.
+        out.push({ id: "__inside", label: <>Look for “{text}” inside the notes</>, ...(none ? { group: "No note by that name" } : {}), run: () => { onSearch(text); } });
+        out.push({ id: "__create", label: <>Create a note named “{text}”</>, run: () => { onCreateFile(text); } });
       }
     } else if (kind === "commands") {
       // Only what can run now. A typed name also finds the ones that can't, last, and says why.
