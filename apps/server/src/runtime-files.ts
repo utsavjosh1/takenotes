@@ -25,6 +25,8 @@ export function resolveRuntimeRoot(input: unknown): { root: string } | { error: 
   return { root: path.posix.normalize(root) };
 }
 
+/** What this returns is in the host's own path form, so compare two of them
+ * with `path`, not `path.posix`: on Windows every folder would look outside. */
 async function realpathOrNull(p: string): Promise<string | null> {
   return fs.realpath(p).catch(() => null);
 }
@@ -48,8 +50,8 @@ async function resolveInside(root: string, relativePath: string): Promise<{ abso
     if (realRoot) {
       const realCursor = await realpathOrNull(cursor);
       if (realCursor) {
-        const rel = path.posix.relative(realRoot, realCursor);
-        if (rel.startsWith("..") || path.posix.isAbsolute(rel)) {
+        const rel = path.relative(realRoot, realCursor);
+        if (rel.startsWith("..") || path.isAbsolute(rel)) {
           return { error: appError("OUTSIDE_ROOT", "Path escapes the workspace.") };
         }
       }
@@ -63,8 +65,8 @@ async function resolveInside(root: string, relativePath: string): Promise<{ abso
   }
   const realParent = await realpathOrNull(path.posix.dirname(abs));
   if (realRoot && realParent) {
-    const rel = path.posix.relative(realRoot, realParent);
-    if (rel.startsWith("..") || path.posix.isAbsolute(rel)) return { error: appError("OUTSIDE_ROOT", "Path escapes the workspace.") };
+    const rel = path.relative(realRoot, realParent);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return { error: appError("OUTSIDE_ROOT", "Path escapes the workspace.") };
   }
   return { absolutePath: abs };
 }
@@ -177,8 +179,8 @@ export async function createDirectory(root: string, relativePath: unknown): Prom
     const realRoot = await realpathOrNull(root);
     const realTarget = await realpathOrNull(r.absolutePath);
     if (realRoot && realTarget) {
-      const rel = path.posix.relative(realRoot, realTarget);
-      if (rel.startsWith("..") || path.posix.isAbsolute(rel)) return { error: appError("OUTSIDE_ROOT", "Path escapes the workspace.") };
+      const rel = path.relative(realRoot, realTarget);
+      if (rel.startsWith("..") || path.isAbsolute(rel)) return { error: appError("OUTSIDE_ROOT", "Path escapes the workspace.") };
     }
     return { ok: true };
   } catch (err) {

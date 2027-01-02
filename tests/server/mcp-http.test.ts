@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -81,6 +81,25 @@ describe("MCP over HTTP (ADR-0017)", () => {
       expect(list.result.tools.map((t) => t.name)).toContain("note_create");
       const note = await h.rpc(token, { jsonrpc: "2.0", method: "notifications/initialized" });
       expect(note.status).toBe(202);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it("adds the first event and daily note when their folders don't exist", async () => {
+    const h = await harness();
+    try {
+      const { token } = await h.tokens.create({ label: "claude", workspaceIds: [h.ws.workspaceId], scope: "write" });
+      const wid = h.ws.workspaceId;
+      const event = await h.call(token, "calendar_create", { workspaceId: wid, start: "2027-01-06T10:00:00+05:30", title: "Dentist" });
+      expect(event.result?.isError).toBeUndefined();
+      const daily = await h.call(token, "daily_append", { workspaceId: wid, date: "2027-01-02", content: "- hi" });
+      expect(daily.result?.isError).toBeUndefined();
+      expect(existsSync(join(h.root, "Events", "Dentist.md"))).toBe(true);
+      expect(existsSync(join(h.root, "Daily", "2027", "01", "2027-01-02.md"))).toBe(true);
+      const outside = await h.call(token, "note_create", { workspaceId: wid, path: "../escape/x.md", content: "x" });
+      expect(outside.result?.isError).toBe(true);
+      expect(existsSync(join(h.base, "escape"))).toBe(false);
     } finally {
       h.cleanup();
     }
