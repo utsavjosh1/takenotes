@@ -155,3 +155,9 @@ export function editedLabel(mtimeMs: number | undefined): string {
   if (diff < 2 * day) return "Edited yesterday";
   return `Edited ${Math.round(diff / day)} days ago`;
 }
+
+/** The app's zoom. Events and rectangles are in screen pixels; anything placed
+ * with `position: fixed` is in app pixels, so divide by this. */
+export function appZoom(): number {
+  return Number(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+}

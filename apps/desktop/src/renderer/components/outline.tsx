@@ -3,6 +3,7 @@ import { useRef, useState, type JSX } from "react";
 import { moveRovingIndex } from "@takenotes/ui";
 import { EmptyState } from "@takenotes/ui/dom";
 import { extractAtxHeadings } from "@takenotes/core/outline/extract";
+import { appZoom } from "./types";
 
 export function OutlinePane({
   content,
@@ -56,7 +57,7 @@ export function OutlinePane({
 /** Hover preview card: rendered excerpt + full-path footer (disambiguation). */
 export function PreviewCard({ html, fullPath, x, y }: { html: string; fullPath: string; x: number; y: number }): JSX.Element {
   // The pointer is measured in screen pixels, the card in app pixels.
-  const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+  const zoom = appZoom();
   const left = Math.max(8, Math.min(x / zoom, window.innerWidth / zoom - 330));
   const top = Math.max(8, Math.min(y / zoom + 16, window.innerHeight / zoom - 240));
   return (

@@ -1,3 +1,4 @@
+import { iconMarkup } from "@takenotes/ui/dom";
 import { EditorSelection, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
@@ -763,6 +764,16 @@ function applyDims(el: HTMLElement, dims: { width?: number; height?: number } | 
   if (dims.height !== undefined) el.style.height = `${dims.height}px`;
 }
 
+/** Stands in for a file the page cannot show. */
+function fileLabel(icon: "image" | "file", src: string): HTMLElement {
+  const label = document.createElement("span");
+  label.className = "wys-file-label";
+  label.innerHTML = iconMarkup(icon);
+  label.append(src.split("/").pop() || src);
+  label.title = src;
+  return label;
+}
+
 /** Additive preview below an image/media source line. The Markdown stays
  * fully editable above; this block never replaces source, so cursor,
  * selection, and undo are unaffected. Remote URLs never load: only
@@ -783,7 +794,7 @@ class MediaPreviewWidget extends WidgetType {
     wrap.className = "wys-media-preview";
     wrap.contentEditable = "false";
     if (/^(https?:|data:|blob:|javascript:|vbscript:)/i.test(this.src) || this.src.startsWith("/")) {
-      wrap.textContent = `\u{1F5BC} ${this.src}`;
+      wrap.replaceChildren(fileLabel("image", this.src));
       return wrap;
     }
     const kind = MEDIA_EXT.exec(this.src)?.[1]?.toLowerCase() ?? "";
@@ -804,9 +815,7 @@ class MediaPreviewWidget extends WidgetType {
       return wrap;
     }
     if (kind === "pdf") {
-      const label = document.createElement("span");
-      label.textContent = `\u{1F5CE} ${this.src}`;
-      wrap.appendChild(label);
+      wrap.appendChild(fileLabel("file", this.src));
       return wrap;
     }
     const img = document.createElement("img");
@@ -815,7 +824,7 @@ class MediaPreviewWidget extends WidgetType {
     img.loading = "lazy";
     applyDims(img, this.dims);
     img.addEventListener("error", () => {
-      wrap.textContent = `\u{1F5BC} ${this.src}`;
+      wrap.replaceChildren(fileLabel("image", this.src));
     });
     wrap.appendChild(img);
     return wrap;

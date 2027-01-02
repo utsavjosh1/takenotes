@@ -89,7 +89,7 @@ export function Tabs({ tabs, activeId, onActivate, onClose, onContext, onReorder
           onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClose(t.id); } }}
           onKeyDown={(e) => onKey(e, t)}>
           {t.pinned && <Icon name="pin" size="xs" />}
-          <span className="ui-tab-label">{t.label}</span>
+          <span className="ui-tab-label" dir="auto">{t.label}</span>
           {t.conflict && <Icon name="warn" size="xs" className="ui-tab-conflict" />}
           {t.dirty && <span className="ui-tab-dirty" aria-hidden="true" />}
           <button type="button" tabIndex={-1} className="ui-tab-close" aria-label={`Close ${t.label}`}

@@ -35,6 +35,7 @@ import { askRename } from "../stores/rename-preview";
 import { getBridge } from "../bridge";
 import { createKeyedQueue } from "../keyed-queue";
 import { createNoteWith } from "../note-copy";
+import { countWords } from "@takenotes/core/markdown/words";
 import { classifySaveFailure, decideExternalChange, saveFailureWords, saveStateOf, type SaveState } from "@takenotes/core/save/decisions";
 import type { Notify } from "./use-notify";
 import type { RecentsApi } from "./use-recents";
@@ -812,10 +813,7 @@ export function useDocuments(
     setCursor({ line: 1, col: 1 });
   }, []);
 
-  const words = useMemo(() => {
-    const c = activeTab?.content.trim() ?? "";
-    return c ? c.split(/\s+/).length : 0;
-  }, [activeTab?.content]);
+  const words = useMemo(() => countWords(activeTab?.content ?? ""), [activeTab?.content]);
 
   // Status save segment derives from the ACTIVE document: a conflict
   // elsewhere never poisons this indicator.

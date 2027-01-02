@@ -24,6 +24,11 @@ export function Icon({ name, size = "md", label, className = "", ...props }: Ico
     dangerouslySetInnerHTML={{ __html: ICONS[name] ?? ICONS.file }} />;
 }
 
+/** The same icon as markup, for surfaces React does not draw (the editor). */
+export function iconMarkup(name: IconName, size: IconSize = "sm"): string {
+  return `<svg viewBox="0 0 24 24" class="ui-icon ui-icon--${size}" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+}
+
 export type ArtProps = Omit<SVGProps<SVGSVGElement>, "name" | "children"> & { name: ArtName };
 /** Line illustration for empty states. Decorative. */
 export function Art({ name, className = "", ...props }: ArtProps) {

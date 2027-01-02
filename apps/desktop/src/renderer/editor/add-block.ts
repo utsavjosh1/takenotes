@@ -1,4 +1,5 @@
 import { startCompletion } from "@codemirror/autocomplete";
+import { iconMarkup } from "@takenotes/ui/dom";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 
 /** Prototype "+" affordance: on an empty line the caret sits beside a
@@ -11,9 +12,9 @@ export function addBlockButton() {
       this.button = document.createElement("button");
       this.button.type = "button";
       this.button.className = "cm-add-block";
-      this.button.setAttribute("aria-label", "Add a block");
-      this.button.title = "Add a block";
-      this.button.textContent = "+";
+      this.button.setAttribute("aria-label", "Add a heading, list or to-do");
+      this.button.title = "Add a heading, list or to-do (/)";
+      this.button.innerHTML = iconMarkup("plus");
       this.button.hidden = true;
       // Keep the editor focused so the caret and selection survive the click.
       this.button.addEventListener("mousedown", (e) => e.preventDefault());

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailFields, detailsAreBroken, editDetail, panelHeadings } from "@takenotes/core/links/side-panel";
+import { detailFields, detailsAreBroken, editDetail, headingAt, panelHeadings } from "@takenotes/core/links/side-panel";
 
 const note = "---\nstatus: active # keep\nowner: utsav\ndue: 2026-10-30\ndone: false\npoints: 3\ntags: [a, b]\n---\n# Roadmap\n\n## Milestones\n### Deep\n#### Deeper\n\nBody @due(2026-10-30)\n";
 
@@ -11,6 +11,16 @@ describe("panelHeadings", () => {
       { text: "Deeper", line: 13, indent: 2 },
     ]);
     expect(panelHeadings(note, "Other")[0]!.text).toBe("Roadmap");
+  });
+});
+
+describe("headingAt", () => {
+  const headings = panelHeadings(note, "Roadmap");
+  it("marks the last heading at or above the line", () => {
+    expect(headingAt(headings, 1)).toBeNull();
+    expect(headingAt(headings, 11)!.text).toBe("Milestones");
+    expect(headingAt(headings, 900)!.text).toBe("Deeper");
+    expect(headingAt([], 5)).toBeNull();
   });
 });
 

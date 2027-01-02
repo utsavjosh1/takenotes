@@ -4,27 +4,28 @@ import { sideBySide } from "@takenotes/core/save/decisions";
 import type { CompareState } from "../hooks/use-documents";
 import type { TabState } from "./types";
 
-/** Banners and dialogs for the trust layer. The decisions live in core/save/decisions; these only show them. */
+/** Notices and dialogs for the trust layer. The decisions live in core/save/decisions; these only show them.
+ * Notices sit under the note and put the safest way forward first. */
 
-export function ConflictBanner({ name, onCompare, onKeepMine, onUseOther }: { name: string; onCompare: () => void; onKeepMine: () => void; onUseOther: () => void }): JSX.Element {
+export function ConflictBanner({ onCompare, onKeepMine, onUseOther }: { onCompare: () => void; onKeepMine: () => void; onUseOther: () => void }): JSX.Element {
   return <Notice className="pane-notice" tone="warning" announcement="assertive" title="This note changed somewhere else."
     actions={<>
+      <Button variant="primary" onClick={onUseOther}>Use the other one</Button>
       <Button onClick={onCompare}>Compare</Button>
       <Button onClick={onKeepMine}>Keep mine</Button>
-      <Button variant="primary" onClick={onUseOther}>Use the other one</Button>
     </>}>
-    You also have changes in {name}, so nothing was merged. Both versions are safe, and the one you don’t pick goes to history.
+    You have changes here too, so nothing was merged. Both versions are safe, and the one you don’t pick goes to history.
   </Notice>;
 }
 
-export function DeletedBanner({ name, onSaveAsNew, onRestore, onClose }: { name: string; onSaveAsNew: () => void; onRestore: () => void; onClose: () => void }): JSX.Element {
+export function DeletedBanner({ onSaveAsNew, onRestore, onClose }: { onSaveAsNew: () => void; onRestore: () => void; onClose: () => void }): JSX.Element {
   return <Notice className="pane-notice" tone="danger" announcement="assertive" title="This note was deleted outside takenotes."
     actions={<>
-      <Button onClick={onSaveAsNew}>Save as new note</Button>
       <Button variant="primary" onClick={onRestore}>Restore note</Button>
+      <Button onClick={onSaveAsNew}>Save as new note</Button>
       <Button onClick={onClose}>Close</Button>
     </>}>
-    Your text from {name} is still here. Nothing is saved until you choose.
+    Your text is still here. Nothing is saved until you choose.
   </Notice>;
 }
 
@@ -38,8 +39,8 @@ export function ReadOnlyBanner({ onCopy }: { onCopy: () => void }): JSX.Element 
 export function DisconnectedBanner({ detail, onCopyDetails, onReconnect }: { detail: string; onCopyDetails: () => void; onReconnect: () => void }): JSX.Element {
   return <Notice className="pane-notice" tone="danger" announcement="assertive" title="The connection is down."
     actions={<>
-      <Button onClick={onCopyDetails}>Copy details</Button>
       <Button variant="primary" onClick={onReconnect}>Reconnect</Button>
+      <Button onClick={onCopyDetails}>Copy details</Button>
     </>}>
     Keep writing. Changes save when it comes back. <details><summary>Details</summary>{detail}</details>
   </Notice>;
@@ -58,12 +59,12 @@ export function RenamePreviewDialog({ from, to, summary, onGo, onCancel }: { fro
   </Dialog>;
 }
 
-/** Under the note, not above it and not a dialog: the text never moves and writing goes on. */
+/** Not a dialog: writing goes on while it shows. */
 export function SaveFailedNotice({ failure, busy, onRetry, onCopy, onCopyText }: { failure: NonNullable<TabState["saveError"]>; busy: boolean; onRetry: () => void; onCopy: () => void; onCopyText: () => void }): JSX.Element {
-  return <Notice className="pane-notice pane-notice-foot" tone="danger" announcement="assertive" title="Could not save."
+  return <Notice className="pane-notice" tone="danger" announcement="assertive" title="Could not save."
     actions={<>
-      {failure.full ? <Button onClick={onCopyText}>Copy text</Button> : <Button onClick={onCopy}>Copy to a new note</Button>}
       <Button variant="primary" aria-disabled={busy || undefined} onClick={() => { if (!busy) onRetry(); }}>Try again</Button>
+      {failure.full ? <Button onClick={onCopyText}>Copy text</Button> : <Button onClick={onCopy}>Copy to a new note</Button>}
     </>}>
     {failure.cause} <details><summary>Details</summary>{failure.message}</details>
   </Notice>;

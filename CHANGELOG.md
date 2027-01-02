@@ -23,11 +23,29 @@ All notable changes to takenotes.
 - Favourites are one line each, with saved searches and recent notes in their
   own sections. Removing one offers Undo.
 - The sidebar edge can be moved with the arrow keys.
+- Notices about a note sit under it, so the text no longer jumps while writing.
+- A long note name wraps instead of being cut off, and the text starts in line
+  with it. The word count is only in the status bar. Tags under the name open
+  their notes.
+- The side panel is called "About this note". Links are one line each, details
+  read as text until they are chosen, and the part being read is marked.
+- The find bar is under the tabs, above the page.
+- "Edit as plain text" shows the file in one plain typeface, with the way back.
+- Focus mode says how to leave it. Asking for a panel or Search there ends it.
+- F2 while writing renames the open note.
 - The file list is sorted by name or by last change. "Created" is gone, because
   it sorted by last change too.
 
 ### Fixed
 
+- Find and "Replace all" leave alone words the page does not show, such as the
+  details at the top of a note.
+- Lines in Hebrew, Arabic and other right-to-left scripts read from the right,
+  each line on its own. Japanese, Chinese and Thai words are counted properly,
+  and marks such as "-" are no longer counted as words.
+- The format buttons appear beside the chosen words when the app is zoomed.
+- The side panel no longer offers to create a note for a linked picture.
+- Short notes no longer scroll.
 - Words typed right after naming a note are kept. The editor is no longer
   rebuilt when a note is renamed, and saves and renames of one note take turns.
 - Opening Search (Ctrl+Shift+F or its icon) puts the caret in the search field.
