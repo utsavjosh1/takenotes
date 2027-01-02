@@ -14,6 +14,9 @@ git push origin main
 git push origin v0.2.0
 ```
 
+After the release is published, change the version in `apps/web/vercel.json`, or
+the website keeps offering the previous one.
+
 Tag push triggers `.github/workflows/release.yml` (Windows-only):
 
 1. **WSL runtime (windows-latest)**: build `helper.cjs`, download pinned

@@ -4,6 +4,20 @@ All notable changes to takenotes.
 
 ## [Unreleased]
 
+### Changed
+
+- The website is rewritten in plain words and redesigned round pictures of the
+  app. Its pages load with their text in place, work without scripts, and no
+  longer fetch fonts from Google.
+- Blog posts have their own addresses, such as `/blog/your-notes-are-files`, and
+  show a picture and a summary when shared. Old links go to the new ones.
+- The website's download buttons start the right installer straight away and say
+  what to do next, in place of a link to GitHub.
+
+### Fixed
+
+- The website's menu and light/dark button were missing on phones.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added

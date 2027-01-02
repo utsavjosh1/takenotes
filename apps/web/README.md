@@ -1,6 +1,6 @@
 # takenotes website
 
-Public marketing site and journal, built with React + Vite. The interactive notebook is a concept preview, not a connected workspace; its edits are not persisted.
+Public website and blog, built with React + Vite. The app is shown in real screenshots.
 
 ## Run and verify
 
@@ -16,15 +16,24 @@ npx vitest run tests/web/site.test.ts
 
 Development: `http://127.0.0.1:5174`. Production output: `dist/web/`.
 
-## Journal
+## Downloads
 
-- Listing: `/#/blog`
-- Article: `/#/blog/your-notes-are-files`
-- Article section: `/#/blog/your-notes-are-files?section=2`
+The buttons link to `/download/windows`, `/download/mac` and so on, which `vercel.json` sends straight to the installer, so nobody has to find a file on GitHub. The installers are over 100 MB each, so the files themselves stay in GitHub Releases.
 
-Hash routing intentionally supports direct links and refresh on static hosts without server rewrite rules or a new routing dependency. Home section links (`#features`, `#faq`, `#download`) still work from article pages. Missing article links show a recovery page. These client-rendered hash pages do not provide separately prerendered article metadata for social crawlers; add prerendered paths if that becomes a publishing requirement.
+After a release is published, change the version in every address in `vercel.json`. The page reads its version and file names from there. Until then the site keeps offering the previous version, which still works. `npm run dev:web` doesn't follow these links; try them on a Vercel preview.
 
-Add/edit posts in `src/blog-content.ts`. Each post has a unique lowercase hyphenated slug, category, title, excerpt, illustration label/icon, and structured sections. Reading time is calculated from content. Content is rendered as text, not injected HTML. The initial three posts are editorial project notes, not dated release announcements.
+## Pages
+
+Each page is its own HTML file, so its text is there before any script runs. `prerender.ts` is a Vite plugin that runs after the normal build: it draws every page in `src/navigation.ts` with `src/prerender.tsx`, writes the titles and sharing details, and adds `404.html`, `sitemap.xml`, `robots.txt` and the files in `static/`. `npm run dev:web` skips this and draws the pages in the browser.
+
+- Addresses: `/`, `/blog`, `/blog/<name>`. `vercel.json` drops the `.html`.
+- Old links such as `/#/blog/your-notes-are-files?section=2` are sent to the new address by `src/main.tsx`.
+- To add a post, add it to `src/blog-content.ts` with a new lowercase name. It is listed, built and put in the sitemap from there. Content is shown as text, not as HTML.
+- If a script fails, `src/main.tsx` puts the built page back, so nobody sees a blank one.
+
+## Hosting rules
+
+`vercel.json` also sets the security headers and lets browsers keep `/assets/` for a year, because those names change with the content. The Content Security Policy allows only the site's own files, plus the theme script in `index.html` by its hash. If you change that script, `tests/web/site.test.ts` fails and prints the new hash. To add anything from another company, such as analytics, its address has to be added to the policy first. The policy also blocks Vercel's own toolbar on previews.
 
 ## Theme
 
@@ -32,19 +41,17 @@ Add/edit posts in `src/blog-content.ts`. Each post has a unique lowercase hyphen
 - The header sun/moon button stores an explicit preference in `localStorage` under `takenotes.web.theme`.
 - A small head script resolves the theme before first paint. Keep its storage key/palette values consistent with `src/theme.ts`.
 - OS changes are followed until the user chooses a theme; clearing the storage preference restores system behavior. Preference changes synchronize across tabs.
-- View Transition support produces a circular reveal from the toggle. Other browsers use CSS color transitions. Reduced-motion users receive an immediate change.
 - If storage is denied, the toggle still works for that session.
-- The notebook concept follows the site theme until its own preview-only toggle is used.
 
-`src/theme.css` owns website dark/light adaptations and transitions; `src/blog.css` owns journal layouts. Existing marketing composition remains in `src/App.css`.
+`src/brand.css` holds the website's own colour, light and dark. Everything else comes from `packages/ui`. `src/App.css` lays out the pages.
 
 ## Manual browser checks
 
-1. Open the landing page, journal, an article, and an article-section permalink directly; refresh each.
-2. Navigate between articles and home sections, then use browser Back/Forward.
-3. Filter categories, open a story, and recover from an unknown article link.
-4. Toggle both themes, refresh, and inspect landing-page cards, preview controls, article text, and footer.
-5. With no stored preference, change OS theme; with an explicit preference, verify OS changes do not override it.
-6. Test reduced motion, blocked storage, and a browser without View Transitions.
-7. At 320, 390, 768, 1024, and 1440px, check horizontal overflow, navigation, keyboard focus, and touch targets.
-8. Use the skip link and article section links with a keyboard; focus should reach visible content without leaving the article route.
+`npm --workspace @takenotes/web run build`, then serve `dist/web` with any static server.
+
+1. Open each page directly and refresh it. Try an address that doesn't exist, and an old `/#/blog/…` link.
+2. Turn scripts off: all text, pictures and download links should still be there.
+3. Toggle both themes and refresh. With no stored choice, change the computer's theme and check that the site follows.
+4. At 320, 360, 375, 390, 414, 480, 768, 1024, 1280, 1440 and 1920px, check for sideways scrolling and cut-off text.
+5. Go through the page with Tab. Every stop needs a visible outline, and Escape closes the phone menu.
+6. On a Vercel preview, press a download button and check that the file starts.

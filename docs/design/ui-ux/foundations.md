@@ -84,9 +84,7 @@ Verify every actual text/background pair, including hover, selection, banners, s
 | App UI | OS-native system sans stack | Windows Segoe UI; Apple system font; native Android font. No remote font request. |
 | Editor | Existing system sans default; optional existing monospace preference only where supported | Preserve CodeMirror behavior. Default desktop 16px, mobile 17sp/pt. |
 | Code and paths requiring alignment | Platform monospace stack | Paths in lists can remain sans; never use mono for all chrome. |
-| Public website headings | Existing Fraunces with Georgia fallback | Brand/display role, not navigation or dense controls. |
-| Public website body | Existing Inter with system fallback | Bundle/self-host appropriately licensed fonts before relying on them. |
-| Handwritten decoration | Existing Caveat, website only | Decorative content; not instructions, buttons, or errors. |
+| Public website | Instrument Sans, 400 to 700 weight, served from the site | Website only. The system font stands in until it arrives. |
 
 App reading view headings may use a **bundled** display face in a later slice, but the first migration uses system fonts and adds no font dependency. A serif title is not a requirement to add a reading-mode feature.
 
@@ -122,7 +120,7 @@ A 2px optical adjustment is permitted for an icon or baseline, not as a substitu
 | Button / input / selected row | 8px radius |
 | Menu | 12px radius |
 | Dialog / mobile sheet top corners | 16px radius |
-| Website card | 20–28px radius; 34px download section allowed |
+| Website pictures | 10px radius, like the largest in the app |
 | Badge | Pill, only for short status/category text |
 | Divider | 1px |
 | Icon stroke | 1.75–2px at 20px viewbox-equivalent size |

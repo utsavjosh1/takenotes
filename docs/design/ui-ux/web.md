@@ -4,53 +4,61 @@ Part of the [UI/UX guide](README.md). **Separate two surfaces:** the existing pu
 
 ## 1. Existing website: preserve its strengths
 
-Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/NotebookPreview.tsx`](../../../apps/web/src/components/NotebookPreview.tsx).
+Implementation: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`App.css`](../../../apps/web/src/App.css), [`site-content.ts`](../../../apps/web/src/site-content.ts), and [`components/AppPreview.tsx`](../../../apps/web/src/components/AppPreview.tsx).
 
-The visual baseline already provides:
+The page is calm and mostly text and pictures of the app. The first screen says what the app is, offers the installer for this computer and shows the whole app window on one flat violet ground. Below it, each part makes one point and proves it with a close picture of the app. The pictures are the only thing with colour behind them, so they are what people look at.
 
-- Paper (`#faf6ee`), ink (`#191817`), violet, and amber.
-- Fraunces display headings and Inter body copy.
-- A concise promise: “Less noise. More room to think.”
-- Feature descriptions centered on ownership, files, writing, and WSL work in progress.
-- A small interactive sample with an explicit non-persistence disclaimer.
-- Early-build and unsigned-release disclosures.
+Everything uses one typeface, Instrument Sans, served from the site, and the app's own colours from `packages/ui`. `brand.css` adds one colour, the ground behind the pictures. The site loads nothing from other companies.
 
-Do not redesign this into a generic SaaS dashboard, add fake customer logos/statistics, or claim available mobile/sync/WSL features that are still planned or unverified.
+It has two readers. The first screen, the everyday part and the download are for people who have never seen a .md file, so they use no technical words. Anything technical goes in the coders' part.
+
+Do not add what made the first version look machine-made:
+
+- Small capital labels over headings, pills, status dots, numbered steps, arrows on links, doodles.
+- A serif headline with one word in italics and colour, or a hand-written font.
+- Cream paper with a grid or ruled lines behind the text.
+- Rows of matching cards with an icon each. Show the real app or a real file instead.
+- Gradients, glass, glows, and things that move by themselves.
+- Text that would fit any other notes app. Name the key, the file, the limit or the number.
+- "Not X, but Y", pairs of two-word sentences, words in threes, em dashes, questions nobody asked.
+
+Do not add made-up customers or statistics, or claim a feature the released app does not have.
 
 ## 2. Website page specification
 
-| Section | User question | Required layout and behavior |
-|---|---|---|
-| Header | Where can I go? | Brand, short section navigation, GitHub, one download/build CTA. Responsive disclosure menu. |
-| Hero | What is it, and why should I care? | One H1; short plain-language explanation; one primary build CTA, secondary preview link; Windows-first status. |
-| Notebook preview | What does using it feel like? | Interactive sample with unmistakable concept/demo label and volatile-data disclosure. |
-| Principles | What does it value? | Short text/icon list, not a second dense navigation bar. |
-| Features | What can it actually do? | File ownership, editing/search/commands, conflict/recovery; distinguish work in progress. |
-| Workflow | How would I start? | Three concrete steps: choose folder, write, organize/find. |
-| Roadmap | What is ready versus planned? | Clearly labeled foundation / in progress / planned; claims tied to current evidence. |
-| FAQ | What might stop me? | Files, platforms, privacy, builds, and limitations. Native details/summary behavior. |
-| Download | How do I try it responsibly? | Actual releases/source destinations; platform requirements and unsigned/pre-release warning beside the CTA. |
-| Footer | Where is supporting information? | Real repository/contribution/release links and truthful license/status. |
+| Section | What it answers |
+|---|---|
+| Header | Brand, four links, light or dark, Download |
+| First screen | What it is, what it costs, the installer for this computer, and the app: Write, Today, Calendar |
+| Features | A task in a note and on its day, the week, search, links, and the note as a file |
+| If you write code | Files, MCP, keys, changes from outside, WSL, the source |
+| Download | One button for each system, and what to do next |
+| Good to know | Price, phones, sync, the warning on first start, backups, leaving |
+| Footer | Who made it, the blog, the source, where to report a problem |
+
+Name Windows, Mac and Linux as equals. Say which Linux systems work inside WSL only as far as they have been tested.
+
+Downloads start from the site's own address (`apps/web/vercel.json`). Never send people to a GitHub page to find a file.
 
 ### Layout measurements
 
-- Main max width: **1180px**; inline gutters 20px desktop, 16–20px mobile.
-- Desktop section spacing: **80–88px**; mobile **48–56px**.
-- Hero display size: fluid **52–116px** on large layouts; allow down to **40px** at 320px/reflow widths when necessary. Never shrink body copy to make a hero fit.
-- Section headings: **40–76px** desktop, **32–44px** mobile; body 16–18px with line height 1.6–1.7.
-- Cards use 20–28px radii and subtle shadows. These marketing values do not apply to desktop file rows.
-- Feature grids collapse by available width; preserve meaningful reading order, not alternating CSS order disconnected from DOM order.
-- Keep body-copy lines approximately 45–75 characters. Avoid long centered paragraphs and huge blank gaps between a claim and its evidence.
+- Widest content 1200px, with at least 32px at each side (20px on phones). Blog text is 680px wide.
+- 144px between sections, 112px under 1000px, 88px under 760px.
+- Headline 38 to 64px, section titles 28 to 38px, body 17px at 1.6.
+- Body text at most 65 characters a line.
 
 ### Responsive behavior
 
-Existing breakpoints are **1020px** and **760px**; retain them unless content testing justifies a change.
+- 1000px and under: two-column sections become one.
+- 760px and under: the menu replaces the links, pictures switch to versions taken in a narrow window, touch targets are at least 44px.
+- No sideways scrolling at 320px.
 
-- `>1020`: full header nav, richer feature grids, two-column explanatory sections.
-- `761–1020`: simplify grids, remove decorative hero papers/doodles, stack sections where text becomes cramped.
-- `≤760`: collapse nav, stack hero actions and content sections, make all touch targets at least 48px.
-- `320–390`: release badge wraps, titlebar demo label wraps, toolbars move to two rows, long headings remain inside the viewport.
-- No page-wide horizontal overflow. Intentional code/demo regions may have their own labeled scroll region.
+### Pages and addresses
+
+- Every page is a real address (`/`, `/blog`, `/blog/<name>`) and its own HTML file, written at build time by [`prerender.ts`](../../../apps/web/prerender.ts). The text and links work with scripts off or broken.
+- Each page has its own title, description, address, sharing picture and description for search engines. Put only facts there: no ratings, and no dates nobody wrote down.
+- Old `/#/blog/…` links go to the new addresses. Keep that working.
+- `apps/web/vercel.json` holds the security rules and how long files may be kept. The page allows one inline script, by its hash; `tests/web/site.test.ts` says what to change when that script changes.
 
 ## 3. Header and mobile navigation
 
@@ -61,38 +69,13 @@ Existing breakpoints are **1020px** and **760px**; retain them unless content te
 - A breakpoint change cannot leave hidden links in the tab order.
 - Keep download/build destination labels consistent with actual availability. Do not show an App Store/Play Store button without a real release.
 
-## 4. NotebookPreview: a demonstration with honest boundaries
+## 4. AppPreview: the real app, in pictures
 
-The current sample uses React state and a textarea; refreshing discards edits. Keep it independent of real files, credentials, and server workspaces.
-
-### Wide preview
-
-- Titlebar: brand, **Interactive concept** label; any simulated caption controls remain decorative and noninteractive.
-- Sidebar: sample workspace, sample-note search, note list.
-- Content: note identity, Write/Read toggle, theme/reset actions, reading or text-editing surface.
-- Footer: sample-only persistence state, word count, Markdown label.
-- The global caption states: **Interactive design preview, not the desktop app. Edits stay in this tab and disappear on refresh.**
-
-### Narrow preview (`≤760px`)
-
-Target adjustment from current stacking behavior:
-
-1. Replace the full-height sidebar with a labeled **Choose sample note** selector and a compact **Search samples** disclosure.
-2. Keep note picker and mode controls usable without scrolling through the entire sample list first.
-3. Search/picker controls must not duplicate the same expanded note list in two places. Provide access to the filtered list inside the disclosure.
-4. Theme and reset have 48px touch hit areas and accessible names; toolbar wraps before labels truncate.
-5. Reading body uses 16px default text, 20px gutters; sample textarea uses at least 16px on touch browsers and a bounded initial height with usable scrolling.
-6. Keep “Nothing is saved” visible even when secondary word count is omitted.
-
-### Demo interactions
-
-- Editing: status changes to **Demo edit only · refresh clears changes**; never “Saved.”
-- Write/Read toggling retains sample edits and active selection; theme toggling does not reset notes.
-- Reset with changed sample text asks **Reset sample notes? Your demo edits will be cleared.** Keep a cancel path; default focus is safe.
-- Search has a dedicated no-results state; active note can remain visible when absent from filtered results.
-- The reading view renders text safely; current small renderer is not a production Markdown parser and must not be advertised as one.
-- Decorative folders and faux window controls must not look like functional commands. Remove them or clearly keep them outside the interactive/accessibility surface.
-- Mark preview heading hierarchy meaningfully without introducing a second page H1.
+- Show screenshots of the real app with made-up notes, never a drawn imitation of it.
+- One picture at a time, chosen with the shared `Segment` switch: Write, Today, Calendar.
+- Pictures follow the site's theme. At 760px and narrower, use the narrow-window version so its text stays readable.
+- Every picture has a text description. Close pictures are cut from the same screenshots.
+- How to retake them: `apps/web/ASSETS.md`.
 
 ## 5. Website visual/accessibility hardening
 

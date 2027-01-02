@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="takenotes is a quiet, local-first Markdown notebook. Plain files, Windows + WSL workflows, open source." />
-    <meta name="theme-color" content="#faf6ee" />
+    <meta name="theme-color" content="#fffdf7" />
     <meta name="color-scheme" content="light dark" />
     <script>
       // Set the palette before first paint; storage can be unavailable.
@@ -15,20 +14,16 @@
           ? preference
           : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#191613" : "#faf6ee";
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,600&family=Caveat:wght@500;600&display=swap"
-    />
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/instrument-sans.woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/takenotes-app-icon-light.svg" />
-    <link rel="apple-touch-icon" href="/takenotes-app-icon-light.svg" />
-    <title>takenotes — filesystem-first Markdown notebook</title>
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The build replaces the title with everything each page needs: see src/prerender.tsx. -->
+    <title>takenotes</title>
   </head>
   <body>
     <div id="root"></div>

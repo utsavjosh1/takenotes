@@ -53,8 +53,8 @@ describe("one theme switch", () => {
     expect(read("packages/ui/src/tokens.css")).toContain(':root:not([data-theme="light"])');
     expect(read("packages/ui/src/dom/theme-api.ts")).toContain("dataset.theme");
   });
-  it("the preview in the web site is themed by the same attribute", () => {
-    expect(read("apps/web/src/components/NotebookPreview.tsx")).toContain("data-theme=");
+  it("the app pictures on the web site follow the site's theme", () => {
+    expect(read("apps/web/src/components/AppPreview.tsx")).toMatch(/theme = useSiteTheme\(\)[\s\S]*picture\.wide\[shown\]/);
   });
 });
 
