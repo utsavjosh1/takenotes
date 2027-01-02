@@ -97,6 +97,7 @@ export function formulaOf(text: string): { formula: string; large: boolean } {
   return { formula: text.slice(wide, text.length - wide).trim(), large: text.startsWith("$$") };
 }
 
+const PROBLEM = "This formula can't be drawn, so it is shown as written.";
 let katex: typeof import("katex").default | null = null;
 
 function draw(formula: string, into: HTMLElement, block: boolean): void {
@@ -115,7 +116,7 @@ export const mathsDrawer: Drawer = {
   ready: () => katex !== null,
   load,
   draw: (formula, into) => draw(formula, into, true),
-  problem: "This formula can't be drawn, so it is shown as written.",
+  problem: () => PROBLEM,
 };
 
 /** A formula in a sentence. What can't be drawn stays as it was written. */
@@ -127,7 +128,7 @@ export function drawInline(text: string, into: HTMLElement, done: () => void): v
     } catch (error) {
       into.textContent = text;
       into.classList.add("wys-math");
-      into.title = `${mathsDrawer.problem}\n${error instanceof Error ? error.message : ""}`.trim();
+      into.title = `${PROBLEM}\n${error instanceof Error ? error.message : ""}`.trim();
     }
   };
   if (katex) { show(); return; }
