@@ -9,25 +9,25 @@
     "@codemirror/lang-markdown": "6.5.2",
     "@codemirror/language": "6.12.4",
     "@codemirror/search": "6.7.2",
-    "@codemirror/state": "6.7.5",
-    "@codemirror/view": "6.43.13",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
     "@hookform/resolvers": "5.9.1",
     "@lezer/highlight": "1.2.5",
     "@takenotes/contracts": "0.0.8",
     "@takenotes/core": "0.0.8",
     "@takenotes/platform": "0.0.8",
     "@takenotes/ui": "0.0.8",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-hook-form": "7.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.91.0",
     "zustand": "5.0.15"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.1",
-    "electron": "44.4.3",
-    "vite": "8.3.2"
+    "electron": "45.2.1",
+    "vite": "8.3.5"
   },
   "exports": {
     "./main/*": "./src/main/*.ts",

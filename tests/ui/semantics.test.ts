@@ -29,40 +29,42 @@ describe("live-region wiring", () => {
 
   it("search states announce once with grouped results", () => {
     const source = rendererSource("components", "search.tsx");
-    expect(source).toContain('role="status">Searching…');
-    expect(source).toContain("searchResultSummary(");
-    expect(source).toContain('role="group" aria-label="Files matching by name"');
-    expect(source).toContain('role="group" aria-label="Files matching by content"');
-    expect(source).toContain('role="status">No matches for');
+    expect(source).toContain('role="status" aria-label="Searching"');
+    expect(source).toContain('className="search-count" role="status"');
+    expect(source).toContain("<section key={note.relativePath} className=\"sres-note\" aria-label={note.title}>");
+    expect(source).toContain('<div className="search-empty" role="status">');
     expect(source).toContain('role="alert">{searchError}');
   });
 
   it("palette follows the combobox pattern", () => {
-    const source = rendererSource("components", "palette.tsx");
+    // The overlay is the shared CommandPalette; desktop only supplies rows.
+    expect(rendererSource("components", "palette.tsx")).toContain("<CommandPalette");
+    const source = readFileSync(join(__dirname, "..", "..", "packages", "ui", "src", "dom", "command-palette.tsx"), "utf8");
     expect(source).toContain('role="combobox"');
-    expect(source).toContain('aria-controls="cmd-listbox"');
+    expect(source).toContain("aria-controls={listId}");
     expect(source).toContain("aria-activedescendant");
-    expect(source).toContain('id="cmd-listbox"');
-    expect(source).toContain("cmd-opt-${i}");
-    expect(source).toContain("aria-disabled={c.enabled === false}");
+    expect(source).toContain("id={listId}");
+    expect(source).toContain("optionId(i)");
+    expect(source).toContain('role="listbox"');
+    expect(source).toContain('role="option"');
+    expect(source).toContain("aria-disabled={row.item.disabledReason ? true : undefined}");
   });
 
-  it("quick-open Ctrl+Enter keeps the palette open", () => {
+  it("quick-open Ctrl+Enter opens in a new tab, Shift+Enter creates", () => {
     const source = rendererSource("components", "palette.tsx");
-    // Frozen contract: Ctrl+Enter opens but keeps the palette for
-    // multi-open (open-in-new-tab would be a no-op — openFile already tabs).
-    expect(source).toContain("Ctrl+Enter open, keep open");
-    expect(source).toContain("{ keepOpen: true }");
-    expect(source).toContain("if (!opts?.ctrl) onClose()");
+    expect(source).toContain("{ newTab: o.ctrl }");
+    expect(source).toContain("new tab");
+    expect(source).toContain('if (kind === "files" && how.shift)');
+    expect(source).toContain('keys: ["Shift", "Enter"]');
   });
 
   it("tags and properties empties use the shared EmptyState voice", () => {
     const tags = rendererSource("components", "tags.tsx");
     expect(tags).toContain("<EmptyState title=\"No tags yet\"");
-    expect(tags).toContain("<EmptyState title=\"No workspace index yet\"");
+    expect(tags).toContain("<Skeleton label=\"Loading tags\" />");
     const props = rendererSource("components", "properties-view.tsx");
     expect(props).toContain("<EmptyState title=\"No active note\"");
-    expect(props).toContain("<EmptyState title=\"No properties in this workspace\"");
+    expect(props).toContain("<EmptyState title=\"No details in this workspace\"");
   });
 
   it("outline roves with Enter-to-navigate", () => {

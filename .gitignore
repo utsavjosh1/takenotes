@@ -6,7 +6,6 @@ dist-server/
 release/
 coverage/
 test-results/
-playwright-report/
 *.log
 .env
 .env.*
@@ -23,3 +22,9 @@ Thumbs.db
 smoke-artifacts/
 reference/
 demo-workspace/
+demo-workspace-worst/
+packages/ui/storybook-static/
+
+# local agent tooling
+.agents/
+.claude/
