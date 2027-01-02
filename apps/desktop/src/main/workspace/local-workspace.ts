@@ -69,7 +69,7 @@ function realpathSubtle(p: string): Promise<string | null> {
  * Residual risk (documented, not hidden): a malicious local OS process racing
  * filesystem state between check and open (TOCTOU) cannot be fully defeated
  * from userland Node without `O_NOFOLLOW` dirfd discipline — see
- * `docs/audit/filesystem-audit.md`. Malicious renderer/path INPUT is fully
+ * `docs/archive/audits/filesystem-audit.md`. Malicious renderer/path INPUT is fully
  * defended; a malicious local process racing the filesystem is not (MVP).
  */
 export async function resolveInsideRoot(

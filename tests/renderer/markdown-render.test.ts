@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown, toggleTaskCheckboxAtLine } from "../../apps/desktop/src/renderer/markdown/render";
+import { renderMarkdown, toggleTaskCheckboxAtLine } from "@takenotes/core/markdown/render";
 
 describe("reading view markdown renderer", () => {
   it("escapes hostile html while rendering common markdown", () => {

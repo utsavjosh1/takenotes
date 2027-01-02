@@ -98,7 +98,7 @@ Applied `codebase-design`: small interfaces, deep implementations, tests cross t
 - **Expo SDK 52+ (managed), TypeScript strict, Expo Router** (file-based nav), `expo-file-system` (next/File API), `expo-secure-store` (workspace registry secrets), `expo-sharing` + `expo-document-picker` (import/export), `@react-native-async-storage/async-storage` (app-data: recents, hotkeys-equivalent, drafts keys).
 - **State:** Zustand or Jotai (one store: `workspaceId`, open tabs, index status). No Redux. Renderer holds `workspaceId + relativePath` only — same contract as desktop.
 - **Markdown:** V1 `renderMarkdown()` from core for preview (reuse) + plain `TextInput` source editor with task-checkbox overlay. V2 evaluate `@expensify/react-native-live-markdown` or native CodeMirror via `react-native-webview` — decision deferred, seam reserved.
-- **Testing:** `vitest` logic tests (reuse `packages/test-support`) + `jest-expo` / Maestro for 5 critical E2E flows. No Detox in V1.
+- **Testing:** `vitest` logic tests + `jest-expo` / Maestro for 5 critical E2E flows. No Detox in V1.
 - **CI:** `npm --workspace @takenotes/mobile run typecheck/lint/test`; EAS Build profiles `development/preview/production`. Lockfile expansion is now justified (was deferred in scaffold README).
 
 New deps (only these in step 1): `expo`, `expo-router`, `expo-file-system`, `expo-secure-store`, `expo-sharing`, `expo-document-picker`, `@react-native-async-storage/async-storage`, `zustand`, `react-native` (+ dev: `jest-expo`, `maestro`).

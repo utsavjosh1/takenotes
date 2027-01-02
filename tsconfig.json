@@ -26,7 +26,6 @@
       "@takenotes/platform/*": ["packages/platform/src/*"],
       "@takenotes/ui": ["packages/ui/src/index.ts"],
       "@takenotes/ui/*": ["packages/ui/src/*"],
-      "@takenotes/test-support": ["packages/test-support/src/index.ts"],
       "@takenotes/desktop/*": ["apps/desktop/src/*"],
       "@takenotes/server/*": ["apps/server/src/*"],
       "@takenotes/wsl-helper/*": ["tools/wsl-helper/src/*"]

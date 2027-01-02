@@ -65,9 +65,7 @@ Superseding an ADR means writing a **new** ADR, never editing history.
 | [design/interactions.md](design/interactions.md) | core interactions |
 | [design/states.md](design/states.md) | empty / loading / error states |
 | [design/keyboard.md](design/keyboard.md) | user-facing shortcuts |
-| [design/tokens.md](design/tokens.md) | design tokens (source: `tokens.css`) |
 | [design/wsl-runtime-restructure.md](design/wsl-runtime-restructure.md) | **proposal**: WSL as first-class runtime host |
-| [design/client-stack-state-validation-ui.md](design/client-stack-state-validation-ui.md) | client stack picks (zustand + valibot + RHF) |
 
 ## Platform
 
@@ -86,15 +84,14 @@ Superseding an ADR means writing a **new** ADR, never editing history.
 
 Historical evidence. Do not update — write a new doc and link back.
 
-- `archive/audits/` — connection proof, dead-code, dependency, fuses,
-  failure matrix, filesystem, final, network, release, security,
-  workflow-security audits.
-- `archive/tickets/` — P1-01…P1-11 work tickets plus the
+- `archive/audits/`: `electron-fuses.md` (expected fuse table) and
+  `filesystem-audit.md`.
+- `archive/tickets/`: `P1-11-windows-verification.md` (still open) and the
   `p1-05-windows-conflict-script.md` manual Windows demo script.
-- `archive/status/` — `mvp-status.md`, `mvp-design-status.md`,
-  `platform-support.md` (pointer, superseded by `platform/overview.md`),
-  `final-platform-audit.md`, `test-matrix.md`,
-  `keyboard-test-matrix.md`, `real-device-checklist.md`.
+- `archive/status/`: `mvp-status.md`, `wsl-status.md` and
+  `real-device-checklist.md`.
+
+Older snapshots were removed on 2027-01-02. They are in git history.
 
 ## Rules
 
